@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order of Battle: Dwarf-cut unit marks</title>
+<meta name="description" content="Generate order-of-battle unit marks for Dwarfs, Manlings, Elves, Orcs and Goblins, and export them as SVG or PNG.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='15 40 170 120'%3E%3Cpath d='M39,50 L161,50 L175,64 L175,136 L161,150 L39,150 L25,136 L25,64 Z' fill='%23d2a94b' stroke='%231c1612' stroke-width='12'/%3E%3C/svg%3E">
+<link data-trunk rel="rust" data-wasm-opt="0">
+<style>
+:root { --stone: #23211f; --slab: #2f2c29; --edge: #4a443d; --gold: #d2a94b; --text: #ece4d3; --dim: #a59c8a; --page: #efe6d0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--stone); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+header, main, footer { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+header { padding-top: 18px; }
+h1 { margin: 0; font: 700 26px/1.1 Georgia, serif; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+header p { margin: 4px 0 14px; color: var(--dim); }
+main { display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 18px; align-items: start; }
+aside { position: sticky; top: 12px; }
+#preview { display: flex; height: 250px; padding: 14px; background: var(--page); color: #2a241d; border: 3px solid var(--edge); }
+#preview svg { width: 100%; height: 100%; }
+/* the mark and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
+#preview, .tiles label { forced-color-adjust: none; }
+.export { display: flex; gap: 8px; margin-top: 10px; }
+.export a { flex: 1; text-align: center; padding: 9px 6px; background: var(--gold); color: #1c1612; font-weight: 700; text-decoration: none; letter-spacing: .06em; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+.export a:not([href]) { opacity: .45; transition: opacity .2s .2s; }
+.export a.quiet { flex: 0 0 auto; padding: 9px 14px; background: var(--slab); color: var(--text); font-weight: 400; }
+.export a:hover { filter: brightness(1.15); }
+.export a:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+.hint { color: var(--dim); font-size: 13px; margin: 10px 2px; }
+form { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 14px; }
+fieldset, .wide { grid-column: 1 / -1; }
+fieldset { margin: 0; padding: 10px 12px 12px; background: var(--slab); border: 1px solid var(--edge); min-width: 0; }
+legend, form > label, .field { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+legend { padding: 0 6px; }
+form > label, fieldset > .grid > label { display: grid; gap: 4px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 14px; }
+.grid > label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+select, input[type=text], input[type=number] { width: 100%; padding: 7px 8px; background: #1b1a18; color: var(--text); border: 1px solid var(--dim); font: inherit; letter-spacing: normal; text-transform: none; }
+input[type=color] { width: 100%; height: 34px; padding: 2px; background: #1b1a18; border: 1px solid var(--dim); }
+::placeholder { color: var(--dim); opacity: 1; }
+/* the colour well only matters, and only shows, while Colour is set to Custom colour */
+form:not(:has(select[name=fill] option[value=custom]:checked)) .custom { display: none; }
+select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.checks label { display: flex; align-items: center; gap: 7px; font-size: 14px; letter-spacing: normal; text-transform: none; color: var(--text); }
+input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--gold); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 6px 4px; background: var(--page); color: #2a241d; border: 2px solid transparent; cursor: pointer; font-size: 11.5px; line-height: 1.15; text-align: center; letter-spacing: normal; text-transform: none; }
+.tiles svg { width: 62px; height: 46px; }
+.tiles input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.tiles label:hover { border-color: var(--edge); }
+.tiles label:has(input:checked) { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); background: #fff7e0; }
+.tiles label:has(input:focus-visible) { outline: 3px solid var(--stone); outline-offset: -6px; }
+.none { display: grid; place-items: center; width: 62px; height: 46px; font-size: 22px; color: #8a7f6b; }
+footer { padding: 22px 16px 30px; color: var(--dim); font-size: 12.5px; }
+footer a { color: var(--gold); }
+@media (max-width: 760px) {
+  main { grid-template-columns: 1fr; }
+  aside { top: 0; z-index: 1; background: var(--stone); padding-bottom: 6px; }
+  #preview { height: 26vh; padding: 8px; }
+  .hint { display: none; }
+  html { scroll-padding-top: calc(26vh + 90px); }
+}
+@media (max-width: 760px) and (max-height: 420px) {
+  aside { position: static; }
+  html { scroll-padding-top: 0; }
+}
+</style>
+</head>
+<body onhashchange="location.reload()">
+<header>
+  <h1>Order of Battle</h1>
+  <p>Unit marks cut the Dwarf way: straight strokes only, for kin, Manlings, Elves, Orcs and Goblins.</p>
+</header>
+<main>
+  <aside>
+    <div id="preview"><noscript>This page draws with WebAssembly and needs JavaScript switched on.</noscript></div>
+    <nav class="export" aria-label="Export">
+      <a id="svg" download>Save SVG</a>
+      <a id="png" download>Save PNG</a>
+      <a class="quiet" href=".">Reset</a>
+    </nav>
+    <p class="hint">The address bar always holds this exact mark: bookmark it or share it to keep it.</p>
+  </aside>
+
+  <form id="mark" autocomplete="off">
+    <fieldset>
+      <legend>Folk</legend>
+      <div id="folk" class="tiles"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Unit type</legend>
+      <div id="icon" class="tiles"><label><input type="radio" name="icon" value="" checked><span class="none" aria-hidden="true">&mdash;</span><span>None</span></label></div>
+    </fieldset>
+
+    <label>Standing <select name="standing"></select></label>
+    <label>Arms (mark above) <select name="mod1"><option value="">None</option></select></label>
+    <label>Quality (mark below) <select name="mod2"><option value="">None</option></select></label>
+    <label>Size of unit <select name="size"><option value="">Unspecified</option></select></label>
+    <label>Status <select name="status"></select></label>
+    <label>Reinforced or reduced <select name="adjust"><option value="">Not applicable</option></select></label>
+    <label>Stack (several alike)
+      <select name="stack"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+    </label>
+    <label>Inscription (replaces the icon) <input type="text" name="inscription" maxlength="8" placeholder="e.g. IRON"></label>
+
+    <div class="wide checks">
+      <label><input type="checkbox" name="command" value="1"> Commander present (banner pole)</label>
+      <label><input type="checkbox" name="warband" value="1"> Warband, gathered for the task (bracket)</label>
+      <label><input type="checkbox" name="feint" value="1"> Feint or decoy (dashed chevron)</label>
+    </div>
+
+    <fieldset>
+      <legend>Labels around the mark</legend>
+      <div class="grid">
+        <label>Unit name <input type="text" name="name" maxlength="40" placeholder="e.g. Ironguard"></label>
+        <label>Throng or host it serves <input type="text" name="throng" maxlength="40" placeholder="e.g. 3rd Throng"></label>
+        <label>Commander <input type="text" name="commander" maxlength="40"></label>
+        <label>Wargear <input type="text" name="wargear" maxlength="40"></label>
+        <label>Notes <input type="text" name="notes" maxlength="40"></label>
+        <label>Location <input type="text" name="location" maxlength="40"></label>
+        <label>Last sighted <input type="text" name="sighted" maxlength="40"></label>
+        <label>Head count <input type="text" name="count" maxlength="12" inputmode="numeric" placeholder="e.g. 250"></label>
+        <label>Direction of march, degrees <input type="number" name="direction" min="0" max="359" step="5" placeholder="0 is north"></label>
+      </div>
+      <div class="checks" style="margin-top:12px">
+        <label><input type="checkbox" name="labels" value="1" checked> Show labels</label>
+      </div>
+    </fieldset>
+
+    <label>Colour <select name="fill"></select></label>
+    <label class="custom">Custom colour <input type="color" name="colour" value="#c9a227"></label>
+    <label>Export size, percent <input type="number" name="scale" value="100" min="10" max="800" step="10"></label>
+  </form>
+</main>
+<footer>
+  An unofficial fan-made tool with original artwork; not affiliated with or endorsed by Games Workshop.
+  Modelled on the military <a href="https://spatialillusions.com/unitgenerator/">unit symbol generator</a> by Spatial Illusions.
+</footer>
+</body>
+</html>

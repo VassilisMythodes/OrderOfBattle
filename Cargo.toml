@@ -1,0 +1,31 @@
+[package]
+name = "order-of-battle"
+version = "0.1.0"
+edition = "2021"
+description = "Dwarf-cut order-of-battle unit marks, generated in the browser"
+publish = false
+
+[dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = [
+    "CanvasRenderingContext2d",
+    "Document",
+    "Element",
+    "FormData",
+    "History",
+    "HtmlCanvasElement",
+    "HtmlCollection",
+    "HtmlFormControlsCollection",
+    "HtmlFormElement",
+    "HtmlImageElement",
+    "Location",
+    "UrlSearchParams",
+    "Window",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
