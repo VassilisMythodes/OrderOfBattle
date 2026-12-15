@@ -14,7 +14,7 @@ use web_sys::{CanvasRenderingContext2d, Document, FormData, HtmlCanvasElement, H
 const LINKS: [&str; 2] = ["", "chart-"];
 
 /// The chart's buttons, by their ids: each id is also what the button asks of `symbol::edit`.
-const BUTTONS: [&str; 4] = ["add", "cut", "left", "right"];
+const BUTTONS: [&str; 5] = ["add", "sibling", "cut", "left", "right"];
 
 /// What the page keeps between events.
 struct Page {

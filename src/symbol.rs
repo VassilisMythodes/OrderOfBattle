@@ -541,10 +541,11 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     (svg, [w, h], boxes)
 }
 
-/// One step of building a chart: "add" puts a copy of unit `at` last under it, "cut" removes it with
-/// all that is under it, "left" and "right" swap it, and all under it, with its neighbour under the
-/// same unit. Returns the unit to edit next. The top unit stays, a full chart takes no more, and
-/// anything else that cannot be done is left undone.
+/// One step of building a chart: "add" puts a copy of unit `at` last under it, "sibling" puts one
+/// beside it, after it and all that is under it, "cut" removes it with all that is under it, "left"
+/// and "right" swap it, and all under it, with its neighbour under the same unit. Returns the unit to
+/// edit next. The top unit stays and stands alone, a full chart takes no more, and anything else that
+/// cannot be done is left undone.
 pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usize {
     let depth = units[at].0;
     // all under a unit follows it, up to the next unit that is no deeper
@@ -553,6 +554,10 @@ pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usi
     match what {
         "add" if units.len() < MAX_UNITS => {
             units.insert(stop, (depth + 1, units[at].1.clone()));
+            stop
+        }
+        "sibling" if at > 0 && units.len() < MAX_UNITS => {
+            units.insert(stop, (depth, units[at].1.clone()));
             stop
         }
         "cut" if at > 0 => {
@@ -886,6 +891,10 @@ mod tests {
             units[new].1 = name;
         }
         assert_eq!(said(&units), "0a1b2d1c");
+        // a sibling goes beside its unit, after all that is under it, as a copy of the unit alone; the top unit has none
+        let mut more = units.clone();
+        assert_eq!((edit(&mut more, 1, "sibling"), said(&more).as_str()), (3, "0a1b2d1b1c"));
+        assert_eq!((edit(&mut more, 2, "sibling"), edit(&mut more, 0, "sibling"), said(&more).as_str()), (3, 0, "0a1b2d2d1b1c"));
         // a unit moves with all that is under it, and only among the units under the same one
         assert_eq!((edit(&mut units, 1, "right"), said(&units).as_str()), (2, "0a1c1b2d"));
         assert_eq!((edit(&mut units, 2, "right"), said(&units).as_str()), (2, "0a1c1b2d"));
@@ -908,8 +917,9 @@ mod tests {
         assert_eq!(depths, [0, 1, 1, 1, 2]);
         // a link cannot fill a chart past what it holds, and nor can the button
         let mut full = from_link(&"&sub=1".repeat(MAX_UNITS * 3));
-        assert_eq!((full.len(), edit(&mut full, 7, "add"), full.len()), (MAX_UNITS, 7, MAX_UNITS));
+        assert_eq!((full.len(), edit(&mut full, 7, "add"), edit(&mut full, 7, "sibling"), full.len()), (MAX_UNITS, 7, 7, MAX_UNITS));
         assert_eq!((edit(&mut full, 7, "cut"), edit(&mut full, 3, "add"), full.len()), (0, 4, MAX_UNITS));
+        assert_eq!((edit(&mut full, 7, "cut"), edit(&mut full, 3, "sibling"), full.len()), (0, 5, MAX_UNITS));
     }
 
     /// `cargo test gallery -- --ignored` writes target/gallery.html: every folk against a spread

@@ -6,7 +6,8 @@ Manlings, Elves, Orcs and Goblins and saves them as SVG or PNG. It is modelled o
 in Rust and compiled to WebAssembly.
 
 Marks can be hung under one another to build an order-of-battle chart: add subordinates under any
-unit, pick a unit in the chart to edit it in the same form, and save the whole chart as SVG or PNG.
+unit, or siblings beside any unit but the top one, pick a unit in the chart to edit it in the same
+form, and save the whole chart as SVG or PNG.
 The address bar holds the whole chart, so its link reopens it.
 
 ## Run it
