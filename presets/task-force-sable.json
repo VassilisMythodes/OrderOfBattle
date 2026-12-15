@@ -1,0 +1,30 @@
+{
+  "mode": "40k",
+  "look": { "style": "inquisition", "lines": "double", "border": "gothic", "title": "Task Force Sable", "marking": "Vermillion clearance", "footer": "Innocence proves nothing" },
+  "unit": {
+    "folk": "inquisition", "icon": "inquisition", "size": "brigade", "command": true, "warband": true,
+    "name": "Task Force Sable", "commander": "Inquisitor Vey Morrow", "throng": "Ordo Hereticus",
+    "subordinates": [
+      { "folk": "inquisition", "icon": "intelligence", "size": "squad", "name": "Acolytes" },
+      { "folk": "telepathica", "icon": "psyker", "size": "team" },
+      { "folk": "tempestus", "icon": "infantry", "mod2": "drop", "size": "platoon", "name": "Scions", "direction": 340 },
+      { "folk": "sororitas", "icon": "infantry", "mod1": "flamer", "size": "squad", "name": "Sisters" },
+      { "folk": "astartes", "icon": "infantry", "mod1": "melee", "size": "squad", "attached": true, "name": "Astartes" },
+      { "folk": "navy", "icon": "voidship", "size": "team", "attached": true, "location": "In orbit" },
+      { "folk": "mechanicus", "icon": "titan", "size": "section", "attached": true },
+      { "folk": "guard", "icon": "infantry", "size": "regiment", "attached": true, "name": "Mordian 9th", "notes": "Seconded",
+        "subordinates": [
+          { "folk": "guard", "icon": "infantry", "size": "company", "stack": 2 },
+          { "folk": "guard", "icon": "armour", "size": "company" },
+          { "folk": "prefectus", "icon": "commissar", "size": "team", "attached": true }
+        ] },
+      { "folk": "chaos", "icon": "infantry", "standing": "hostile", "size": "battalion", "status": "expected",
+        "name": "Cult of the Pale Hand", "location": "Underhive 9", "notes": "Target of the task force",
+        "subordinates": [
+          { "folk": "chaos", "icon": "psyker", "standing": "hostile", "size": "team", "status": "expected", "name": "Witch" },
+          { "folk": "chaos", "icon": "infantry", "standing": "unknown", "size": "platoon", "status": "expected", "notes": "Suspected" }
+        ] },
+      { "folk": "pdf", "icon": "infantry", "standing": "unknown", "size": "battalion", "fill": "none", "name": "Tarsis PDF" }
+    ]
+  }
+}

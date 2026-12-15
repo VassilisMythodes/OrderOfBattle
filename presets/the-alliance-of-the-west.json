@@ -1,0 +1,32 @@
+{
+  "mode": "fantasy",
+  "unit": {
+    "folk": "other", "icon": "lord", "inscription": "OATH", "size": "alliance", "command": true, "warband": true,
+    "name": "Alliance of the West", "commander": "Council of Three", "notes": "Sworn at Duragrim", "count": "11,500",
+    "subordinates": [
+      { "folk": "dwarf", "icon": "lord", "size": "army", "command": true, "fill": "custom", "colour": "#c9a227",
+        "name": "Duragrim Throng", "commander": "High Thane Brokk",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "foot", "mod1": "shields", "mod2": "heavy", "size": "cohort", "stack": 3, "fill": "custom", "colour": "#c9a227", "name": "Ironwall" },
+          { "folk": "dwarf", "icon": "boltthrower", "size": "file", "stack": 2, "fill": "custom", "colour": "#c9a227" },
+          { "folk": "dwarf", "icon": "priest", "size": "lone", "attached": true, "fill": "custom", "colour": "#c9a227" }
+        ] },
+      { "folk": "manling", "icon": "lord", "size": "army", "command": true, "fill": "medium", "name": "Westmark Host", "commander": "Margravine Elsa",
+        "subordinates": [
+          { "folk": "manling", "icon": "cavalry", "mod1": "polearms", "mod2": "heavy", "size": "regiment", "stack": 2, "fill": "medium", "name": "Knights", "direction": 90 },
+          { "folk": "manling", "icon": "spears", "mod2": "levy", "size": "regiment", "stack": 3, "fill": "medium" },
+          { "folk": "manling", "icon": "handguns", "mod1": "blackpowder", "size": "company", "fill": "medium" },
+          { "folk": "manling", "icon": "warengine", "size": "band", "fill": "medium" }
+        ] },
+      { "folk": "elf", "icon": "hero", "size": "battle", "command": true, "fill": "none", "name": "Wardens of Elmwood", "commander": "Lady Ithrin",
+        "subordinates": [
+          { "folk": "elf", "icon": "bows", "mod1": "missiles", "mod2": "elite", "size": "company", "stack": 2, "fill": "none", "name": "Longbows" },
+          { "folk": "elf", "icon": "scouts", "mod2": "light", "size": "band", "fill": "none", "location": "Elmwood", "direction": 225 },
+          { "folk": "elf", "icon": "flyers", "mod2": "flying", "size": "band", "stack": 2, "fill": "none" },
+          { "folk": "elf", "icon": "wizard", "size": "lone", "attached": true, "fill": "none" }
+        ] },
+      { "folk": "manling", "icon": "ship", "size": "company", "stack": 3, "fill": "dark", "name": "River fleet", "direction": 180 },
+      { "folk": "other", "icon": "spears", "standing": "neutral", "mod2": "levy", "size": "company", "status": "expected", "attached": true, "notes": "Promised, not sworn" }
+    ]
+  }
+}

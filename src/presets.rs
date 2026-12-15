@@ -1,0 +1,248 @@
+//! The example charts: each one a chart saved as JSON, just as Save chart JSON writes one and Open
+//! chart JSON reads it. The page offers those of its own mode.
+
+/// (mode, as `symbol::choices` names it; the chart's name; the chart as a JSON file)
+pub const PRESETS: &[(&str, &str, &str)] = &[
+    ("", "The Throng of Duragrim Hold", include_str!("../presets/the-throng-of-duragrim-hold.json")),
+    ("", "The Horde at the Black Ford", include_str!("../presets/the-horde-at-the-black-ford.json")),
+    ("", "The Alliance of the West", include_str!("../presets/the-alliance-of-the-west.json")),
+    ("40k", "Cadian 412th Regiment", include_str!("../presets/cadian-412th-regiment.json")),
+    ("40k", "Siege of the Hadron Bastion", include_str!("../presets/siege-of-the-hadron-bastion.json")),
+    ("40k", "XIV Armoured Corps", include_str!("../presets/xiv-armoured-corps.json")),
+    ("40k", "Task Force Sable", include_str!("../presets/task-force-sable.json")),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::PRESETS;
+    use crate::art::FONT;
+    use crate::symbol::{chart, choices, slug, Unit, MAX_UNITS};
+    use std::collections::HashMap;
+    use std::iter::Peekable;
+    use std::str::Chars;
+
+    /// A JSON value. The page reads the files with the browser's own parser; this one turns away all that
+    /// one does, as well as a key twice in one object, which the browser would read as its last.
+    #[derive(Debug)]
+    enum Json {
+        Null,
+        Bool(bool),
+        Num(f64),
+        Str(String),
+        Arr(Vec<Json>),
+        Obj(Vec<(String, Json)>),
+    }
+
+    fn blank(s: &mut Peekable<Chars>) {
+        while s.next_if(|c| matches!(c, ' ' | '\t' | '\r' | '\n')).is_some() {}
+    }
+
+    /// The items of an array or an object up to `close`: comma-separated, and no comma after the last.
+    fn items<T>(s: &mut Peekable<Chars>, close: char, item: impl Fn(&mut Peekable<Chars>) -> T) -> Vec<T> {
+        let mut all = vec![];
+        blank(s);
+        if s.next_if_eq(&close).is_some() {
+            return all;
+        }
+        loop {
+            all.push(item(s));
+            match s.next() {
+                Some(',') => {}
+                Some(c) if c == close => return all,
+                c => panic!("expected a comma or {close:?}, found {c:?}"),
+            }
+        }
+    }
+
+    /// One JSON value and the blanks around it.
+    fn value(s: &mut Peekable<Chars>) -> Json {
+        blank(s);
+        let v = match s.next().expect("a value") {
+            '{' => {
+                let pairs = items(s, '}', |s| {
+                    let Json::Str(key) = value(s) else { panic!("a key that is not a string") };
+                    assert_eq!(s.next(), Some(':'), "no colon after {key:?}");
+                    (key, value(s))
+                });
+                for (i, (key, _)) in pairs.iter().enumerate() {
+                    assert!(pairs[..i].iter().all(|p| &p.0 != key), "{key:?} twice in one object");
+                }
+                Json::Obj(pairs)
+            }
+            '[' => Json::Arr(items(s, ']', value)),
+            '"' => {
+                let mut text = String::new();
+                loop {
+                    match s.next().expect("a string that never ends") {
+                        '"' => break,
+                        '\\' => text.push(match s.next() {
+                            Some('n') => '\n',
+                            Some('t') => '\t',
+                            Some('r') => '\r',
+                            Some('b') => '\u{8}',
+                            Some('f') => '\u{c}',
+                            Some('u') => {
+                                let hex: String = s.by_ref().take(4).collect();
+                                assert!(hex.len() == 4 && hex.bytes().all(|b| b.is_ascii_hexdigit()), "a bad escape: \\u{hex}");
+                                char::from_u32(u32::from_str_radix(&hex, 16).unwrap()).expect("half of a surrogate pair, which this test does not take")
+                            }
+                            Some(c @ ('"' | '\\' | '/')) => c,
+                            c => panic!("not an escape: {c:?}"),
+                        }),
+                        c if c < ' ' => panic!("a raw control character in a string"),
+                        c => text.push(c),
+                    }
+                }
+                Json::Str(text)
+            }
+            c @ ('-' | '0'..='9') => {
+                let mut n = c.to_string();
+                while let Some(d) = s.next_if(|d| d.is_ascii_digit() || "+-.eE".contains(*d)) {
+                    n.push(d);
+                }
+                // as JSON writes a number: no leading zero, and digits on both sides of a point
+                let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+                let bare = n.strip_prefix('-').unwrap_or(&n);
+                let (whole, exp) = bare.split_once(['e', 'E']).map_or((bare, None), |(w, e)| (w, Some(e)));
+                let (int, frac) = whole.split_once('.').map_or((whole, None), |(i, f)| (i, Some(f)));
+                let json = digits(int) && (int == "0" || !int.starts_with('0')) && frac.is_none_or(digits) && exp.is_none_or(|e| digits(e.strip_prefix(['+', '-']).unwrap_or(e)));
+                assert!(json, "not a number: {n}");
+                Json::Num(n.parse().unwrap())
+            }
+            c => {
+                let word: String = std::iter::once(c).chain(std::iter::from_fn(|| s.next_if(char::is_ascii_lowercase))).collect();
+                match word.as_str() {
+                    "true" => Json::Bool(true),
+                    "false" => Json::Bool(false),
+                    "null" => Json::Null,
+                    w => panic!("not JSON: {w:?}"),
+                }
+            }
+        };
+        blank(s);
+        v
+    }
+
+    fn parse(text: &str) -> Json {
+        let mut s = text.chars().peekable();
+        let v = value(&mut s);
+        assert_eq!(s.next(), None, "more after the end of the file");
+        v
+    }
+
+    fn attr<'a>(tag: &'a str, key: &str) -> Option<&'a str> {
+        tag.split(&format!(" {key}=\"")).nth(1)?.split('"').next()
+    }
+
+    /// Each field of the page's form `id` and its tag, as index.html writes them: its named controls, and
+    /// the pickers of tiles that the page fills from `symbol::choices`, by the id of the tiles' host.
+    fn form(id: &str) -> Vec<(&'static str, &'static str)> {
+        let html = include_str!("../index.html");
+        let form = html.split(&format!("<form id=\"{id}\"")).nth(1).unwrap().split("</form>").next().unwrap();
+        let named = |tag: &'static str| attr(tag, "name").or_else(|| attr(tag, "id").filter(|_| attr(tag, "class") == Some("tiles")));
+        form.split('<').filter_map(|t| t.split('>').next()).filter_map(|tag| Some((named(tag)?, tag))).collect()
+    }
+
+    /// The fields of a unit, or of the look, as the page keeps them once it has read the file: every key a
+    /// field of the form and every value one the field takes, or the test fails, since the page would
+    /// quietly drop it. Text must fit its field and be drawn with the stroke font's own letters.
+    fn fields(object: &[(String, Json)], form: &[(&str, &str)], mode: &str, what: &str) -> HashMap<String, String> {
+        let picks = choices(mode);
+        let mut kept = HashMap::new();
+        for (key, v) in object.iter().filter(|(k, _)| k != "subordinates") {
+            let tag = form.iter().find(|f| f.0 == key).map(|f| f.1);
+            let kind = tag.and_then(|t| attr(t, "type")).or(tag.filter(|t| t.starts_with("select")).map(|_| "select"));
+            let text = match (picks.iter().find(|c| c.0 == key), kind, v) {
+                (Some((_, ids)), _, Json::Str(id)) if tag.is_some() => {
+                    assert!(ids.iter().any(|o| o.0 == id), "{what}: {key} has no {id:?}");
+                    id.clone()
+                }
+                (None, Some("checkbox"), Json::Bool(tick)) => if *tick { "1" } else { "" }.into(),
+                (None, Some("number"), Json::Num(n)) => {
+                    let (min, max) = (attr(tag.unwrap(), "min").unwrap().parse().unwrap(), attr(tag.unwrap(), "max").unwrap().parse().unwrap());
+                    assert!((min..=max).contains(n), "{what}: {key} {n} is outside {min} to {max}");
+                    n.to_string()
+                }
+                (None, Some("select"), Json::Num(n)) if key == "stack" && [1.0, 2.0, 3.0, 4.0].contains(n) => n.to_string(),
+                (None, Some("color"), Json::Str(c)) => {
+                    assert!(c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')), "{what}: {c:?} is no colour");
+                    c.clone()
+                }
+                (None, Some("text"), Json::Str(t)) => {
+                    let most: usize = attr(tag.unwrap(), "maxlength").unwrap().parse().unwrap();
+                    assert!(t.chars().count() <= most && t.trim() == t && !t.is_empty(), "{what}: {key} {t:?} is empty, padded or over {most} characters");
+                    let drawn = |c: char| c == ' ' || FONT.iter().any(|g| g.0 == c);
+                    assert!(t.chars().flat_map(char::to_uppercase).all(drawn), "{what}: {key} {t:?} has a letter the font cannot draw");
+                    t.clone()
+                }
+                _ => panic!("{what}: the page has no field {key} that takes {v:?}"),
+            };
+            kept.insert(key.clone(), text);
+        }
+        // a box the form ticks at first stays ticked unless the file clears it
+        for (name, tag) in form {
+            if attr(tag, "type") == Some("checkbox") && tag.contains(" checked") && !object.iter().any(|(k, _)| k == name) {
+                kept.insert(name.to_string(), "1".into());
+            }
+        }
+        kept.retain(|_, v| !v.is_empty());
+        kept
+    }
+
+    /// Lists a unit of a file and all under it, each with its depth, as the page does.
+    fn flatten(unit: &Json, depth: usize, form: &[(&str, &str)], mode: &str, units: &mut Vec<(usize, HashMap<String, String>)>) {
+        let Json::Obj(object) = unit else { panic!("a unit that is not an object: {unit:?}") };
+        let what = format!("unit {}", units.len());
+        units.push((depth, fields(object, form, mode, &what)));
+        match object.iter().find(|(k, _)| k == "subordinates").map(|(_, v)| v) {
+            Some(Json::Arr(under)) => under.iter().for_each(|u| flatten(u, depth + 1, form, mode, units)),
+            Some(v) => panic!("{what}: subordinates that are not a list: {v:?}"),
+            None => {}
+        }
+    }
+
+    /// Every example opens as the chart it is meant to be: its file is one the page reads whole, in the
+    /// mode it is listed under, and it draws a chart that fits the page's sheet at a quarter of its size.
+    #[test]
+    fn examples_open_whole() {
+        // every file of the folder is an example, and each is saved from the page under its own file's name
+        let mut files: Vec<String> = std::fs::read_dir("presets").unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+        let mut named: Vec<String> = PRESETS.iter().map(|p| format!("{}.json", slug(p.1))).collect();
+        files.sort();
+        named.sort();
+        assert_eq!(files, named);
+        let (unit_form, look_form) = (form("mark"), form("look"));
+        let mut wide = vec![];
+        for (mode, name, text) in PRESETS {
+            assert_eq!(std::fs::read_to_string(format!("presets/{}.json", slug(name))).unwrap(), *text, "{name} is not its own file");
+            let Json::Obj(file) = parse(text) else { panic!("{name}: the file is not an object") };
+            let get = |key: &str| file.iter().find(|(k, _)| k == key).map(|(_, v)| v);
+            assert!(file.iter().all(|(k, _)| ["mode", "look", "unit"].contains(&k.as_str())), "{name}: a key the page does not read");
+            let named = if *mode == "40k" { "40k" } else { "fantasy" };
+            assert!(matches!(get("mode"), Some(Json::Str(m)) if m == named), "{name}: not a {named} chart");
+            let look = match get("look") {
+                Some(Json::Obj(look)) if *mode == "40k" => fields(look, &look_form, mode, &format!("{name}, look")),
+                None => HashMap::new(),
+                Some(v) => panic!("{name}: a look the page does not read: {v:?}"),
+            };
+            let mut units = vec![];
+            flatten(get("unit").expect("a unit"), 0, &unit_form, mode, &mut units);
+            assert!(units.len() <= MAX_UNITS);
+
+            // drawn as the page draws it: each unit reads the look where it has no field of its own
+            let look = &look;
+            let gets: Vec<_> = units.iter().map(|u| move |k: &str| u.1.get(k).or_else(|| look.get(k)).cloned().unwrap_or_else(|| if k == "mode" { mode.to_string() } else { String::new() })).collect();
+            let list: Vec<Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
+            let (svg, [w, h], boxes) = chart(&list);
+            // the numbers drawn are all numbers: the titles may well say "infantry"
+            let drawn = svg.split(['"', '(']).filter(|v| v.starts_with(|c: char| c == 'M' || c == '-' || c.is_ascii_digit()));
+            assert!(w.is_finite() && h.is_finite() && boxes.len() == units.len() && drawn.clone().count() > units.len(), "{name}");
+            assert!(drawn.into_iter().all(|v| !v.contains("NaN") && !v.contains("inf")), "{name}: a number that is none");
+            // the sheet is 1128 wide on a desktop, and shows a chart at a quarter size at the least
+            if w / 4.0 > 1128.0 {
+                wide.push(format!("{name} is {w:.0} wide"));
+            }
+        }
+        assert!(wide.is_empty(), "the sheet would have to scroll: {wide:?}");
+    }
+}

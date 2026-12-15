@@ -1,9 +1,10 @@
 //! Browser glue: builds the pickers from the tables, redraws on every change, keeps the download
-//! links and the address bar in step with the form and the chart, and opens a chart saved as JSON.
-//! All drawing lives in `symbol`.
+//! links and the address bar in step with the form and the chart, opens a chart saved as JSON, and
+//! offers the example charts of `presets`. All drawing lives in `symbol`.
 
 mod art;
 mod imperial;
+mod presets;
 mod symbol;
 
 use js_sys::{Array, Object, Reflect, JSON};
@@ -69,6 +70,7 @@ fn main() {
         page.draw();
         page.keep();
         page.show();
+        page.examples();
     });
     on("mark", "input", |page| {
         page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
@@ -427,31 +429,54 @@ impl Page {
         JSON::stringify_with_replacer_and_space(&file, &JsValue::NULL, &2.into()).map(String::from).unwrap_or_default()
     }
 
-    /// Opens a chart saved as JSON in place of this one: the page goes to the link of the chart, in the
-    /// mode the file names, and draws it afresh from there. A file that holds no chart is turned away.
-    fn open_json(&self, text: &str) {
-        let file = match JSON::parse(text) {
-            Ok(file) => file,
-            Err(e) => {
-                let why = e.dyn_ref::<js_sys::Error>().map_or(String::new(), |e| String::from(e.message()));
-                let _ = self.win.alert_with_message(&format!("This file is not a chart saved as JSON. {why}"));
-                return;
-            }
-        };
+    /// The link of a chart saved as JSON, in the mode the file names, or why the file holds no chart.
+    fn link(&self, text: &str) -> Result<String, String> {
+        let file = JSON::parse(text).map_err(|e| {
+            let why = e.dyn_ref::<js_sys::Error>().map_or(String::new(), |e| String::from(e.message()));
+            format!("This file is not a chart saved as JSON. {why}")
+        })?;
         let get = |key: &str| if file.is_object() { Reflect::get(&file, &key.into()).unwrap_or_default() } else { JsValue::UNDEFINED };
         let mut units = vec![];
         flatten(&get("unit"), &self.form, 0, &mut units);
         if units.is_empty() {
-            let _ = self.win.alert_with_message("This file is not a chart saved as JSON: it has no \"unit\" object.");
-            return;
+            return Err("This file is not a chart saved as JSON: it has no \"unit\" object.".into());
         }
         let head = if get("mode") == "40k" { format!("mode=40k&{}&", fields(&get("look"), &self.look)) } else { String::new() };
+        Ok(format!("#{head}{}", symbol::to_link(&units)))
+    }
+
+    /// Opens a chart saved as JSON in place of this one: the page goes to the link of the chart and draws
+    /// it afresh from there. A file that holds no chart is turned away.
+    fn open_json(&self, text: &str) {
+        let url = match self.link(text) {
+            Ok(url) => url,
+            Err(why) => {
+                let _ = self.win.alert_with_message(&why);
+                return;
+            }
+        };
         // a change still waiting to be written to the address would write over the chart opened
         self.win.clear_timeout_with_handle(self.timer.get());
-        let url = format!("#{head}{}", symbol::to_link(&units));
         if self.win.history().unwrap().push_state_with_url(&JsValue::NULL, "", Some(&url)).is_ok() {
             let _ = self.win.location().reload();
         }
+    }
+
+    /// Lists the example charts of this mode at the head of the page: each a link to its chart, which
+    /// opens it as a link does, and a link that saves its file.
+    fn examples(&self) {
+        let mode = if self.grim { "40k" } else { "" };
+        let mut html = String::new();
+        for (_, name, text) in presets::PRESETS.iter().filter(|p| p.0 == mode) {
+            let Ok(link) = self.link(text) else { continue };
+            let (name, file, data) = (symbol::esc(name), symbol::slug(name), String::from(js_sys::encode_uri_component(text)));
+            let _ = write!(
+                html,
+                "<span><a href=\"{}\">{name}</a> <a href=\"data:application/json;charset=utf-8,{data}\" download=\"{file}.json\" aria-label=\"JSON file of {name}\">JSON</a></span>",
+                symbol::esc(&link)
+            );
+        }
+        self.doc.get_element_by_id("examples").unwrap().insert_adjacent_html("beforeend", &html).unwrap();
     }
 
     /// Points one pair of download links, the mark's or the chart's, at a new picture.

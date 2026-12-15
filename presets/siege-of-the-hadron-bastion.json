@@ -1,0 +1,31 @@
+{
+  "mode": "40k",
+  "look": { "style": "krieg", "title": "Siege of the Hadron Bastion", "marking": "Sector Kestrel, line 7", "footer": "In life, shame. In death, atonement" },
+  "unit": {
+    "folk": "guard", "icon": "infantry", "mod1": "gas", "size": "regiment", "command": true,
+    "name": "Krieg 261st Siege", "commander": "The Colonel", "count": "12,000",
+    "subordinates": [
+      { "folk": "guard", "icon": "infantry", "mod1": "gas", "size": "company", "stack": 3, "command": true, "name": "Siege companies", "notes": "1st to 3rd",
+        "subordinates": [
+          { "folk": "guard", "icon": "infantry", "mod1": "gas", "size": "platoon", "stack": 3 },
+          { "folk": "guard", "icon": "heavyweapons", "mod1": "heavy", "size": "section" },
+          { "folk": "guard", "icon": "engineer", "mod2": "tunnelling", "size": "section", "name": "Sappers", "location": "Sap 14" }
+        ] },
+      { "folk": "guard", "icon": "infantry", "mod1": "grenades", "mod2": "carapace", "size": "company", "status": "bloodied", "name": "Grenadiers" },
+      { "folk": "guard", "icon": "artillery", "size": "battalion", "command": true, "name": "Siege artillery", "notes": "Earthshakers, Basilisks",
+        "subordinates": [
+          { "folk": "guard", "icon": "artillery", "mod1": "siege", "mod2": "towed", "size": "company", "stack": 2 },
+          { "folk": "guard", "icon": "spartillery", "size": "company" },
+          { "folk": "guard", "icon": "spmortar", "size": "platoon", "feint": true, "name": "Dummies" },
+          { "folk": "guard", "icon": "rocket", "size": "squad", "status": "expected" },
+          { "folk": "guard", "icon": "observer", "size": "team" }
+        ] },
+      { "folk": "guard", "icon": "roughriders", "mod2": "mounted", "size": "company", "name": "Death Riders", "direction": 90 },
+      { "folk": "guard", "icon": "infantry", "size": "company", "status": "destroyed", "name": "4th Company" },
+      { "folk": "guard", "icon": "medical", "size": "squad", "name": "Quartermasters" },
+      { "folk": "guard", "icon": "mortuary", "size": "squad" },
+      { "folk": "chaos", "icon": "infantry", "standing": "hostile", "size": "regiment", "status": "expected",
+        "name": "Traitor garrison", "location": "Hadron Bastion", "sighted": "Vox at dusk" }
+    ]
+  }
+}

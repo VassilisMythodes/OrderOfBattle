@@ -1,0 +1,36 @@
+{
+  "mode": "40k",
+  "look": { "style": "app6", "title": "Operation Iron Anvil", "marking": "SECRET", "footer": "Situation at 0600, 112.M42" },
+  "unit": {
+    "folk": "guard", "icon": "aquila", "size": "corps", "command": true,
+    "name": "XIV Armoured Corps", "commander": "Lord General Tarrow",
+    "subordinates": [
+      { "folk": "guard", "icon": "armour", "size": "division", "command": true, "name": "88th Armoured", "commander": "Major General Ostrow",
+        "subordinates": [
+          { "folk": "guard", "icon": "armour", "size": "brigade", "name": "1st Armoured",
+            "subordinates": [
+              { "folk": "guard", "icon": "armour", "size": "battalion", "stack": 2 },
+              { "folk": "guard", "icon": "heavyarmour", "size": "company" },
+              { "folk": "guard", "icon": "tankdestroyer", "size": "company" }
+            ] },
+          { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "brigade", "name": "2nd Mechanised",
+            "subordinates": [
+              { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "battalion", "stack": 3 },
+              { "folk": "guard", "icon": "flametank", "size": "company" }
+            ] },
+          { "folk": "guard", "icon": "spartillery", "size": "battalion" }
+        ] },
+      { "folk": "guard", "icon": "armouredrecon", "size": "battalion", "name": "Corps recon", "direction": 45 },
+      { "folk": "guard", "icon": "rotary", "size": "battalion" },
+      { "folk": "navy", "icon": "fixedwing", "size": "company", "attached": true },
+      { "folk": "mechanicus", "icon": "titan", "size": "platoon", "attached": true, "name": "Titan maniple" },
+      { "folk": "guard", "icon": "airdefence", "size": "battalion" },
+      { "folk": "xenos", "icon": "infantry", "standing": "hostile", "size": "corps", "name": "Ork horde", "sighted": "0430 by auspex",
+        "subordinates": [
+          { "folk": "xenos", "icon": "armour", "standing": "hostile", "size": "brigade", "status": "expected", "name": "Speed kult", "direction": 270 }
+        ] },
+      { "folk": "pdf", "icon": "infantry", "mod2": "conscript", "standing": "neutral", "size": "brigade", "name": "Hive militias" },
+      { "folk": "xenos", "icon": "recon", "standing": "unknown", "size": "section", "status": "expected", "name": "Contact 7", "location": "Ash wastes" }
+    ]
+  }
+}

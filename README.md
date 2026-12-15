@@ -38,6 +38,20 @@ form has no field for is ignored.
 }
 ```
 
+## Examples
+
+The examples at the top of the page open finished charts, each in place of the chart there, and
+each one's JSON link saves it as a chart JSON file. The fantasy mode has three: a Dwarf throng in
+the field, an Orc and Goblin horde as Dwarf rangers saw it, and an alliance of every friendly folk.
+The Imperial Guard mode has four, each in another look: a Cadian regiment on Munitorum parchment, a
+Death Korps siege on a trench map, an armoured corps in NATO APP-6 colours with hostile, neutral and
+unknown forces, and an Inquisition task force as a dossier.
+
+Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
+the file is named after. `cargo test` opens every one: a key the form has no field for, an id its
+mode does not have, a label too long for its field or with a letter the stroke font cannot draw, or
+a chart too wide to fit the page without scrolling fails the test.
+
 ## Run it
 
 ```sh
@@ -59,6 +73,7 @@ deploys it to GitHub Pages (repository Settings, Pages, Source: GitHub Actions).
 - `src/imperial.rs`: the Warhammer 40,000 mode's frames, icons, marks, echelons and chart looks.
 - `src/symbol.rs`: turns a set of choices into an SVG, and a tree of them into a chart.
 - `src/main.rs`: wires the page to the renderer.
+- `src/presets.rs` and `presets/`: the example charts, and the test that checks them.
 - `index.html`: the page.
 
 An unofficial fan-made tool with original artwork; not affiliated with or endorsed by Games Workshop.

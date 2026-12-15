@@ -1,0 +1,31 @@
+{
+  "mode": "fantasy",
+  "unit": {
+    "folk": "orc", "icon": "lord", "standing": "foe", "size": "host", "command": true, "warband": true,
+    "name": "Horde of Skarnag", "commander": "Skarnag One-Eye", "notes": "As our rangers saw it", "count": "9,000?",
+    "sighted": "Three dawns past", "location": "Black Ford", "direction": 135,
+    "subordinates": [
+      { "folk": "orc", "icon": "hero", "standing": "foe", "size": "battle", "command": true, "name": "Ironjaw tribe", "commander": "Gutrot",
+        "subordinates": [
+          { "folk": "orc", "icon": "foot", "standing": "foe", "mod1": "greatweapons", "mod2": "heavy", "size": "regiment", "stack": 3,
+            "name": "Ironjaws", "count": "1,200" },
+          { "folk": "orc", "icon": "beastriders", "standing": "foe", "mod2": "mounted", "size": "company", "stack": 2, "direction": 90 },
+          { "folk": "orc", "icon": "chariots", "standing": "foe", "size": "file", "stack": 2 },
+          { "folk": "orc", "icon": "wizard", "standing": "foe", "size": "lone", "attached": true }
+        ] },
+      { "folk": "goblin", "icon": "hero", "standing": "foe", "size": "battle", "command": true, "warband": true,
+        "name": "Night-Gutters", "commander": "Grizzik", "notes": "Camped by the ford",
+        "subordinates": [
+          { "folk": "goblin", "icon": "spears", "standing": "foe", "mod2": "levy", "size": "regiment", "stack": 4, "adjust": "reinforced", "count": "2,000" },
+          { "folk": "goblin", "icon": "beastriders", "standing": "foe", "mod2": "light", "size": "troop", "sighted": "At dawn", "direction": 270 },
+          { "folk": "goblin", "icon": "stonethrower", "standing": "foe", "size": "band", "status": "destroyed", "notes": "Burnt" },
+          { "folk": "goblin", "icon": "beasts", "standing": "foe", "size": "band", "stack": 3, "name": "Spiders" }
+        ] },
+      { "folk": "other", "icon": "brutes", "standing": "foe", "size": "band", "stack": 3, "status": "bloodied", "name": "Trolls" },
+      { "folk": "other", "icon": "monster", "standing": "foe", "size": "lone", "status": "expected", "notes": "Rumoured" },
+      { "folk": "other", "icon": "brutes", "standing": "unknown", "size": "company", "fill": "none", "adjust": "both", "attached": true, "name": "Ogres" },
+      { "folk": "goblin", "icon": "foot", "standing": "foe", "size": "army", "feint": true, "status": "expected", "name": "Decoys" },
+      { "folk": "manling", "icon": "garrison", "standing": "neutral", "mod2": "levy", "size": "company", "attached": true, "name": "Village" }
+    ]
+  }
+}

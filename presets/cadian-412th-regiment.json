@@ -1,0 +1,38 @@
+{
+  "mode": "40k",
+  "look": { "style": "munitorum", "title": "Cadian 412th Infantry Regiment", "marking": "Munitorum ref. 7734-Theta", "footer": "Cadia stands" },
+  "unit": {
+    "folk": "guard", "icon": "infantry", "size": "regiment", "command": true,
+    "name": "Cadian 412th", "commander": "Colonel Ressa Varn", "count": "3,200",
+    "subordinates": [
+      { "folk": "guard", "icon": "infantry", "inscription": "HQ", "mod1": "vox", "mod2": "veteran", "size": "company", "command": true, "name": "Regimental HQ", "notes": "With attached adepts",
+        "subordinates": [
+          { "folk": "prefectus", "icon": "commissar", "size": "team", "attached": true },
+          { "folk": "ministorum", "icon": "priest", "size": "team", "attached": true },
+          { "folk": "telepathica", "icon": "astropath", "size": "team", "attached": true },
+          { "folk": "mechanicus", "icon": "enginseer", "size": "squad", "attached": true },
+          { "folk": "guard", "icon": "medical", "size": "section" }
+        ] },
+      { "folk": "guard", "icon": "infantry", "size": "company", "command": true, "name": "1st Company", "commander": "Captain Teague",
+        "subordinates": [
+          { "folk": "guard", "icon": "infantry", "mod1": "plasma", "size": "platoon", "stack": 3, "name": "1st-3rd" },
+          { "folk": "guard", "icon": "heavyweapons", "mod1": "heavy", "size": "section" },
+          { "folk": "guard", "icon": "infantry", "mod1": "melta", "mod2": "elite", "size": "platoon", "name": "Kasrkin" }
+        ] },
+      { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "company", "command": true, "name": "2nd (Mech) Company",
+        "subordinates": [
+          { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "platoon", "stack": 2 },
+          { "folk": "guard", "icon": "armouredrecon", "size": "section", "direction": 60 }
+        ] },
+      { "folk": "guard", "icon": "heavyweapons", "size": "company", "command": true, "name": "Support Company", "commander": "Captain Lusk",
+        "subordinates": [
+          { "folk": "guard", "icon": "mortar", "size": "section", "stack": 2 },
+          { "folk": "guard", "icon": "antitank", "mod1": "antiarmour", "size": "section" },
+          { "folk": "auxilla", "icon": "sniper", "mod1": "longlas", "size": "squad", "name": "Ratlings" },
+          { "folk": "guard", "icon": "sentinel", "size": "platoon" }
+        ] },
+      { "folk": "auxilla", "icon": "ogryn", "mod1": "melee", "size": "squad", "adjust": "reinforced", "name": "Ogryns" },
+      { "folk": "munitorum", "icon": "supply", "size": "company", "attached": true, "name": "Depot" }
+    ]
+  }
+}

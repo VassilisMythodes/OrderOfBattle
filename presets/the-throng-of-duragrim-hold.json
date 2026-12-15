@@ -1,0 +1,36 @@
+{
+  "mode": "fantasy",
+  "unit": {
+    "folk": "dwarf", "icon": "lord", "size": "army", "command": true, "fill": "custom", "colour": "#c9a227",
+    "name": "Throng of Duragrim", "throng": "Duragrim Hold", "commander": "High Thane Brokk", "notes": "Marching to the Gate",
+    "count": "4,800", "location": "Hollow Pass",
+    "subordinates": [
+      { "folk": "dwarf", "icon": "smith", "mod1": "runic", "size": "lone", "attached": true, "name": "Hadda" },
+      { "folk": "dwarf", "icon": "foot", "mod1": "greatweapons", "mod2": "elite", "size": "regiment", "stack": 2, "command": true,
+        "fill": "custom", "colour": "#c9a227", "name": "Hearthguard", "wargear": "Rune axes", "count": "400" },
+      { "folk": "dwarf", "icon": "hero", "size": "battle", "command": true, "name": "Shield Battle", "commander": "Thane Orsa", "notes": "Holds the centre",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "foot", "mod1": "shields", "mod2": "heavy", "size": "cohort", "stack": 3, "adjust": "reinforced",
+            "name": "Ironwall", "count": "1,200" },
+          { "folk": "dwarf", "icon": "crossbows", "mod1": "missiles", "size": "company", "stack": 2 },
+          { "folk": "dwarf", "icon": "berserkers", "mod1": "paired", "mod2": "frenzied", "size": "band", "fill": "medium", "name": "Ashbeards" }
+        ] },
+      { "folk": "dwarf", "icon": "hero", "size": "battle", "command": true, "name": "Fire Battle", "commander": "Thane Gorm", "notes": "Holds the flanks",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "handguns", "mod1": "blackpowder", "mod2": "veteran", "size": "company", "stack": 2, "direction": 45 },
+          { "folk": "dwarf", "icon": "miners", "mod2": "tunnelling", "size": "company", "status": "expected", "name": "Delvers" },
+          { "folk": "dwarf", "icon": "scouts", "mod2": "light", "size": "band", "location": "The ridge", "direction": 300 }
+        ] },
+      { "folk": "dwarf", "icon": "cannon", "size": "regiment", "command": true, "name": "Gunnery Guild", "commander": "Engineer Tova", "notes": "Nine engines",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "cannon", "mod1": "blackpowder", "size": "troop", "stack": 3 },
+          { "folk": "dwarf", "icon": "volleygun", "size": "file", "stack": 2 },
+          { "folk": "dwarf", "icon": "stonethrower", "size": "file", "status": "bloodied", "adjust": "reduced" },
+          { "folk": "dwarf", "icon": "firethrower", "size": "band" }
+        ] },
+      { "folk": "dwarf", "icon": "flyers", "mod2": "flying", "size": "band", "stack": 2, "direction": 20 },
+      { "folk": "dwarf", "icon": "baggage", "size": "company", "fill": "none", "name": "Ale train" },
+      { "folk": "manling", "icon": "cavalry", "mod1": "polearms", "mod2": "heavy", "size": "company", "attached": true, "name": "Westmarkers" }
+    ]
+  }
+}
