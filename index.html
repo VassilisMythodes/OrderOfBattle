@@ -8,84 +8,85 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='15 40 170 120'%3E%3Cpath d='M39,50 L161,50 L175,64 L175,136 L161,150 L39,150 L25,136 L25,64 Z' fill='%23d2a94b' stroke='%231c1612' stroke-width='12'/%3E%3C/svg%3E">
 <link data-trunk rel="rust" data-wasm-opt="0">
 <style>
-:root { --stone: #23211f; --slab: #2f2c29; --edge: #4a443d; --gold: #d2a94b; --text: #ece4d3; --dim: #a59c8a; --page: #efe6d0; }
+:root { color-scheme: dark; --bg: #0f0f0f; --fg: #e4e4e4; --dim: #8c8c8c; --line: #262626; --edge: #636363; --field: #161616; --paper: #e8e8e5; --ink: #141414; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--stone); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
-header, main, footer, #chart { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
-header { padding-top: 18px; }
-#chart { margin-bottom: 18px; }
-h1 { margin: 0; font: 700 26px/1.1 Georgia, serif; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
-header p { margin: 4px 0 14px; color: var(--dim); }
-main { display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 18px; align-items: start; }
-aside { position: sticky; top: 12px; }
-#preview, .sheet { padding: 14px; background: var(--page); color: #2a241d; border: 3px solid var(--edge); }
-#preview { display: flex; height: 250px; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+header, #chart, main, footer { width: min(1160px, 100% - 40px); margin-left: auto; margin-right: auto; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 20px 0; }
+h1 { margin: 0; font-size: 15px; }
+header p { flex-basis: 100%; margin: 0; color: var(--dim); }
+.modes { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-left: auto; }
+.modes a { color: var(--dim); text-decoration: none; }
+.modes a:hover, .modes a[aria-current] { color: var(--fg); }
+.modes a[aria-current] { text-decoration: underline; text-underline-offset: 5px; }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.export { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.export a, .export button { padding: 5px 12px; background: none; color: var(--fg); border: 1px solid var(--edge); font: inherit; text-decoration: none; cursor: pointer; }
+.export :is(a[href], button:not([aria-disabled=true])):hover { border-color: var(--fg); }
+/* the saves are what the page is for */
+.export [download] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.export [download][href]:hover { background: #fff; }
+.export a:not([href]) { opacity: .35; transition: opacity .2s .2s; }
+/* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
+.export [aria-disabled=true] { opacity: .35; cursor: default; }
+/* the two links that save the chart keep together, at the far end of the row or on a row of their own */
+.saves { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+#preview, .sheet { background: var(--paper); color: var(--ink); }
+#preview { display: flex; height: 260px; padding: 16px; }
 #preview svg { width: 100%; height: 100%; }
 /* the mark, the chart and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
 #preview, .sheet, .tiles label { forced-color-adjust: none; }
-.export { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.export a, .export button { flex: 1; text-align: center; padding: 9px 6px; background: var(--gold); color: #1c1612; font-weight: 700; text-decoration: none; letter-spacing: .06em; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
-.export a:not([href]) { opacity: .45; transition: opacity .2s .2s; }
-.export a.quiet, .export button, #chart a { flex: 0 0 auto; padding: 9px 14px; }
-.export a.quiet, .export button { background: var(--slab); color: var(--text); border: 0; font: inherit; cursor: pointer; }
-.export a:hover, .export button:hover { filter: brightness(1.15); }
-.export a:focus-visible, .export button:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+.sheet { margin-top: 12px; padding: 16px; overflow-x: auto; }
 /* the chart: its picture lies over the targets that pick a unit, and lets a click through to them */
-/* the two links that save the chart keep together, at the far end of the row or on a row of their own */
-.saves { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-.sheet { margin-top: 10px; overflow-x: auto; }
 #tree { position: relative; max-width: 100%; margin: 0 auto; }
 #tree svg { position: relative; display: block; width: 100%; height: auto; pointer-events: none; }
 #tree label { position: absolute; cursor: pointer; }
-#tree label:hover { background: #e4d8b8; }
-#tree label:has(:checked) { background: #fff7e0; outline: 2px dashed #2a241d; }
-#tree label:has(:focus-visible) { outline: 3px solid var(--stone); }
-/* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
-.export [aria-disabled=true] { opacity: .45; cursor: default; }
-.hint { color: var(--dim); font-size: 13px; margin: 10px 2px; }
-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 14px; }
+#tree label:hover { background: rgb(0 0 0 / .07); }
+#tree label:has(:checked) { background: rgb(255 255 255 / .5); outline: 2px dashed var(--ink); }
+/* a ring of white over black, seen on any paper */
+#tree label:has(:focus-visible) { outline: 2px solid #fff; box-shadow: 0 0 0 4px #000; }
+.hint { margin: 12px 0 0; color: var(--dim); font-size: 12px; }
+.hint p { max-width: 96ch; margin: 8px 0 0; }
+summary { width: max-content; cursor: pointer; }
+summary:hover { color: var(--fg); }
+main { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 32px; align-items: start; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--line); }
+aside { position: sticky; top: 16px; }
+form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
 fieldset, .wide { grid-column: 1 / -1; }
-fieldset { margin: 0; padding: 10px 12px 12px; background: var(--slab); border: 1px solid var(--edge); min-width: 0; }
-legend, form > label, .field { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
-legend { padding: 0 6px; }
-form > label, fieldset > .grid > label { display: grid; gap: 4px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 14px; }
-.grid > label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
-select, input[type=text], input[type=number] { width: 100%; padding: 7px 8px; background: #1b1a18; color: var(--text); border: 1px solid var(--dim); font: inherit; letter-spacing: normal; text-transform: none; }
-input[type=color] { width: 100%; height: 34px; padding: 2px; background: #1b1a18; border: 1px solid var(--dim); }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 10px; }
+form > label, .grid > label { display: grid; gap: 6px; color: var(--dim); font-size: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
+select, input[type=text], input[type=number], input[type=color] { width: 100%; height: 32px; padding: 0 8px; background: var(--field); color: var(--fg); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; }
+input[type=color] { padding: 2px; }
 ::placeholder { color: var(--dim); opacity: 1; }
 /* the colour well only matters, and only shows, while Colour is set to Custom colour */
 form:not(:has(select[name=fill] option[value=custom]:checked)) .custom { display: none; }
-select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
-.checks { display: flex; flex-wrap: wrap; gap: 8px 22px; }
-.checks label { display: flex; align-items: center; gap: 7px; font-size: 14px; letter-spacing: normal; text-transform: none; color: var(--text); }
-input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--gold); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
-.tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 6px 4px; background: var(--page); color: #2a241d; border: 2px solid transparent; cursor: pointer; font-size: 11.5px; line-height: 1.15; text-align: center; letter-spacing: normal; text-transform: none; }
+.checks { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.checks label { display: flex; align-items: center; gap: 8px; }
+input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--fg); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
+.tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px 6px; border: 1px solid transparent; color: var(--dim); cursor: pointer; font-size: 11px; line-height: 1.25; text-align: center; }
 .tiles svg { width: 62px; height: 46px; }
 .tiles input, #tree input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .tiles label:hover { border-color: var(--edge); }
-.tiles label:has(input:checked) { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); background: #fff7e0; }
-.tiles label:has(input:focus-visible) { outline: 3px solid var(--stone); outline-offset: -6px; }
-.none { display: grid; place-items: center; width: 62px; height: 46px; font-size: 22px; color: #8a7f6b; }
-footer { padding: 22px 16px 30px; color: var(--dim); font-size: 12.5px; }
-footer a { color: var(--gold); }
-.modes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-.modes a { padding: 6px 12px; color: var(--dim); border: 1px solid var(--edge); font-size: 13px; letter-spacing: .06em; text-decoration: none; }
-.modes a:hover { color: var(--text); }
-.modes a[aria-current] { color: #1c1612; background: var(--gold); border-color: var(--gold); font-weight: 700; }
-.modes a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tiles label:has(input:checked) { border-color: var(--fg); color: var(--fg); }
+.tiles label:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: 2px; }
+.none { display: grid; place-items: center; width: 62px; height: 46px; font-size: 18px; }
+footer { margin-top: 40px; padding: 16px 0 32px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; }
+footer a { color: var(--fg); }
 /* the look of the chart, and what speaks of it, belong to the 40k mode */
 html:not(.grim) #look, html:not(.grim) .grim-only { display: none; }
-#look { margin-bottom: 12px; }
-/* a look may lay dark paper under the chart: the picked unit shows by a light veil and a mid-grey rule */
+#look { margin-bottom: 18px; }
+/* every look lays its own paper under the chart, so the sheet around it stays dark; the picked unit shows by a veil and a mid-grey rule */
+.grim .sheet { background: none; }
 .grim #tree label:hover { background: rgb(128 128 128 / .25); }
 .grim #tree label:has(:checked) { background: rgb(255 255 255 / .22); outline: 2px dashed #9a9a9a; }
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; }
-  aside { top: 0; z-index: 1; background: var(--stone); padding-bottom: 6px; }
+  aside { top: 0; z-index: 1; background: var(--bg); padding: 8px 0; }
   #preview { height: 26vh; padding: 8px; }
-  .hint { display: none; }
+  aside .hint { display: none; }
   html { scroll-padding-top: calc(26vh + 90px); }
 }
 @media (max-width: 760px) and (max-height: 420px) {
@@ -96,11 +97,11 @@ html:not(.grim) #look, html:not(.grim) .grim-only { display: none; }
 </head>
 <body onhashchange="location.reload()">
 <header>
+  <h1>Order of Battle</h1>
   <nav class="modes" aria-label="Mode">
     <a href="." data-mode="">Fantasy: Dwarf-cut</a>
     <a href="#mode=40k" data-mode="40k">Warhammer 40,000: Imperial Guard</a>
   </nav>
-  <h1>Order of Battle</h1>
   <p data-g="Order-of-battle charts for the Astra Militarum: every regiment, company and attached adept in its place, in NATO field-manual looks or grimdark Imperial ones.">Unit marks cut the Dwarf way: straight strokes only, for kin, Manlings, Elves, Orcs and Goblins.</p>
 </header>
 <section id="chart" aria-label="Order of battle chart">
@@ -128,8 +129,11 @@ html:not(.grim) #look, html:not(.grim) .grim-only { display: none; }
     </span>
   </div>
   <div class="sheet"><div id="tree" role="radiogroup" aria-label="Unit to edit"></div></div>
-  <p class="hint">Pick a unit in the chart to edit it below. A new subordinate or sibling starts as a copy of the picked unit, placed under it or beside it. A unit is removed or moved with all that is under it; the top unit stays and has no siblings. The chart is saved at the top unit's export size. A large size slows editing, and if Save chart PNG stays dim, the picture is too large for the browser: a smaller size, or a smaller chart, helps with both. A chart holds 500 units at most.</p>
-  <p class="hint grim-only">The look dresses the whole chart. NATO looks shape each frame by standing (friend, hostile, neutral, unknown), as on a real staff map; the Imperial looks shape it by service. Mark a unit as attached when it serves the unit above without belonging to it, as Commissars, Enginseers, priests and Navy liaisons do: its line is dashed.</p>
+  <details class="hint">
+    <summary>How the chart works</summary>
+    <p>Pick a unit in the chart to edit it below. A new subordinate or sibling starts as a copy of the picked unit, placed under it or beside it. A unit is removed or moved with all that is under it; the top unit stays and has no siblings. The chart is saved at the top unit's export size. A large size slows editing, and if Save chart PNG stays dim, the picture is too large for the browser: a smaller size, or a smaller chart, helps with both. A chart holds 500 units at most.</p>
+    <p class="grim-only">The look dresses the whole chart. NATO looks shape each frame by standing (friend, hostile, neutral, unknown), as on a real staff map; the Imperial looks shape it by service. Mark a unit as attached when it serves the unit above without belonging to it, as Commissars, Enginseers, priests and Navy liaisons do: its line is dashed.</p>
+  </details>
 </section>
 <main>
   <aside>
@@ -137,7 +141,7 @@ html:not(.grim) #look, html:not(.grim) .grim-only { display: none; }
     <nav class="export" aria-label="Export">
       <a id="svg" download>Save SVG</a>
       <a id="png" download>Save PNG</a>
-      <a class="quiet" id="reset" href=".">Reset</a>
+      <a id="reset" href=".">Reset</a>
     </nav>
     <p class="hint">The address bar always holds this exact mark, and the whole chart with it: bookmark it or share it to keep it. Reset starts both afresh.</p>
   </aside>
