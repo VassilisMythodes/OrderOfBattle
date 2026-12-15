@@ -18,6 +18,26 @@ unit, or siblings beside any unit but the top one, pick a unit in the chart to e
 form, and save the whole chart as SVG or PNG.
 The address bar holds the whole chart, so its link reopens it.
 
+Save chart JSON writes the chart as a file to edit by hand and share, and Open chart JSON opens one,
+in the mode the file names. Each unit lists the units under it as its `subordinates`. Its other
+fields are the form's own: export a chart to see their names and values. A field left out takes the
+form's default, `true` and `false` tick and clear a box, numbers may be written bare, and a key the
+form has no field for is ignored.
+
+```json
+{
+  "mode": "40k",
+  "look": { "style": "munitorum", "title": "Taros Campaign" },
+  "unit": {
+    "folk": "guard", "icon": "aquila", "size": "army", "labels": true, "name": "4621st Army",
+    "subordinates": [
+      { "folk": "guard", "icon": "infantry", "size": "regiment", "labels": true, "name": "Tallarn 22nd" },
+      { "folk": "mechanicus", "icon": "enginseer", "size": "squad", "attached": true }
+    ]
+  }
+}
+```
+
 ## Run it
 
 ```sh

@@ -29,7 +29,7 @@ header p { flex-basis: 100%; margin: 0; color: var(--dim); }
 .export a:not([href]) { opacity: .35; transition: opacity .2s .2s; }
 /* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
 .export [aria-disabled=true] { opacity: .35; cursor: default; }
-/* the two links that save the chart keep together, at the far end of the row or on a row of their own */
+/* the files of the chart keep together, at the far end of the row or on a row of their own */
 .saves { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 #preview, .sheet { background: var(--paper); color: var(--ink); }
 #preview { display: flex; height: 260px; padding: 16px; }
@@ -124,14 +124,18 @@ html:not(.grim) #look, html:not(.grim) .grim-only { display: none; }
     <button type="button" id="left">Move left</button>
     <button type="button" id="right">Move right</button>
     <span class="saves">
+      <button type="button" id="open">Open chart JSON</button>
       <a id="chart-svg" download>Save chart SVG</a>
       <a id="chart-png" download>Save chart PNG</a>
+      <a id="chart-json" download>Save chart JSON</a>
     </span>
+    <input type="file" id="file" accept=".json,application/json" hidden>
   </div>
   <div class="sheet"><div id="tree" role="radiogroup" aria-label="Unit to edit"></div></div>
   <details class="hint">
     <summary>How the chart works</summary>
     <p>Pick a unit in the chart to edit it below. A new subordinate or sibling starts as a copy of the picked unit, placed under it or beside it. A unit is removed or moved with all that is under it; the top unit stays and has no siblings. The chart is saved at the top unit's export size. A large size slows editing, and if Save chart PNG stays dim, the picture is too large for the browser: a smaller size, or a smaller chart, helps with both. A chart holds 500 units at most.</p>
+    <p>Save chart JSON writes the whole chart, its look included, as a file to edit and to share. Each unit lists the units under it as its subordinates, and its other fields carry the names and values the form uses. Open chart JSON opens such a file in the mode it names, in place of the chart here; Back in the browser brings the chart before it back.</p>
     <p class="grim-only">The look dresses the whole chart. NATO looks shape each frame by standing (friend, hostile, neutral, unknown), as on a real staff map; the Imperial looks shape it by service. Mark a unit as attached when it serves the unit above without belonging to it, as Commissars, Enginseers, priests and Navy liaisons do: its line is dashed.</p>
   </details>
 </section>

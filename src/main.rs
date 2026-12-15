@@ -1,11 +1,12 @@
 //! Browser glue: builds the pickers from the tables, redraws on every change, keeps the download
-//! links and the address bar in step with the form and the chart. All drawing lives in `symbol`.
+//! links and the address bar in step with the form and the chart, and opens a chart saved as JSON.
+//! All drawing lives in `symbol`.
 
 mod art;
 mod imperial;
 mod symbol;
 
-use js_sys::Reflect;
+use js_sys::{Array, Object, Reflect, JSON};
 use std::cell::{Cell, RefCell};
 use std::fmt::Write;
 use wasm_bindgen::prelude::*;
@@ -16,6 +17,9 @@ const LINKS: [&str; 2] = ["", "chart-"];
 
 /// The chart's buttons, by their ids: each id is also what the button asks of `symbol::edit`.
 const BUTTONS: [&str; 5] = ["add", "sibling", "cut", "left", "right"];
+
+/// What a unit of a chart saved as JSON lists the units under it as.
+const UNDER: &str = "subordinates";
 
 /// What the page keeps between events.
 struct Page {
@@ -96,6 +100,87 @@ fn main() {
             page.show();
             page.later();
         });
+    }
+    on("open", "click", |page| page.doc.get_element_by_id("file").unwrap().unchecked_into::<web_sys::HtmlElement>().click());
+    let read = Closure::<dyn FnMut(JsValue)>::new(|text: JsValue| PAGE.with(|page| page.open_json(&text.as_string().unwrap_or_default())));
+    on("file", "change", move |page| {
+        let input: web_sys::HtmlInputElement = page.doc.get_element_by_id("file").unwrap().unchecked_into();
+        if let Some(file) = input.files().and_then(|files| files.get(0)) {
+            let _ = file.text().then(&read);
+        }
+        // so that the same file, once mended, can be chosen again
+        input.set_value("");
+    });
+}
+
+/// The tick boxes of a form, by name, each with whether it starts ticked.
+fn boxes(form: &HtmlFormElement) -> Vec<(String, bool)> {
+    let list = form.query_selector_all("input[type=checkbox]").unwrap();
+    (0..list.length()).filter_map(|i| list.item(i)?.dyn_into::<Element>().ok()).map(|b| (b.get_attribute("name").unwrap_or_default(), b.has_attribute("checked"))).collect()
+}
+
+/// A unit's fields, or the look's, as an object in a JSON file. A JSON file takes a field it leaves out
+/// for the form's default, so the empty fields are left out, and the mode, which the file names once; a
+/// box is `true` when ticked, and `false` when cleared but ticked at first.
+fn object(fields: &str, boxes: &[(String, bool)]) -> Object {
+    let object = Object::from_entries(&UrlSearchParams::new_with_str(fields).unwrap()).unwrap();
+    for key in Object::keys(&object).iter() {
+        if key == "mode" || Reflect::get(&object, &key).unwrap() == "" {
+            Reflect::delete_property(&object, &key).unwrap();
+        }
+    }
+    for (name, at_first) in boxes {
+        let name = JsValue::from(name);
+        let ticked = Reflect::has(&object, &name).unwrap();
+        if ticked || *at_first {
+            Reflect::set(&object, &name, &ticked.into()).unwrap();
+        }
+    }
+    object
+}
+
+/// An object of a JSON file as the fields of `form`, the way a unit, or the look, is kept and linked to.
+/// Keys the form has no field for are left out, and the mode, which the file names. Text and numbers
+/// are taken as they are, `true` ticks a box and `false` or `null` clears a field, and a box left out
+/// takes its default, as every other field does.
+fn fields(object: &JsValue, form: &HtmlFormElement) -> String {
+    let (fields, controls) = (UrlSearchParams::new().unwrap(), form.elements());
+    if object.is_object() {
+        for key in Object::keys(object.unchecked_ref::<Object>()).iter() {
+            let name = key.as_string().unwrap_or_default();
+            if name == "mode" || controls.named_item(&name).is_none() {
+                continue;
+            }
+            let value = Reflect::get(object, &key).unwrap_or_default();
+            let value = match (value.as_string(), value.as_f64(), value.as_bool()) {
+                (Some(text), ..) => text,
+                (_, Some(number), _) => number.to_string(),
+                (.., Some(tick)) => if tick { "1" } else { "" }.into(),
+                _ if value.is_null() => String::new(),
+                _ => continue,
+            };
+            fields.append(&name, &value);
+        }
+    }
+    for (name, at_first) in boxes(form) {
+        if at_first && !fields.has(&name) {
+            fields.append(&name, "1");
+        }
+    }
+    fields.to_string().into()
+}
+
+/// Lists a unit of a JSON file, and all under it, the way a chart keeps them, up to as many as a chart holds.
+fn flatten(unit: &JsValue, form: &HtmlFormElement, depth: usize, units: &mut Vec<(usize, String)>) {
+    if !unit.is_object() || Array::is_array(unit) || units.len() >= symbol::MAX_UNITS {
+        return;
+    }
+    units.push((depth, fields(unit, form)));
+    let under = Reflect::get(unit, &UNDER.into()).unwrap_or_default();
+    if Array::is_array(&under) {
+        for sub in under.unchecked_into::<Array>().iter() {
+            flatten(&sub, form, depth + 1, units);
+        }
     }
 }
 
@@ -313,6 +398,60 @@ impl Page {
     fn keep(&self) {
         let drawn = self.drawn.borrow();
         self.export(1, &drawn.0, &drawn.1);
+        let link = self.doc.get_element_by_id("chart-json").unwrap();
+        link.set_attribute("href", &format!("data:application/json;charset=utf-8,{}", String::from(js_sys::encode_uri_component(&self.json())))).unwrap();
+        link.set_attribute("download", &format!("{}.json", drawn.1)).unwrap();
+    }
+
+    /// The chart as a JSON file to edit and share: its mode, the look of a 40k chart, and the top unit,
+    /// each unit holding the units under it as its subordinates.
+    fn json(&self) -> String {
+        let units = self.units.borrow();
+        let boxes = boxes(&self.form);
+        let objects: Vec<Object> = units.iter().map(|u| object(&u.1, &boxes)).collect();
+        for i in 1..units.len() {
+            let up = &objects[symbol::over(&units, i).unwrap_or(0)];
+            let mut under = Reflect::get(up, &UNDER.into()).unwrap();
+            if under.is_undefined() {
+                under = Array::new().into();
+                Reflect::set(up, &UNDER.into(), &under).unwrap();
+            }
+            under.unchecked_ref::<Array>().push(&objects[i]);
+        }
+        let file = Object::new();
+        Reflect::set(&file, &"mode".into(), &(if self.grim { "40k" } else { "fantasy" }).into()).unwrap();
+        if self.grim {
+            Reflect::set(&file, &"look".into(), &object(&query(&self.look), &[])).unwrap();
+        }
+        Reflect::set(&file, &"unit".into(), &objects[0]).unwrap();
+        JSON::stringify_with_replacer_and_space(&file, &JsValue::NULL, &2.into()).map(String::from).unwrap_or_default()
+    }
+
+    /// Opens a chart saved as JSON in place of this one: the page goes to the link of the chart, in the
+    /// mode the file names, and draws it afresh from there. A file that holds no chart is turned away.
+    fn open_json(&self, text: &str) {
+        let file = match JSON::parse(text) {
+            Ok(file) => file,
+            Err(e) => {
+                let why = e.dyn_ref::<js_sys::Error>().map_or(String::new(), |e| String::from(e.message()));
+                let _ = self.win.alert_with_message(&format!("This file is not a chart saved as JSON. {why}"));
+                return;
+            }
+        };
+        let get = |key: &str| if file.is_object() { Reflect::get(&file, &key.into()).unwrap_or_default() } else { JsValue::UNDEFINED };
+        let mut units = vec![];
+        flatten(&get("unit"), &self.form, 0, &mut units);
+        if units.is_empty() {
+            let _ = self.win.alert_with_message("This file is not a chart saved as JSON: it has no \"unit\" object.");
+            return;
+        }
+        let head = if get("mode") == "40k" { format!("mode=40k&{}&", fields(&get("look"), &self.look)) } else { String::new() };
+        // a change still waiting to be written to the address would write over the chart opened
+        self.win.clear_timeout_with_handle(self.timer.get());
+        let url = format!("#{head}{}", symbol::to_link(&units));
+        if self.win.history().unwrap().push_state_with_url(&JsValue::NULL, "", Some(&url)).is_ok() {
+            let _ = self.win.location().reload();
+        }
     }
 
     /// Points one pair of download links, the mark's or the chart's, at a new picture.

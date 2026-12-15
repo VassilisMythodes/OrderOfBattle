@@ -537,10 +537,10 @@ const LINE: &str = "#8a7f6d";
 
 /// The most units a chart holds. A link is not to be trusted: a hundred thousand empty units in one
 /// kept a browser busy for over a minute. Long before this many, a chart is too wide to read.
-const MAX_UNITS: usize = 500;
+pub const MAX_UNITS: usize = 500;
 
 /// The unit that unit `i` is under: the nearest one ahead of it that stands higher.
-fn over<T>(units: &[(usize, T)], i: usize) -> Option<usize> {
+pub fn over<T>(units: &[(usize, T)], i: usize) -> Option<usize> {
     (0..i).rev().find(|&p| units[p].0 < units[i].0)
 }
 
