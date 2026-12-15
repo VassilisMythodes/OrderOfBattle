@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order of Battle: Dwarf-cut unit marks</title>
-<meta name="description" content="Generate order-of-battle unit marks for Dwarfs, Manlings, Elves, Orcs and Goblins, build them into a chart, and export them as SVG or PNG.">
+<meta name="description" content="Generate order-of-battle unit marks for Dwarfs, Manlings, Elves, Orcs and Goblins, or for the Imperial Guard of Warhammer 40,000, build them into a chart, and export them as SVG or PNG.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='15 40 170 120'%3E%3Cpath d='M39,50 L161,50 L175,64 L175,136 L161,150 L39,150 L25,136 L25,64 Z' fill='%23d2a94b' stroke='%231c1612' stroke-width='12'/%3E%3C/svg%3E">
 <link data-trunk rel="rust" data-wasm-opt="0">
 <style>
@@ -70,6 +70,17 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--gold); }
 .none { display: grid; place-items: center; width: 62px; height: 46px; font-size: 22px; color: #8a7f6b; }
 footer { padding: 22px 16px 30px; color: var(--dim); font-size: 12.5px; }
 footer a { color: var(--gold); }
+.modes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.modes a { padding: 6px 12px; color: var(--dim); border: 1px solid var(--edge); font-size: 13px; letter-spacing: .06em; text-decoration: none; }
+.modes a:hover { color: var(--text); }
+.modes a[aria-current] { color: #1c1612; background: var(--gold); border-color: var(--gold); font-weight: 700; }
+.modes a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* the look of the chart, and what speaks of it, belong to the 40k mode */
+html:not(.grim) #look, html:not(.grim) .grim-only { display: none; }
+#look { margin-bottom: 12px; }
+/* a look may lay dark paper under the chart: the picked unit shows by a light veil and a mid-grey rule */
+.grim #tree label:hover { background: rgb(128 128 128 / .25); }
+.grim #tree label:has(:checked) { background: rgb(255 255 255 / .22); outline: 2px dashed #9a9a9a; }
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; }
   aside { top: 0; z-index: 1; background: var(--stone); padding-bottom: 6px; }
@@ -85,10 +96,26 @@ footer a { color: var(--gold); }
 </head>
 <body onhashchange="location.reload()">
 <header>
+  <nav class="modes" aria-label="Mode">
+    <a href="." data-mode="">Fantasy: Dwarf-cut</a>
+    <a href="#mode=40k" data-mode="40k">Warhammer 40,000: Imperial Guard</a>
+  </nav>
   <h1>Order of Battle</h1>
-  <p>Unit marks cut the Dwarf way: straight strokes only, for kin, Manlings, Elves, Orcs and Goblins.</p>
+  <p data-g="Order-of-battle charts for the Astra Militarum: every regiment, company and attached adept in its place, in NATO field-manual looks or grimdark Imperial ones.">Unit marks cut the Dwarf way: straight strokes only, for kin, Manlings, Elves, Orcs and Goblins.</p>
 </header>
 <section id="chart" aria-label="Order of battle chart">
+  <form id="look" autocomplete="off" aria-label="Look of the chart">
+    <input type="hidden" name="mode" value="">
+    <label>Look <select name="style"></select></label>
+    <label>Frames <select name="frames"><option value="">As the look draws them</option></select></label>
+    <label>Lines <select name="lines"><option value="">As the look draws them</option></select></label>
+    <label>Border <select name="border"><option value="">As the look draws it</option></select></label>
+    <label>Crest <select name="crest"><option value="">As the look draws it</option></select></label>
+    <label>Seal <select name="seal"><option value="">As the look draws it</option></select></label>
+    <label>Title <input type="text" name="title" maxlength="48" placeholder="e.g. Taros Campaign"></label>
+    <label>Classification marking <input type="text" name="marking" maxlength="48" placeholder="e.g. Vermillion level, or SECRET"></label>
+    <label>Motto under the chart <input type="text" name="footer" maxlength="48" placeholder="e.g. Only in death does duty end"></label>
+  </form>
   <div class="export" role="group" aria-label="Chart">
     <button type="button" id="add">Add subordinate</button>
     <button type="button" id="sibling">Add sibling</button>
@@ -102,6 +129,7 @@ footer a { color: var(--gold); }
   </div>
   <div class="sheet"><div id="tree" role="radiogroup" aria-label="Unit to edit"></div></div>
   <p class="hint">Pick a unit in the chart to edit it below. A new subordinate or sibling starts as a copy of the picked unit, placed under it or beside it. A unit is removed or moved with all that is under it; the top unit stays and has no siblings. The chart is saved at the top unit's export size. A large size slows editing, and if Save chart PNG stays dim, the picture is too large for the browser: a smaller size, or a smaller chart, helps with both. A chart holds 500 units at most.</p>
+  <p class="hint grim-only">The look dresses the whole chart. NATO looks shape each frame by standing (friend, hostile, neutral, unknown), as on a real staff map; the Imperial looks shape it by service. Mark a unit as attached when it serves the unit above without belonging to it, as Commissars, Enginseers, priests and Navy liaisons do: its line is dashed.</p>
 </section>
 <main>
   <aside>
@@ -109,14 +137,14 @@ footer a { color: var(--gold); }
     <nav class="export" aria-label="Export">
       <a id="svg" download>Save SVG</a>
       <a id="png" download>Save PNG</a>
-      <a class="quiet" href=".">Reset</a>
+      <a class="quiet" id="reset" href=".">Reset</a>
     </nav>
     <p class="hint">The address bar always holds this exact mark, and the whole chart with it: bookmark it or share it to keep it. Reset starts both afresh.</p>
   </aside>
 
   <form id="mark" autocomplete="off">
     <fieldset>
-      <legend>Folk</legend>
+      <legend data-g="Service">Folk</legend>
       <div id="folk" class="tiles"></div>
     </fieldset>
 
@@ -125,35 +153,36 @@ footer a { color: var(--gold); }
       <div id="icon" class="tiles"><label><input type="radio" name="icon" value="" checked><span class="none" aria-hidden="true">&mdash;</span><span>None</span></label></div>
     </fieldset>
 
-    <label>Standing <select name="standing"></select></label>
-    <label>Arms (mark above) <select name="mod1"><option value="">None</option></select></label>
-    <label>Quality (mark below) <select name="mod2"><option value="">None</option></select></label>
-    <label>Size of unit <select name="size"><option value="">Unspecified</option></select></label>
+    <label><span data-g="Affiliation">Standing</span> <select name="standing"></select></label>
+    <label><span data-g="Equipment (mark above)">Arms (mark above)</span> <select name="mod1"><option value="">None</option></select></label>
+    <label><span data-g="Quality or mobility (mark below)">Quality (mark below)</span> <select name="mod2"><option value="">None</option></select></label>
+    <label><span data-g="Echelon">Size of unit</span> <select name="size"><option value="">Unspecified</option></select></label>
     <label>Status <select name="status"></select></label>
     <label>Reinforced or reduced <select name="adjust"><option value="">Not applicable</option></select></label>
     <label>Stack (several alike)
       <select name="stack"><option>1</option><option>2</option><option>3</option><option>4</option></select>
     </label>
-    <label>Inscription (replaces the icon) <input type="text" name="inscription" maxlength="8" placeholder="e.g. IRON"></label>
+    <label>Inscription (replaces the icon) <input type="text" name="inscription" maxlength="8" placeholder="e.g. IRON" data-g="e.g. HQ"></label>
 
     <div class="wide checks">
-      <label><input type="checkbox" name="command" value="1"> Commander present (banner pole)</label>
-      <label><input type="checkbox" name="warband" value="1"> Warband, gathered for the task (bracket)</label>
-      <label><input type="checkbox" name="feint" value="1"> Feint or decoy (dashed chevron)</label>
+      <label><input type="checkbox" name="command" value="1"> <span data-g="Headquarters (staff)">Commander present (banner pole)</span></label>
+      <label><input type="checkbox" name="warband" value="1"> <span data-g="Task force or battlegroup (bracket)">Warband, gathered for the task (bracket)</span></label>
+      <label><input type="checkbox" name="feint" value="1"> <span data-g="Feint or dummy (dashed chevron)">Feint or decoy (dashed chevron)</span></label>
+      <label><input type="checkbox" name="attached" value="1"> Attached to the unit above (dashed line)</label>
     </div>
 
     <fieldset>
       <legend>Labels around the mark</legend>
       <div class="grid">
-        <label>Unit name <input type="text" name="name" maxlength="40" placeholder="e.g. Ironguard"></label>
-        <label>Throng or host it serves <input type="text" name="throng" maxlength="40" placeholder="e.g. 3rd Throng"></label>
-        <label>Commander <input type="text" name="commander" maxlength="40"></label>
-        <label>Wargear <input type="text" name="wargear" maxlength="40"></label>
+        <label><span data-g="Designation">Unit name</span> <input type="text" name="name" maxlength="40" placeholder="e.g. Ironguard" data-g="e.g. Cadian 8th"></label>
+        <label><span data-g="Parent formation">Throng or host it serves</span> <input type="text" name="throng" maxlength="40" placeholder="e.g. 3rd Throng" data-g="e.g. 4621st Army"></label>
+        <label><span data-g="Commanding officer">Commander</span> <input type="text" name="commander" maxlength="40"></label>
+        <label><span data-g="Equipment">Wargear</span> <input type="text" name="wargear" maxlength="40"></label>
         <label>Notes <input type="text" name="notes" maxlength="40"></label>
         <label>Location <input type="text" name="location" maxlength="40"></label>
-        <label>Last sighted <input type="text" name="sighted" maxlength="40"></label>
-        <label>Head count <input type="text" name="count" maxlength="12" inputmode="numeric" placeholder="e.g. 250"></label>
-        <label>Direction of march, degrees <input type="number" name="direction" min="0" max="359" step="5" placeholder="0 is north"></label>
+        <label><span data-g="Last report">Last sighted</span> <input type="text" name="sighted" maxlength="40"></label>
+        <label><span data-g="Strength">Head count</span> <input type="text" name="count" maxlength="12" inputmode="numeric" placeholder="e.g. 250" data-g="e.g. 3,000"></label>
+        <label><span data-g="Direction of movement, degrees">Direction of march, degrees</span> <input type="number" name="direction" min="0" max="359" step="5" placeholder="0 is north"></label>
       </div>
       <div class="checks" style="margin-top:12px">
         <label><input type="checkbox" name="labels" value="1" checked> Show labels</label>

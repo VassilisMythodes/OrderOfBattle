@@ -2,13 +2,14 @@
 //! links and the address bar in step with the form and the chart. All drawing lives in `symbol`.
 
 mod art;
+mod imperial;
 mod symbol;
 
 use js_sys::Reflect;
 use std::cell::{Cell, RefCell};
 use std::fmt::Write;
 use wasm_bindgen::prelude::*;
-use web_sys::{CanvasRenderingContext2d, Document, FormData, HtmlCanvasElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
+use web_sys::{CanvasRenderingContext2d, Document, Element, FormData, HtmlCanvasElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
 
 /// What the ids of the two pairs of download links start with: the mark's, then the chart's.
 const LINKS: [&str; 2] = ["", "chart-"];
@@ -21,6 +22,10 @@ struct Page {
     win: Window,
     doc: Document,
     form: HtmlFormElement,
+    /// The 40k mode's chart-wide choices: the mode itself and the look. The link holds them ahead of the
+    /// top unit's own fields, and every unit reads them where it has no field of that name.
+    look: HtmlFormElement,
+    grim: bool,
     /// The chart: each unit as its depth and its fields, the fields kept as the query string the form
     /// makes of them, and every unit ahead of the units under it. A lone mark is a chart of one.
     units: RefCell<Vec<(usize, String)>>,
@@ -42,8 +47,17 @@ thread_local! {
 
 fn main() {
     PAGE.with(|page| {
-        // A link carries the whole chart in its fragment. Every unit of it passes through the form once,
-        // the top unit last: the chart then shows each as the form reads it, and the top unit is the one to edit.
+        // A link carries the whole chart in its fragment, the look first. Every unit of it passes through the
+        // form once, the top unit last: the chart then shows each as the form reads it, and the top unit is the one to edit.
+        fill(&page.look, &page.units.borrow()[0].1);
+        if page.grim {
+            // the rest of the head is the top unit's own, and nothing at all in a fresh chart's link: its form keeps its defaults
+            let own = UrlSearchParams::new_with_str(&page.units.borrow()[0].1).unwrap();
+            for field in query(&page.look).split('&') {
+                own.delete(field.split('=').next().unwrap_or_default());
+            }
+            page.units.borrow_mut()[0].1 = own.to_string().into();
+        }
         let units = page.units.borrow().len();
         for i in (0..units).rev() {
             page.pick(i);
@@ -54,6 +68,10 @@ fn main() {
     });
     on("mark", "input", |page| {
         page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
+        page.draw();
+        page.later();
+    });
+    on("look", "input", |page| {
         page.draw();
         page.later();
     });
@@ -127,9 +145,32 @@ impl Page {
         let win = web_sys::window().unwrap();
         let doc = win.document().unwrap();
         let form: HtmlFormElement = doc.get_element_by_id("mark").unwrap().unchecked_into();
+        let look: HtmlFormElement = doc.get_element_by_id("look").unwrap().unchecked_into();
+        let link = win.location().hash().unwrap_or_default();
+        let link = link.get(1..).unwrap_or_default();
+        let grim = UrlSearchParams::new_with_str(link).ok().and_then(|q| q.get("mode")).as_deref() == Some("40k");
+        let mode = if grim { "40k" } else { "" };
+        doc.query_selector(&format!(".modes [data-mode='{mode}']")).unwrap().unwrap().set_attribute("aria-current", "page").unwrap();
+        if grim {
+            // the mode survives every reset of the look, and the page speaks of the Imperial Guard
+            look.query_selector("[name=mode]").unwrap().unwrap().set_attribute("value", mode).unwrap();
+            doc.document_element().unwrap().set_attribute("class", "grim").unwrap();
+            doc.get_element_by_id("reset").unwrap().set_attribute("href", "#mode=40k").unwrap();
+            doc.set_title("Order of Battle: Imperial Guard");
+            let swaps = doc.query_selector_all("[data-g]").unwrap();
+            for i in 0..swaps.length() {
+                let el: Element = swaps.item(i).unwrap().unchecked_into();
+                let text = el.get_attribute("data-g").unwrap_or_default();
+                if el.has_attribute("placeholder") {
+                    el.set_attribute("placeholder", &text).unwrap();
+                } else {
+                    el.set_text_content(Some(&text));
+                }
+            }
+        }
 
         // Fill the pickers from the renderer's own tables: a <select> gets options, anything else gets picture tiles.
-        for (name, items) in symbol::choices() {
+        for (name, items) in symbol::choices(mode) {
             let select = doc.query_selector(&format!("select[name={name}]")).unwrap();
             let host = select.clone().or_else(|| doc.get_element_by_id(name)).unwrap();
             for (id, label) in items {
@@ -138,7 +179,8 @@ impl Page {
                     format!("<option value=\"{id}\">{label}</option>")
                 } else {
                     // the picture only repeats the caption under it, so screen readers are told to skip it
-                    let svg = symbol::render(&|k| if k == name { id.into() } else { String::new() }).replacen("<svg ", "<svg aria-hidden=\"true\" ", 1);
+                    let tile = |k: &str| if k == name { id.into() } else if k == "mode" { mode.into() } else { String::new() };
+                    let svg = symbol::render(&tile).replacen("<svg ", "<svg aria-hidden=\"true\" ", 1);
                     let checked = if host.child_element_count() == 0 { " checked" } else { "" };
                     format!("<label><input type=\"radio\" name=\"{name}\" value=\"{id}\"{checked}>{svg}<span>{label}</span></label>")
                 };
@@ -166,9 +208,8 @@ impl Page {
             image
         });
 
-        let link = win.location().hash().unwrap_or_default();
         Page {
-            units: RefCell::new(symbol::from_link(link.get(1..).unwrap_or_default())),
+            units: RefCell::new(symbol::from_link(link)),
             at: Cell::new(0),
             drawn: RefCell::default(),
             timer: Cell::new(0),
@@ -176,6 +217,8 @@ impl Page {
             win,
             doc,
             form,
+            look,
+            grim,
             images,
         }
     }
@@ -196,11 +239,13 @@ impl Page {
 
     /// Draws the mark in the form, and readies its downloads.
     fn mark(&self) {
-        let data = FormData::new_with_form(&self.form).unwrap();
-        let get = |k: &str| data.get(k).as_string().unwrap_or_default();
+        let (data, look) = (FormData::new_with_form(&self.form).unwrap(), FormData::new_with_form(&self.look).unwrap());
+        let get = |k: &str| data.get(k).as_string().or_else(|| look.get(k).as_string()).unwrap_or_default();
         let svg = symbol::render(&get);
-        self.doc.get_element_by_id("preview").unwrap().set_inner_html(&svg);
-        self.export(0, &svg, &symbol::slug(&symbol::describe(&get)));
+        let preview = self.doc.get_element_by_id("preview").unwrap();
+        preview.set_inner_html(&svg);
+        preview.set_attribute("style", &symbol::paper(&get).map_or(String::new(), |p| format!("background:{p}"))).unwrap();
+        self.export(0, &symbol::dress(&svg, &get), &symbol::slug(&symbol::describe(&get)));
     }
 
     /// Draws the chart, with a target over each unit to pick it by. Its downloads follow a moment after
@@ -208,7 +253,9 @@ impl Page {
     fn chart(&self) {
         let units = self.units.borrow();
         let saved: Vec<UrlSearchParams> = units.iter().map(|u| UrlSearchParams::new_with_str(&u.1).unwrap()).collect();
-        let gets: Vec<_> = saved.iter().map(|s| move |k: &str| s.get(k).unwrap_or_default()).collect();
+        let look = UrlSearchParams::new_with_str(&query(&self.look)).unwrap();
+        let look = &look;
+        let gets: Vec<_> = saved.iter().map(|s| move |k: &str| s.get(k).or_else(|| look.get(k)).unwrap_or_default()).collect();
         let list: Vec<symbol::Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
         let (svg, [w, h], boxes) = symbol::chart(&list);
         // The targets lie behind the picture, which lets a click through to them, so the one picked shows behind its mark.
@@ -230,8 +277,9 @@ impl Page {
         let tree = self.doc.get_element_by_id("tree").unwrap();
         tree.set_inner_html(&(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)));
         // half size where there is room, and never so small that a unit is hard to hit: the sheet scrolls instead
-        tree.set_attribute("style", &format!("width:{}px;min-width:{}px", w / 2.0, w / 4.0)).unwrap();
-        *self.drawn.borrow_mut() = (svg, symbol::slug(&symbol::describe_chart(&list)));
+        let paper = symbol::paper(list[0].1).map_or(String::new(), |p| format!(";background:{p}"));
+        tree.set_attribute("style", &format!("width:{}px;min-width:{}px{paper}", w / 2.0, w / 4.0)).unwrap();
+        *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(&list)));
         self.able();
     }
 
@@ -291,7 +339,8 @@ impl Page {
     }
 
     fn save(&self) {
-        let url = format!("#{}", symbol::to_link(&self.units.borrow()));
+        let head = if self.grim { query(&self.look) + "&" } else { String::new() };
+        let url = format!("#{head}{}", symbol::to_link(&self.units.borrow()));
         let _ = self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
         self.keep();
     }

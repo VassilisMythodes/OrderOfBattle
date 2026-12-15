@@ -4,10 +4,17 @@
 //! Layout follows military map symbols: a frame for the folk, an icon and two small marks inside,
 //! size marks above, labels left and right. Everything is drawn on a 200 x 200 canvas around (100, 100).
 
-use crate::art::{Art, FONT, FRAMES, ICONS, MOD1, MOD2};
+use crate::art::{Art, Frame, FONT, FRAMES, ICONS, MOD1, MOD2};
+use crate::imperial::{self, Style, STYLES};
 use std::fmt::Write;
 
 const INK: &str = "#1c1612";
+/// A round mark 16 across, cut as a dozen straight strokes: the dot of a NATO squad.
+const DOT: &str = "M8,0 L6.93,4 L4,6.93 L0,8 L-4,6.93 L-6.93,4 L-8,0 L-6.93,-4 L-4,-6.93 L0,-8 L4,-6.93 L6.93,-4 Z";
+/// The same struck through, the team or crew of NATO marks.
+const RING: &str = "M8,0 L6.93,4 L4,6.93 L0,8 L-4,6.93 L-6.93,4 L-8,0 L-6.93,-4 L-4,-6.93 L0,-8 L4,-6.93 L6.93,-4 Z M-11,11 L11,-11";
+/// A blob of sealing wax.
+const WAX: &str = "M0,-22 L6.03,-18.55 L12.93,-17.8 L15.78,-11.46 L20.92,-6.8 L19.5,0 L20.92,6.8 L15.78,11.46 L12.93,17.8 L6.03,18.55 L0,22 L-6.03,18.55 L-12.93,17.8 L-15.78,11.46 L-20.92,6.8 L-19.5,0 L-20.92,-6.8 L-15.78,-11.46 L-12.93,-17.8 L-6.03,-18.55 Z";
 const MAX_TEXT: usize = 48;
 /// Drawn for a character the lettering has no glyph for.
 const UNKNOWN: &str = "M1,1.5 L3,1.5 L3,4.5 L1,4.5 Z";
@@ -60,20 +67,94 @@ pub const FILLS: &[(&str, &str)] = &[
     ("custom", "Custom colour"),
 ];
 
-/// Every pick-one option as (field name, [(id, label)]), so the page is built from the same tables.
-pub fn choices() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
+/// The tables one mode draws from.
+pub struct Kit {
+    frames: &'static [Frame],
+    icons: &'static [Art],
+    mod1: &'static [Art],
+    mod2: &'static [Art],
+    standings: &'static [(&'static str, &'static str, [&'static str; 3])],
+    sizes: &'static [(&'static str, &'static str, char, usize)],
+    statuses: &'static [(&'static str, &'static str)],
+}
+
+const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, mod1: MOD1, mod2: MOD2, standings: STANDINGS, sizes: SIZES, statuses: STATUSES };
+const GRIM: Kit = Kit {
+    frames: imperial::SERVICES,
+    icons: imperial::ICONS,
+    mod1: imperial::MOD1,
+    mod2: imperial::MOD2,
+    standings: imperial::STANDINGS,
+    sizes: imperial::SIZES,
+    statuses: imperial::STATUSES,
+};
+
+/// The tables of a mode: "40k" is the Imperial Guard, anything else the fantasy folk.
+fn kit(mode: &str) -> &'static Kit {
+    if mode == "40k" {
+        &GRIM
+    } else {
+        &FANTASY
+    }
+}
+
+/// The look a unit is drawn in: only the 40k mode has looks, and one that is not known is the first.
+fn style(get: &dyn Fn(&str) -> String) -> Option<&'static Style> {
+    (get("mode") == "40k").then(|| STYLES.iter().find(|s| s.id == get("style")).unwrap_or(&STYLES[0]))
+}
+
+/// The paper of the look a unit is drawn in, for the page to lay under the pictures.
+pub fn paper(get: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    style(get).map(|s| s.paper)
+}
+
+/// A chart-wide choice: what `key` asks for if `table` has it, else the look's own.
+fn knob(get: &dyn Fn(&str) -> String, key: &str, own: &'static str, table: &[(&'static str, &'static str)]) -> &'static str {
+    let v = get(key);
+    table.iter().find(|t| t.0 == v).map_or(own, |t| t.0)
+}
+
+/// The frame a unit is drawn in, and the place of its standing in the table. A NATO look shapes the
+/// frame by standing, a plain one draws every unit in the friendly box, and the others by folk or service.
+fn frame_of(get: &dyn Fn(&str) -> String) -> (&'static Frame, usize) {
+    let kit = kit(&get("mode"));
+    let standing = get("standing");
+    let rank = kit.standings.iter().position(|s| s.0 == standing).unwrap_or(0);
+    let folk = get("folk");
+    let frame = match style(get).map(|s| knob(get, "frames", s.framing, imperial::FRAMINGS)) {
+        Some("app6") => &imperial::APP6[rank],
+        Some("plain") => &imperial::APP6[0],
+        _ => kit.frames.iter().find(|f| f.id == folk).unwrap_or(&kit.frames[0]),
+    };
+    (frame, rank)
+}
+
+/// Every pick-one option of a mode as (field name, [(id, label)]), so the page is built from the same tables.
+pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
+    let kit = kit(mode);
     let art = |t: &'static [Art]| t.iter().map(|a| (a.id, a.label)).collect::<Vec<_>>();
-    vec![
-        ("folk", FRAMES.iter().map(|f| (f.id, f.label)).collect()),
-        ("icon", art(ICONS)),
-        ("standing", STANDINGS.iter().map(|s| (s.0, s.1)).collect()),
-        ("mod1", art(MOD1)),
-        ("mod2", art(MOD2)),
-        ("size", SIZES.iter().map(|s| (s.0, s.1)).collect()),
-        ("status", STATUSES.to_vec()),
+    let mut all = vec![
+        ("folk", kit.frames.iter().map(|f| (f.id, f.label)).collect()),
+        ("icon", art(kit.icons)),
+        ("standing", kit.standings.iter().map(|s| (s.0, s.1)).collect()),
+        ("mod1", art(kit.mod1)),
+        ("mod2", art(kit.mod2)),
+        ("size", kit.sizes.iter().map(|s| (s.0, s.1)).collect()),
+        ("status", kit.statuses.to_vec()),
         ("adjust", ADJUST.iter().map(|a| (a.0, a.1)).collect()),
         ("fill", FILLS.to_vec()),
-    ]
+    ];
+    if mode == "40k" {
+        all.extend([
+            ("style", STYLES.iter().map(|s| (s.id, s.label)).collect()),
+            ("frames", imperial::FRAMINGS.to_vec()),
+            ("lines", imperial::LINES.to_vec()),
+            ("border", imperial::BORDERS.to_vec()),
+            ("crest", imperial::CRESTS.iter().map(|c| (c.0, c.1)).collect()),
+            ("seal", imperial::SEALS.to_vec()),
+        ]);
+    }
+    all
 }
 
 /// Escapes text for use inside HTML or SVG markup, and drops the characters XML cannot carry at all:
@@ -85,7 +166,7 @@ pub fn esc(s: &str) -> String {
 
 /// The mark in words, e.g. "Dwarf, Warriors (foot), II Regiment, Ironguard".
 pub fn describe(get: &dyn Fn(&str) -> String) -> String {
-    let all = choices();
+    let all = choices(&get("mode"));
     let picked = |key: &str| {
         let v = get(key);
         all.iter().find(|c| c.0 == key)?.1.iter().find(|o| o.0 == v).map(|o| o.1.to_string())
@@ -147,6 +228,16 @@ pub fn slug(s: &str) -> String {
 
 fn round(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
+}
+
+/// Path `d` stretched `sx` times across and `sy` times down.
+fn stretch(d: &str, sx: f64, sy: f64) -> String {
+    let at = |t: &str| t.split_once(',').map(|(x, y)| (x.parse().unwrap_or(0.0) * sx, y.parse().unwrap_or(0.0) * sy));
+    let moved = d.split(' ').map(|t| match t.get(1..).and_then(at) {
+        Some((x, y)) => format!("{}{},{}", &t[..1], round(x), round(y)),
+        None => t.to_string(),
+    });
+    moved.collect::<Vec<_>>().join(" ")
 }
 
 fn points(d: &str) -> Vec<(f64, f64)> {
@@ -222,16 +313,21 @@ impl Canvas {
         }
     }
 
-    fn solid(&mut self, d: &str, tx: f64, ty: f64) {
-        let d = self.place(d, 1.0, tx, ty, 0.0);
+    fn solid(&mut self, d: &str, s: f64, tx: f64, ty: f64) {
+        let d = self.place(d, s, tx, ty, 0.0);
         if !d.is_empty() {
             let _ = write!(self.out, "<path d=\"{d}\" fill=\"{}\" fill-rule=\"evenodd\"/>", self.ink);
         }
     }
 
-    fn art(&mut self, a: &Art, x: f64, y: f64, width: f64) {
-        self.stroke(a.stroke, 1.0, x, y, width, "");
-        self.solid(a.fill, x, y);
+    /// Art `a` at `s` times its size around (x, y), its strokes `width` wide, its span on a field
+    /// reaching `field` (half-width, half-height) round the same middle.
+    fn art(&mut self, a: &Art, s: f64, x: f64, y: f64, width: f64, field: (f64, f64)) {
+        self.stroke(a.stroke, s, x, y, width, "");
+        self.solid(a.fill, s, x, y);
+        if !a.span.is_empty() {
+            self.stroke(&stretch(a.span, field.0 / 100.0, field.1 / 100.0), 1.0, x, y, width, "");
+        }
     }
 
     /// Lettering in the set's own stroke font, capitals `cap` tall with their middle at `y`.
@@ -254,24 +350,27 @@ impl Canvas {
 
 /// Draws the mark described by `get` (field name to value, empty when unset) as a standalone SVG document.
 pub fn render(get: &dyn Fn(&str) -> String) -> String {
+    let kit = kit(&get("mode"));
     let find = |table: &'static [Art], key: &str| {
         let v = get(key);
         table.iter().find(|a| a.id == v)
     };
     let on = |key: &str| get(key) == "1";
 
-    let folk = get("folk");
-    let frame = FRAMES.iter().find(|f| f.id == folk).unwrap_or(&FRAMES[0]);
-    let standing = get("standing");
-    let tones = STANDINGS.iter().find(|s| s.0 == standing).unwrap_or(&STANDINGS[0]).2;
+    let (frame, rank) = frame_of(get);
+    let look = style(get);
+    let tones = look.map_or(kit.standings[rank].2, |s| s.tones[rank]);
+    // a look in one colour has nothing to tell the standings apart by, so an unfilled mark keeps its ink
+    let (base, mono) = look.map_or((INK, false), |s| (s.ink, s.tones.iter().all(|t| *t == s.tones[0])));
     let custom = get("colour");
     let is_hex = custom.len() == 7 && custom.starts_with('#') && custom[1..].bytes().all(|b| b.is_ascii_hexdigit());
     let (fill, ink) = match get("fill").as_str() {
-        "none" => ("none", tones[2]),
-        "custom" if is_hex => (custom.as_str(), INK),
-        "medium" => (tones[1], INK),
-        "dark" => (tones[2], INK),
-        _ => (tones[0], INK),
+        _ if look.is_some_and(|s| s.outline) => ("none", tones[2]),
+        "none" => ("none", if mono { base } else { tones[2] }),
+        "custom" if is_hex => (custom.as_str(), base),
+        "medium" => (tones[1], base),
+        "dark" => (tones[2], base),
+        _ => (tones[0], base),
     };
 
     let pts = points(frame.d);
@@ -307,32 +406,36 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     if !run.is_empty() {
         // as tall as fits a line 66 wide, and no taller than 26
         c.text(&inscription, cx, cy, (6.0 * 66.0 / length).min(26.0), 0.0);
-    } else if let Some(a) = find(ICONS, "icon") {
-        c.art(a, cx, cy, 4.5);
+    } else if let Some(a) = find(kit.icons, "icon") {
+        c.art(a, 1.0, cx, cy, 4.5, (frame.bx, frame.by));
     }
-    if let Some(a) = find(MOD1, "mod1") {
-        c.art(a, cx, cy - 34.0, 3.5);
+    if let Some(a) = find(kit.mod1, "mod1") {
+        c.art(a, 1.0, cx, cy - 34.0, 3.5, (0.0, 0.0));
     }
-    if let Some(a) = find(MOD2, "mod2") {
-        c.art(a, cx, cy + 34.0, 3.5);
+    if let Some(a) = find(kit.mod2, "mod2") {
+        c.art(a, 1.0, cx, cy + 34.0, 3.5, (0.0, 0.0));
     }
 
     // Above the frame, each thing stacking on the last: size marks, warband bracket, feint chevron, head count.
     let mut top = fy0;
     let mut half = 0.0;
     let size = get("size");
-    if let Some(&(_, _, kind, n)) = SIZES.iter().find(|s| s.0 == size) {
+    if let Some(&(_, _, kind, n)) = kit.sizes.iter().find(|s| s.0 == size) {
         let (shape, step, w, h) = match kind {
             'b' => ("M0,12 L0,-12", 14.0, 5.0, 24.0),
             'x' => ("M-11,11 L11,-11 M11,11 L-11,-11", 28.0, 27.0, 22.0),
+            'd' => (DOT, 22.0, 16.0, 16.0),
+            // a ring struck through, the team or crew of NATO marks
+            'c' => (RING, 0.0, 26.0, 26.0),
             _ => ("M0,-9 L9,0 L0,9 L-9,0 Z", 24.0, 18.0, 18.0),
         };
         let y = top - 9.0 - h / 2.0;
         for i in 0..n {
             let x = cx + (i as f64 - (n - 1) as f64 / 2.0) * step;
             match kind {
-                'p' => c.solid(shape, x, y),
+                'p' | 'd' => c.solid(shape, 1.0, x, y),
                 'o' => c.stroke(shape, 1.0, x, y, 4.0, ""),
+                'c' => c.stroke(shape, 1.0, x, y, 3.5, ""),
                 _ => c.stroke(shape, 1.0, x, y, 5.0, ""),
             }
         }
@@ -379,7 +482,7 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
             "M{},{} L{},{} L{},{} Z",
             x1 + 16.0 * sin, y1 - 16.0 * cos, x1 + 9.0 * cos, y1 + 9.0 * sin, x1 - 9.0 * cos, y1 - 9.0 * sin
         );
-        c.solid(&head, 0.0, 0.0);
+        c.solid(&head, 1.0, 0.0, 0.0);
     }
 
     if status == "bloodied" || status == "destroyed" {
@@ -481,62 +584,191 @@ fn layout(units: &[(usize, [f64; 4])]) -> Vec<(f64, f64)> {
     (0..n).map(|i| (x[i], y[units[i].0])).collect()
 }
 
-/// A chart in words, e.g. "Dwarf, Lord / General, XX Army / Throng: order of battle of 15".
+/// A chart in words, e.g. "Dwarf, Lord / General, XX Army / Throng: order of battle of 15", or with the
+/// chart's own title in place of the top unit.
 pub fn describe_chart(units: &[Unit]) -> String {
-    format!("{}: order of battle of {}", describe(units[0].1), units.len())
+    let title: String = units[0].1("title").trim().chars().take(MAX_TEXT).collect();
+    let name = if title.is_empty() { describe(units[0].1) } else { title };
+    format!("{name}: order of battle of {}", units.len())
+}
+
+/// The box a picture of `render` or `chart` is drawn in: its left, top, width and height.
+fn viewbox(svg: &str) -> [f64; 4] {
+    let mut b = [0.0; 4];
+    for (v, n) in b.iter_mut().zip(svg.split("viewBox=\"").nth(1).unwrap_or("").split(['"', ' '])) {
+        *v = n.parse().unwrap_or(0.0);
+    }
+    b
+}
+
+/// A picture of `render` or `chart` as it is saved: laid on the paper of its look, if it has one. The
+/// page shows the paper behind the picture instead, where the chart's targets lie between the two.
+pub fn dress(svg: &str, get: &dyn Fn(&str) -> String) -> String {
+    let (Some(paper), Some(at)) = (paper(get), svg.find("</title>")) else { return svg.to_string() };
+    let [x, y, w, h] = viewbox(svg);
+    let (x1, y1, at) = (round(x + w), round(y + h), at + "</title>".len());
+    format!("{}<path d=\"M{x},{y} L{x1},{y} L{x1},{y1} L{x},{y1} Z\" fill=\"{paper}\"/>{}", &svg[..at], &svg[at..])
+}
+
+/// Joining lines `d` in `colour`, drawn after `pattern`. A double rule is the line drawn wide and cut
+/// down its middle in the colour of the `paper`; barbed wire is the line with a cross every 18 along it.
+/// The patterns are counted from where each line starts, so lines that lie on one another stay in step.
+fn wire(d: &str, colour: &str, pattern: &str, paper: &str) -> String {
+    let path = |d: &str, width: f64, colour: &str, more: &str| format!("<path d=\"{d}\" fill=\"none\" stroke=\"{colour}\" stroke-width=\"{width}\"{more}/>");
+    match pattern {
+        "dashed" => path(d, 4.0, colour, " stroke-dasharray=\"14 8\""),
+        "dotted" => path(d, 5.0, colour, " stroke-dasharray=\"0.01 10\" stroke-linecap=\"round\""),
+        "chain" => path(d, 4.0, colour, " stroke-dasharray=\"16 5 3 5\""),
+        "double" => path(d, 11.0, colour, "") + &path(d, 4.0, paper, ""),
+        "barbed" => {
+            let mut barbs = String::new();
+            for line in d.split('M').filter(|l| !l.trim().is_empty()) {
+                let (pts, mut gone) = (points(&format!("M{line}")), 0.0_f64);
+                for w in pts.windows(2) {
+                    let ((ax, ay), (bx, by)) = (w[0], w[1]);
+                    let long = (bx - ax).hypot(by - ay);
+                    let mut t = (9.0 - gone).rem_euclid(18.0);
+                    while t < long {
+                        let (x, y) = (ax + (bx - ax) * t / long, ay + (by - ay) * t / long);
+                        let (l, r, u, o) = (round(x - 4.5), round(x + 4.5), round(y - 4.5), round(y + 4.5));
+                        let _ = write!(barbs, "M{l},{u} L{r},{o} M{r},{u} L{l},{o} ");
+                        t += 18.0;
+                    }
+                    gone += long;
+                }
+            }
+            path(d, 4.0, colour, "") + &path(barbs.trim_end(), 2.5, colour, "")
+        }
+        _ => path(d, 4.0, colour, ""),
+    }
+}
+
+/// The trappings of a look around the chart already drawn into `c`: a title, a crest and the marking
+/// above it, a motto and the marking again below it, a border round all of that, and a seal on the
+/// border's foot. Each is set clear of all that is drawn before it. Returns the paper to leave round
+/// it all: a little outside a border, a margin where there is none.
+fn decorate(c: &mut Canvas, get: &dyn Fn(&str) -> String, s: &Style) -> f64 {
+    let mid = (c.bb[0] + c.bb[2]) / 2.0;
+    let (mut top, mut low, ink) = (c.bb[1], c.bb[3], c.ink);
+    let written = |key: &str| Some(get(key)).filter(|t| !set(t).0.is_empty());
+    if let Some(title) = written("title") {
+        c.text(&title, mid, top - 45.0, 30.0, 0.0);
+        top -= 60.0;
+    }
+    let crest = get("crest");
+    let crest = imperial::CRESTS.iter().find(|t| t.0 == crest).or_else(|| imperial::CRESTS.iter().find(|t| t.0 == s.crest));
+    if let Some(art) = crest.and_then(|t| imperial::ICONS.iter().find(|a| a.id == t.2)) {
+        c.art(art, 1.8, mid, top - 20.0 - 24.0 * 1.8, 6.0, (0.0, 0.0));
+        top -= 20.0 + 48.0 * 1.8;
+    }
+    // a classification marking stands at the head and the foot of the sheet, as on a staff document
+    let marking = written("marking");
+    if let Some(marking) = &marking {
+        c.ink = s.line;
+        c.text(marking, mid, top - 30.0, 20.0, 0.0);
+        c.ink = ink;
+    }
+    if let Some(footer) = written("footer") {
+        c.text(&footer, mid, low + 39.0, 18.0, 0.0);
+        low += 48.0;
+    }
+    if let Some(marking) = &marking {
+        c.ink = s.line;
+        c.text(marking, mid, low + 30.0, 20.0, 0.0);
+        c.ink = ink;
+    }
+
+    let [l, t, r, b] = c.bb;
+    let around = |m: f64| format!("M{},{} L{},{} L{},{} L{},{} Z", l - m, t - m, r + m, t - m, r + m, b + m, l - m, b + m);
+    let border = knob(get, "border", s.border, imperial::BORDERS);
+    if border != "none" {
+        c.stroke(&around(30.0), 1.0, 0.0, 0.0, if border == "rule" { 3.0 } else { 4.0 }, "");
+    }
+    if border == "double" || border == "gothic" {
+        c.stroke(&around(22.0), 1.0, 0.0, 0.0, 1.5, "");
+    }
+    if border == "gothic" {
+        for (x, y) in [(l - 30.0, t - 30.0), (r + 30.0, t - 30.0), (r + 30.0, b + 30.0), (l - 30.0, b + 30.0)] {
+            c.solid("M0,-13 L13,0 L0,13 L-13,0 Z M0,-6 L6,0 L0,6 L-6,0 Z", 1.0, x, y);
+        }
+    }
+    if knob(get, "seal", s.seal, imperial::SEALS) == "wax" {
+        // wax pressed onto the foot of the border near its right end, two ribbons hanging from it
+        let (x, y) = (r - 60.0, b + if border == "none" { 24.0 } else { 30.0 });
+        let ribbons = c.place("M-13,0 L-3,0 L-6,62 L-11.5,55 L-17,62 Z M3,0 L13,0 L17,58 L11.5,51 L6,58 Z", 1.5, x, y, 0.75);
+        let wax = c.place(WAX, 1.5, x, y, 0.0);
+        let ring = c.place(DOT, 2.4, x, y, 1.0);
+        let _ = write!(
+            c.out,
+            "<path d=\"{ribbons}\" fill=\"#efe3bf\" stroke=\"{ink}\" stroke-width=\"1.5\"/><path d=\"{wax}\" fill=\"#8e1b17\"/><path d=\"{ring}\" fill=\"none\" stroke=\"#5c0f0c\" stroke-width=\"2.5\"/>"
+        );
+    }
+    if border == "none" {
+        24.0
+    } else {
+        4.0
+    }
 }
 
 /// Draws an order-of-battle chart of `units`, each given as its depth and its fields: every mark just
 /// as `render` draws it, in a row with the others of its depth, and joined by a line to the unit it is
 /// under. Returns the SVG document, its width and height, and the box of each mark within it as left,
 /// top, width and height, for the page to lay a target over each. The top unit's export size sets
-/// the picture's.
+/// the picture's, and in the 40k mode its look sets the chart's lines and trappings.
 pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
+    let top = units[0].1;
+    let look = style(top);
     let marks: Vec<String> = units.iter().map(|u| render(u.1)).collect();
     // each mark's real size is the viewBox of its own drawing
-    let shape = |mark: &String| {
-        let mut b = [0.0; 4];
-        for (v, n) in b.iter_mut().zip(mark.split("viewBox=\"").nth(1).unwrap_or("").split(['"', ' '])) {
-            *v = n.parse().unwrap_or(0.0);
-        }
-        b
-    };
-    let shapes: Vec<(usize, [f64; 4])> = units.iter().zip(&marks).map(|(u, m)| (u.0, shape(m))).collect();
+    let shapes: Vec<(usize, [f64; 4])> = units.iter().zip(&marks).map(|(u, m)| (u.0, viewbox(m))).collect();
     let spots = layout(&shapes);
     // how high row `d` reaches: the lines to it turn halfway up the clear ground above it
     let head = |d: usize| shapes.iter().zip(&spots).filter(|(s, _)| s.0 == d).map(|(s, at)| at.1 + s.1[1]).fold(f64::MAX, f64::min);
 
-    let (mut lines, mut body, mut boxes) = (String::new(), String::new(), vec![]);
+    // the lines to units that belong to the unit above, and to units attached to it
+    let (mut lines, mut attached, mut body, mut boxes) = (String::new(), String::new(), String::new(), vec![]);
     for (i, mark) in marks.iter().enumerate() {
         let ((x, y), b) = (spots[i], shapes[i].1);
         boxes.push([x + b[0], y + b[1], b[2], b[3]]);
         let drawing = &mark[mark.find('>').map_or(0, |at| at + 1)..mark.len() - "</svg>".len()];
         let _ = write!(body, "<g transform=\"translate({},{})\">{drawing}</g>", round(x), round(y));
         if let Some(p) = over(units, i) {
-            // From a little above this mark up, across, and up to the foot of the frame above. The line stops
-            // as far short of the mark's paint as size marks stand off their frame (9, and the viewBox keeps 4
-            // of it): a line that touched an upright size bar would swallow it. The marks are drawn over the
-            // lines, so a line is hidden where it runs behind anything of the mark above, and a pole or an
-            // arrow stem that lies along it shows in its own darker ink.
-            let folk = units[p].1("folk");
-            let frame = FRAMES.iter().find(|f| f.id == folk).unwrap_or(&FRAMES[0]);
+            // From the foot of the frame above down, across, and down to a little above this mark. The line
+            // stops as far short of the mark's paint as size marks stand off their frame (9, and the viewBox
+            // keeps 4 of it): a line that touched an upright size bar would swallow it. The marks are drawn
+            // over the lines, so a line is hidden where it runs behind anything of the mark above, and a pole
+            // or an arrow stem that lies along it shows in its own darker ink.
+            let frame = frame_of(units[p].1).0;
             let (turn, foot) = (round(head(units[i].0) - DROP / 2.0), round(spots[p].1 + span(&points(frame.d), 100.0).1));
-            let _ = write!(lines, "M{0},{1} L{0},{turn} L{2},{turn} L{2},{foot} ", round(x + 100.0), round(y + b[1] - 5.0), round(spots[p].0 + 100.0));
+            let to = if units[i].1("attached") == "1" { &mut attached } else { &mut lines };
+            let _ = write!(to, "M{2},{foot} L{2},{turn} L{0},{turn} L{0},{1} ", round(x + 100.0), round(y + b[1] - 5.0), round(spots[p].0 + 100.0));
         }
     }
+    let (colour, paper) = look.map_or((LINE, "none"), |s| (s.line, s.paper));
+    let pattern = look.map_or("solid", |s| knob(top, "lines", s.lines, imperial::LINES));
+    let mut wires = String::new();
     if !lines.is_empty() {
-        lines = format!("<path d=\"{}\" fill=\"none\" stroke=\"{LINE}\" stroke-width=\"4\"/>", lines.trim_end());
+        wires += &wire(lines.trim_end(), colour, pattern, paper);
+    }
+    if !attached.is_empty() {
+        wires += &wire(attached.trim_end(), colour, if pattern == "dashed" { "dotted" } else { "dashed" }, paper);
     }
 
     let (x0, y0) = boxes.iter().fold((f64::MAX, f64::MAX), |m, b| (m.0.min(b[0]), m.1.min(b[1])));
     let (x1, y1) = boxes.iter().fold((f64::MIN, f64::MIN), |m, b| (m.0.max(b[0] + b[2]), m.1.max(b[1] + b[3])));
-    let (w, h, k) = (x1 - x0, y1 - y0, scale(units[0].1));
+    let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.map_or(INK, |s| s.ink) };
+    if let Some(s) = look {
+        let m = decorate(&mut c, top, s);
+        c.bb = [c.bb[0] - m, c.bb[1] - m, c.bb[2] + m, c.bb[3] + m];
+    }
+    let [x0, y0, x1, y1] = c.bb;
+    let (w, h, k) = (x1 - x0, y1 - y0, scale(top));
     for b in &mut boxes {
         (b[0], b[1]) = (b[0] - x0, b[1] - y0);
     }
     let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{}</title>{lines}{body}</svg>",
-        round(x0), round(y0), round(w), round(h), (w * k).round(), (h * k).round(), esc(&describe_chart(units))
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{}</title>{}{wires}{body}</svg>",
+        round(x0), round(y0), round(w), round(h), (w * k).round(), (h * k).round(), esc(&describe_chart(units)), c.out
     );
     (svg, [w, h], boxes)
 }
@@ -696,11 +928,16 @@ mod tests {
     fn layout_holds() {
         let labels = [("labels", "1"), ("name", "Ironguard"), ("throng", "3rd Throng"), ("count", "1,250"), ("sighted", "Dawn"), ("location", "East gate"), ("wargear", "Great axes"), ("commander", "Thane Borri"), ("notes", "Oath-sworn")];
         let mut extras = vec![labels.to_vec(), vec![("feint", "1")], vec![("adjust", "both")], vec![("warband", "1"), ("size", "army")]];
-        extras.extend(["lone", "troop", "cohort", "alliance"].map(|s| vec![("size", s)]));
+        // the sizes of both modes: a mode draws nothing for the other's
+        extras.extend(["lone", "troop", "cohort", "alliance", "team", "platoon", "theatre"].map(|s| vec![("size", s)]));
         extras.extend(["0", "30", "90", "180", "225", "330"].map(|d| vec![("direction", d)]));
-        for frame in FRAMES {
+        // every frame: the fantasy folk, the 40k services, and the NATO frames a look shapes by standing
+        let mut looks: Vec<(&str, Vec<(&str, &str)>)> = FRAMES.iter().map(|f| (f.id, vec![("folk", f.id), ("icon", "foot")])).collect();
+        looks.extend(imperial::SERVICES.iter().map(|f| (f.id, vec![("mode", "40k"), ("folk", f.id), ("icon", "infantry")])));
+        looks.extend(imperial::STANDINGS.iter().map(|s| (s.0, vec![("mode", "40k"), ("style", "app6"), ("standing", s.0), ("icon", "infantry")])));
+        for (id, look) in &looks {
             for (stack, command) in [("1", ""), ("1", "1"), ("2", ""), ("4", ""), ("4", "1")] {
-                let base = [("folk", frame.id), ("stack", stack), ("command", command), ("icon", "foot"), ("status", "expected")];
+                let base = [&look[..], &[("stack", stack), ("command", command), ("status", "expected")]].concat();
                 let plain = mark(&base);
                 let plain = paths(&plain);
                 let frames: Vec<&Vec<(f64, f64)>> = plain.iter().take(stack.parse().unwrap()).map(|p| &p.1[0].0).collect();
@@ -708,7 +945,7 @@ mod tests {
                     let svg = mark(&[&base[..], extra].concat());
                     // the frames are drawn first, and theirs are the corners the picture is cut to fit
                     let (vb, tight, reach) = (check(&svg), painted(&svg, frames.len()), painted(&svg, usize::MAX));
-                    let what = format!("{} stack {stack} command {command:?} with {extra:?}", frame.id);
+                    let what = format!("{id} stack {stack} command {command:?} with {extra:?}");
                     // exactly 4 clear of the strokes and of the frame's corners on every side, and no other mitred corner pokes out of the picture
                     for (i, sign) in [(0, -1.0), (1, -1.0), (2, 1.0), (3, 1.0)] {
                         let edge = if i < 2 { vb[i] } else { vb[i - 2] + vb[i] };
@@ -738,7 +975,9 @@ mod tests {
 
     #[test]
     fn every_choice_renders() {
-        let paths = FRAMES.iter().map(|f| f.d).chain([ICONS, MOD1, MOD2].into_iter().flatten().flat_map(|a| [a.stroke, a.fill])).chain(FONT.iter().map(|g| g.1));
+        let frames = [FRAMES, imperial::SERVICES, imperial::APP6].into_iter().flatten().map(|f| f.d);
+        let arts = [ICONS, MOD1, MOD2, imperial::ICONS, imperial::MOD1, imperial::MOD2].into_iter().flatten().flat_map(|a| [a.span, a.stroke, a.fill]);
+        let paths = frames.chain(arts).chain(FONT.iter().map(|g| g.1)).chain([DOT, RING, WAX]);
         for d in paths.filter(|d| !d.is_empty()) {
             for tok in d.split(' ') {
                 let ok = tok == "Z" || (tok.starts_with(['M', 'L']) && tok[1..].split_once(',').is_some_and(|(x, y)| x.parse::<f64>().is_ok() && y.parse::<f64>().is_ok()));
@@ -746,11 +985,21 @@ mod tests {
             }
         }
         let busy = [("labels", "1"), ("name", "Ironguard"), ("throng", "3rd Throng"), ("count", "1,250"), ("command", "1"), ("warband", "1"), ("feint", "1"), ("direction", "135"), ("stack", "3")];
-        for (name, items) in choices() {
-            for (id, _) in items {
-                let mut pairs = busy.to_vec();
-                pairs.push((name, id));
-                check(&mark(&pairs));
+        for mode in ["", "40k"] {
+            for (name, items) in choices(mode) {
+                for (id, _) in items {
+                    let mut pairs = busy.to_vec();
+                    pairs.extend([("mode", mode), (name, id)]);
+                    check(&mark(&pairs));
+                }
+            }
+        }
+        // every look of the 40k mode, with every kind of frame and fill
+        for look in STYLES {
+            for (frames, fill) in [("", "light"), ("app6", "none"), ("service", "dark"), ("plain", "custom")] {
+                let svg = mark(&[&busy[..], &[("mode", "40k"), ("style", look.id), ("frames", frames), ("fill", fill), ("icon", "mechinf"), ("size", "team")]].concat());
+                check(&svg);
+                assert!(svg.contains(look.ink) || look.outline || fill == "none", "{} {frames} {fill}", look.id);
             }
         }
         // a label to the left pushes the drawing's left edge out, and the scale sets the pixel size
@@ -866,15 +1115,15 @@ mod tests {
             let Some(p) = *up else { continue };
             let (top, foot) = (boxes[i][1] + vb[1], boxes[p][1] + boxes[p][3] + vb[1]);
             assert!(top > foot + DROP - 0.01, "unit {i} does not hang below unit {p}");
-            // its line: up from just short of its own top, across in the clear ground between the rows, and up to the foot of the frame above
+            // its line: down from the foot of the frame above, across in the clear ground between the rows, and down to just short of its own top
             let line = &lines[i - 1].0;
             let (turn, from, to) = (line[1].1, spots[i].0 + 100.0, spots[p].0 + 100.0);
-            let runs = [(from, top - 5.0), (from, turn), (to, turn), (to, line[3].1)];
+            let runs = [(to, line[0].1), (to, turn), (from, turn), (from, top - 5.0)];
             assert!(line.len() == 4 && (0..4).all(|k| (line[k].0 - runs[k].0).abs() < 0.02 && (line[k].1 - runs[k].1).abs() < 0.02), "the line of unit {i} runs {line:?}, not {runs:?}");
             assert!(turn < top - 20.0 && turn > foot + 20.0, "the line of unit {i} turns at {turn}, between {foot} and {top}");
             assert!(boxes.iter().all(|b| turn < b[1] + vb[1] || turn > b[1] + b[3] + vb[1]), "the line of unit {i} crosses a mark");
             let frame = FRAMES.iter().find(|f| f.id == maps[p].get("folk").copied().unwrap_or("dwarf")).unwrap();
-            let end = line[3].1 - spots[p].1;
+            let end = line[0].1 - spots[p].1;
             assert!(inside(&points(frame.d), (100.0, end - 1.0)) && !inside(&points(frame.d), (100.0, end + 1.0)), "the line of unit {i} does not end at the foot of the frame above");
         }
     }
@@ -922,6 +1171,61 @@ mod tests {
         assert_eq!((edit(&mut full, 7, "cut"), edit(&mut full, 3, "sibling"), full.len()), (0, 5, MAX_UNITS));
     }
 
+    /// A chart of `tree` (each unit's depth and fields), every unit with the chart-wide fields `look` as well.
+    fn grim_chart(look: &str, tree: &[(usize, &str)]) -> (String, [f64; 2], Vec<[f64; 4]>, String) {
+        let maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| look.split('&').chain(u.1.split('&')).filter_map(|p| p.split_once('=')).collect()).collect();
+        let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
+        let units: Vec<Unit> = tree.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
+        let (svg, size, boxes) = chart(&units);
+        let dressed = dress(&svg, units[0].1);
+        (svg, size, boxes, dressed)
+    }
+
+    const ARMY: [(usize, &str); 7] = [
+        (0, "folk=guard&icon=aquila&size=army&command=1&labels=1&name=4621st Army&commander=Lord General Varnus"),
+        (1, "folk=guard&icon=infantry&size=regiment&labels=1&name=Tallarn 22nd"),
+        (2, "folk=guard&icon=infantry&size=company&mod2=veteran"),
+        (2, "folk=mechanicus&icon=enginseer&size=squad&attached=1"),
+        (1, "folk=guard&icon=armour&size=regiment&labels=1&name=Tallarn 3rd Armoured"),
+        (2, "folk=guard&icon=armour&size=company&status=bloodied"),
+        (1, "folk=xenos&icon=infantry&standing=hostile&size=division&status=expected"),
+    ];
+
+    /// A 40k chart wears its look: its trappings lie clear of every mark and inside the picture, a unit
+    /// attached to another hangs from a dashed line, and the saved picture lies on the look's paper.
+    #[test]
+    fn grim_chart_wears_its_look() {
+        let bare = "mode=40k&style=munitorum&lines=barbed&crest=none&border=none&seal=none";
+        let full = "mode=40k&style=munitorum&lines=barbed&crest=aquila&border=gothic&seal=wax&title=Taros&marking=Vermillion&footer=Only in death does duty end";
+        let (plain, ..) = grim_chart(bare, &ARMY);
+        let (svg, size, boxes, dressed) = grim_chart(full, &ARMY);
+        let vb = viewbox(&svg);
+        assert_eq!((vb[2], vb[3], boxes.len()), (round(size[0]), round(size[1]), ARMY.len()));
+        assert!(svg.starts_with("<svg ") && svg.ends_with("</g></svg>") && !svg.contains("NaN") && !svg.contains("inf"));
+        assert!(boxes.iter().all(|b| b[0] > -0.01 && b[1] > -0.01 && b[0] + b[2] < size[0] + 0.01 && b[1] + b[3] < size[1] + 0.01), "{boxes:?}");
+        // the trappings are what the chart has that the bare one has not: the marks and the lines stand where they stood
+        let bare = paths(&plain);
+        let trappings: Vec<_> = paths(&svg).into_iter().filter(|p| !bare.contains(p)).collect();
+        assert!(trappings.len() >= 8, "title, crest, two markings, motto, two rules, studs and seal: {}", trappings.len());
+        let marks: Vec<[f64; 4]> = boxes.iter().map(|b| [b[0] + vb[0], b[1] + vb[1], b[0] + b[2] + vb[0], b[1] + b[3] + vb[1]]).collect();
+        for (_, subs) in &trappings {
+            for &(x, y) in subs.iter().flat_map(|s| &s.0) {
+                assert!(x > vb[0] && y > vb[1] && x < vb[0] + vb[2] && y < vb[1] + vb[3], "({x}, {y}) is outside the picture {vb:?}");
+                assert!(!marks.iter().any(|m| x > m[0] && x < m[2] && y > m[1] && y < m[3]), "({x}, {y}) lies on a mark");
+            }
+        }
+        // the one attached unit: barbed wire to the others, a dashed line to it
+        assert_eq!((svg.matches("stroke-dasharray=\"14 8\"").count(), svg.matches("#8e1b17").count()), (1, 1));
+        // saved, it lies on its paper, which covers the whole picture
+        let at = dressed.find("</title>").unwrap() + 8;
+        let ground = &paths(&dressed[at..])[0];
+        assert!(ground.0.contains("#eadcb6") && dressed.replacen(&dressed[at..dressed[at..].find("/>").unwrap() + at + 2], "", 1) == svg);
+        let corners = &ground.1[0].0;
+        assert_eq!((corners[0], corners[2]), ((vb[0], vb[1]), (round(vb[0] + vb[2]), round(vb[1] + vb[3]))));
+        // a fantasy chart has no paper
+        assert_eq!(dress(&svg, &|_| String::new()), svg);
+    }
+
     /// `cargo test gallery -- --ignored` writes target/gallery.html: every folk against a spread
     /// of options, to look over after changing the artwork or the layout.
     #[test]
@@ -946,5 +1250,32 @@ mod tests {
             html += "<hr style='flex-basis:100%;margin:0;border:0;border-top:1px solid #cdbfa5'>";
         }
         std::fs::write("target/gallery.html", html).unwrap();
+
+        // the 40k mode: every icon and every mark in a NATO frame and in the first service's, every
+        // service, and the army above in every look
+        let mut html = String::from("<body style='margin:8px;background:#777;display:flex;flex-wrap:wrap;gap:10px;align-items:center'>");
+        let tile = |pairs: &[(&str, &str)]| {
+            let m: HashMap<&str, &str> = pairs.iter().copied().chain([("mode", "40k"), ("scale", "60")]).collect();
+            let get = |k: &str| m.get(k).copied().unwrap_or("").to_string();
+            dress(&render(&get), &get)
+        };
+        for a in imperial::ICONS {
+            html += &tile(&[("icon", a.id), ("style", "app6")]);
+            html += &tile(&[("icon", a.id), ("style", "app6"), ("standing", "hostile")]);
+            html += &tile(&[("icon", a.id)]);
+        }
+        html += "<hr style='flex-basis:100%'>";
+        for (m1, m2) in imperial::MOD1.iter().map(Some).chain(std::iter::repeat(None)).zip(imperial::MOD2) {
+            html += &tile(&[("icon", "infantry"), ("mod1", m1.map_or("", |a| a.id)), ("mod2", m2.id), ("style", "app6")]);
+        }
+        html += "<hr style='flex-basis:100%'>";
+        for f in imperial::SERVICES {
+            html += &tile(&[("folk", f.id), ("icon", "infantry"), ("mod1", "vox"), ("mod2", "veteran"), ("size", "regiment"), ("command", "1")]);
+        }
+        for look in STYLES {
+            html += &format!("<hr style='flex-basis:100%'><p style='flex-basis:100%;margin:0;font:14px sans-serif;color:#fff'>{}</p>", look.label);
+            html += &grim_chart(&format!("mode=40k&style={}&title=Taros Campaign&marking=Vermillion&footer=Only in death does duty end&scale=40", look.id), &ARMY).3;
+        }
+        std::fs::write("target/gallery40k.html", html).unwrap();
     }
 }

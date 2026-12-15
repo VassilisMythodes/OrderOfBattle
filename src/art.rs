@@ -1,33 +1,39 @@
 //! The symbol artwork. Every path is made only of absolute `Mx,y`, `Lx,y` and `Z` tokens
 //! separated by single spaces: straight chisel strokes, no curves.
 
-/// A folk's frame on the 200 x 200 canvas; `dy` shifts where the icon sits inside it.
+/// A folk's frame on the 200 x 200 canvas; `dy` shifts where the icon sits inside it. `bx` and `by`
+/// are the half-width and half-height of the field a spanning icon is stretched over (see `Art`).
 pub struct Frame {
     pub id: &'static str,
     pub label: &'static str,
     pub d: &'static str,
     pub dy: f64,
+    pub bx: f64,
+    pub by: f64,
 }
 
-/// A mark drawn around its own origin: `stroke` is cut as lines, `fill` is solid (even-odd).
+/// A mark drawn around its own origin: `stroke` is cut as lines, `fill` is solid (even-odd). `span` is
+/// cut as lines too, on a field from -100 to 100 each way that is stretched over the frame's own (as the
+/// cross of a NATO infantry mark runs from corner to corner, whatever the frame).
 pub struct Art {
     pub id: &'static str,
     pub label: &'static str,
+    pub span: &'static str,
     pub stroke: &'static str,
     pub fill: &'static str,
 }
 
 const fn art(id: &'static str, label: &'static str, stroke: &'static str, fill: &'static str) -> Art {
-    Art { id, label, stroke, fill }
+    Art { id, label, span: "", stroke, fill }
 }
 
 pub const FRAMES: &[Frame] = &[
-    Frame { id: "dwarf", label: "Dwarf", d: "M39,50 L161,50 L175,64 L175,136 L161,150 L39,150 L25,136 L25,64 Z", dy: 0.0 },
-    Frame { id: "manling", label: "Manling", d: "M24,36 L176,36 L176,80 L162,108 L100,170 L38,108 L24,80 Z", dy: -5.0 },
-    Frame { id: "elf", label: "Elf", d: "M100,28 L178,86 L100,172 L22,86 Z", dy: -4.0 },
-    Frame { id: "orc", label: "Orc", d: "M22,40 L178,40 L178,166 L140,136 L100,172 L60,136 L22,166 Z", dy: -6.0 },
-    Frame { id: "goblin", label: "Goblin", d: "M100,27 L145,72 L186,50 L152,104 L134,150 L112,168 L88,168 L66,150 L48,104 L14,50 L55,72 Z", dy: 0.0 },
-    Frame { id: "other", label: "Other folk", d: "M70,40 L130,40 L170,75 L170,125 L130,160 L70,160 L30,125 L30,75 Z", dy: 0.0 },
+    Frame { id: "dwarf", label: "Dwarf", d: "M39,50 L161,50 L175,64 L175,136 L161,150 L39,150 L25,136 L25,64 Z", dy: 0.0, bx: 0.0, by: 0.0 },
+    Frame { id: "manling", label: "Manling", d: "M24,36 L176,36 L176,80 L162,108 L100,170 L38,108 L24,80 Z", dy: -5.0, bx: 0.0, by: 0.0 },
+    Frame { id: "elf", label: "Elf", d: "M100,28 L178,86 L100,172 L22,86 Z", dy: -4.0, bx: 0.0, by: 0.0 },
+    Frame { id: "orc", label: "Orc", d: "M22,40 L178,40 L178,166 L140,136 L100,172 L60,136 L22,166 Z", dy: -6.0, bx: 0.0, by: 0.0 },
+    Frame { id: "goblin", label: "Goblin", d: "M100,27 L145,72 L186,50 L152,104 L134,150 L112,168 L88,168 L66,150 L48,104 L14,50 L55,72 Z", dy: 0.0, bx: 0.0, by: 0.0 },
+    Frame { id: "other", label: "Other folk", d: "M70,40 L130,40 L170,75 L170,125 L130,160 L70,160 L30,125 L30,75 Z", dy: 0.0, bx: 0.0, by: 0.0 },
 ];
 
 /// Main icons, in a box 72 wide and 48 tall.
