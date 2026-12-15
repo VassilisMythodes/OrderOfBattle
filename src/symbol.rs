@@ -1,4 +1,5 @@
-//! Renders one unit mark to SVG. Pure string work with no web APIs, so `cargo test` checks it natively.
+//! Renders one unit mark to SVG, and a tree of marks to an order-of-battle chart. Pure string work
+//! with no web APIs, so `cargo test` checks it natively.
 //!
 //! Layout follows military map symbols: a frame for the folk, an icon and two small marks inside,
 //! size marks above, labels left and right. Everything is drawn on a 200 x 200 canvas around (100, 100).
@@ -404,12 +405,200 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     }
 
     let [x0, y0, x1, y1] = c.bb;
-    let (w, h) = (x1 - x0 + 8.0, y1 - y0 + 8.0);
-    let k = get("scale").trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(100.0).clamp(10.0, 800.0) / 100.0;
+    let (w, h, k) = (x1 - x0 + 8.0, y1 - y0 + 8.0, scale(get));
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{}</title>{}</svg>",
         round(x0 - 4.0), round(y0 - 4.0), round(w), round(h), (w * k).round(), (h * k).round(), esc(&describe(get)), c.out
     )
+}
+
+/// The export size asked for, as a factor: 100 percent unless the field says otherwise.
+fn scale(get: &dyn Fn(&str) -> String) -> f64 {
+    get("scale").trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(100.0).clamp(10.0, 800.0) / 100.0
+}
+
+// An order-of-battle chart is a list of units, each with its depth below the top unit and each ahead
+// of the units under it: the order they are read in, and the order a link keeps them in.
+
+/// A unit to draw: its depth, and its fields as `render` reads them.
+pub type Unit<'a> = (usize, &'a dyn Fn(&str) -> String);
+
+/// Clear ground kept between neighbouring marks of a chart, and between one row and the next.
+const GAP: f64 = 40.0;
+const DROP: f64 = 60.0;
+
+/// The ink of the lines that join a chart, lighter than that of its marks. A commander's pole or the stem
+/// of a direction arrow can lie right along the line down to the units under its unit, and an upright size
+/// bar stands in line with the line from above: in the marks' own ink, the line would swallow them.
+const LINE: &str = "#8a7f6d";
+
+/// The most units a chart holds. A link is not to be trusted: a hundred thousand empty units in one
+/// kept a browser busy for over a minute. Long before this many, a chart is too wide to read.
+const MAX_UNITS: usize = 500;
+
+/// The unit that unit `i` is under: the nearest one ahead of it that stands higher.
+fn over<T>(units: &[(usize, T)], i: usize) -> Option<usize> {
+    (0..i).rev().find(|&p| units[p].0 < units[i].0)
+}
+
+/// Where each mark of a chart stands: takes every unit's depth and the viewBox of its mark, and returns
+/// how far to move each mark from where it was drawn. Each depth is a row, hung DROP below the lowest
+/// mark of the row above. The units under one unit stand side by side, each with all that is under it
+/// in a column of its own, and the unit stands midway over the first and the last of them. Columns
+/// never share ground, so no two marks can meet.
+/// ponytail: a column for every unit makes a chart of many small units very wide. Hang the lowest
+/// level in a stack under its unit, as staff charts do, when that starts to matter.
+fn layout(units: &[(usize, [f64; 4])]) -> Vec<(f64, f64)> {
+    let n = units.len();
+    // how far each unit, with all that is under it, reaches left and right of the middle of its frame
+    let mut reach: Vec<(f64, f64)> = units.iter().map(|u| (100.0 - u.1[0], u.1[0] + u.1[2] - 100.0)).collect();
+    // where each unit stands, measured from the first unit of its group, and from the first unit under it
+    let (mut x, mut mid) = (vec![0.0; n], vec![0.0; n]);
+    // from the last unit back, so that all under a unit is settled before the unit itself
+    for i in (0..n).rev() {
+        let mut before: Option<usize> = None;
+        for j in (i + 1..n).take_while(|&j| units[j].0 > units[i].0).filter(|&j| units[j].0 == units[i].0 + 1) {
+            if let Some(b) = before {
+                x[j] = x[b] + reach[b].1 + GAP + reach[j].0;
+            }
+            before = Some(j);
+        }
+        if let Some(last) = before {
+            mid[i] = x[last] / 2.0;
+            reach[i] = (reach[i].0.max(mid[i] + reach[i + 1].0), reach[i].1.max(mid[i] + reach[last].1));
+        }
+    }
+    let mut y = vec![0.0; units.iter().map(|u| u.0 + 1).max().unwrap_or(0)];
+    for d in 1..y.len() {
+        let row = |d: usize| units.iter().filter(move |u| u.0 == d).map(|u| u.1);
+        y[d] = y[d - 1] + row(d - 1).map(|b| b[1] + b[3]).fold(f64::MIN, f64::max) + DROP - row(d).map(|b| b[1]).fold(f64::MAX, f64::min);
+    }
+    for i in 0..n {
+        if let Some(p) = over(units, i) {
+            x[i] += x[p] - mid[p];
+        }
+    }
+    (0..n).map(|i| (x[i], y[units[i].0])).collect()
+}
+
+/// A chart in words, e.g. "Dwarf, Lord / General, XX Army / Throng: order of battle of 15".
+pub fn describe_chart(units: &[Unit]) -> String {
+    format!("{}: order of battle of {}", describe(units[0].1), units.len())
+}
+
+/// Draws an order-of-battle chart of `units`, each given as its depth and its fields: every mark just
+/// as `render` draws it, in a row with the others of its depth, and joined by a line to the unit it is
+/// under. Returns the SVG document, its width and height, and the box of each mark within it as left,
+/// top, width and height, for the page to lay a target over each. The top unit's export size sets
+/// the picture's.
+pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
+    let marks: Vec<String> = units.iter().map(|u| render(u.1)).collect();
+    // each mark's real size is the viewBox of its own drawing
+    let shape = |mark: &String| {
+        let mut b = [0.0; 4];
+        for (v, n) in b.iter_mut().zip(mark.split("viewBox=\"").nth(1).unwrap_or("").split(['"', ' '])) {
+            *v = n.parse().unwrap_or(0.0);
+        }
+        b
+    };
+    let shapes: Vec<(usize, [f64; 4])> = units.iter().zip(&marks).map(|(u, m)| (u.0, shape(m))).collect();
+    let spots = layout(&shapes);
+    // how high row `d` reaches: the lines to it turn halfway up the clear ground above it
+    let head = |d: usize| shapes.iter().zip(&spots).filter(|(s, _)| s.0 == d).map(|(s, at)| at.1 + s.1[1]).fold(f64::MAX, f64::min);
+
+    let (mut lines, mut body, mut boxes) = (String::new(), String::new(), vec![]);
+    for (i, mark) in marks.iter().enumerate() {
+        let ((x, y), b) = (spots[i], shapes[i].1);
+        boxes.push([x + b[0], y + b[1], b[2], b[3]]);
+        let drawing = &mark[mark.find('>').map_or(0, |at| at + 1)..mark.len() - "</svg>".len()];
+        let _ = write!(body, "<g transform=\"translate({},{})\">{drawing}</g>", round(x), round(y));
+        if let Some(p) = over(units, i) {
+            // From a little above this mark up, across, and up to the foot of the frame above. The line stops
+            // as far short of the mark's paint as size marks stand off their frame (9, and the viewBox keeps 4
+            // of it): a line that touched an upright size bar would swallow it. The marks are drawn over the
+            // lines, so a line is hidden where it runs behind anything of the mark above, and a pole or an
+            // arrow stem that lies along it shows in its own darker ink.
+            let folk = units[p].1("folk");
+            let frame = FRAMES.iter().find(|f| f.id == folk).unwrap_or(&FRAMES[0]);
+            let (turn, foot) = (round(head(units[i].0) - DROP / 2.0), round(spots[p].1 + span(&points(frame.d), 100.0).1));
+            let _ = write!(lines, "M{0},{1} L{0},{turn} L{2},{turn} L{2},{foot} ", round(x + 100.0), round(y + b[1] - 5.0), round(spots[p].0 + 100.0));
+        }
+    }
+    if !lines.is_empty() {
+        lines = format!("<path d=\"{}\" fill=\"none\" stroke=\"{LINE}\" stroke-width=\"4\"/>", lines.trim_end());
+    }
+
+    let (x0, y0) = boxes.iter().fold((f64::MAX, f64::MAX), |m, b| (m.0.min(b[0]), m.1.min(b[1])));
+    let (x1, y1) = boxes.iter().fold((f64::MIN, f64::MIN), |m, b| (m.0.max(b[0] + b[2]), m.1.max(b[1] + b[3])));
+    let (w, h, k) = (x1 - x0, y1 - y0, scale(units[0].1));
+    for b in &mut boxes {
+        (b[0], b[1]) = (b[0] - x0, b[1] - y0);
+    }
+    let svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{}</title>{lines}{body}</svg>",
+        round(x0), round(y0), round(w), round(h), (w * k).round(), (h * k).round(), esc(&describe_chart(units))
+    );
+    (svg, [w, h], boxes)
+}
+
+/// One step of building a chart: "add" puts a copy of unit `at` last under it, "cut" removes it with
+/// all that is under it, "left" and "right" swap it, and all under it, with its neighbour under the
+/// same unit. Returns the unit to edit next. The top unit stays, a full chart takes no more, and
+/// anything else that cannot be done is left undone.
+pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usize {
+    let depth = units[at].0;
+    // all under a unit follows it, up to the next unit that is no deeper
+    let end = |units: &[(usize, T)], from: usize| (from + 1..units.len()).find(|&j| units[j].0 <= units[from].0).unwrap_or(units.len());
+    let stop = end(units, at);
+    match what {
+        "add" if units.len() < MAX_UNITS => {
+            units.insert(stop, (depth + 1, units[at].1.clone()));
+            stop
+        }
+        "cut" if at > 0 => {
+            units.drain(at..stop);
+            (0..at).rev().find(|&p| units[p].0 < depth).unwrap_or(0)
+        }
+        "left" => match (0..at).rev().find(|&p| units[p].0 <= depth) {
+            Some(p) if units[p].0 == depth => {
+                units[p..stop].rotate_left(at - p);
+                p
+            }
+            _ => at,
+        },
+        "right" if stop < units.len() && units[stop].0 == depth => {
+            let far = end(units, stop);
+            units[at..far].rotate_left(stop - at);
+            at + far - stop
+        }
+        _ => at,
+    }
+}
+
+/// A chart as a link keeps it: the top unit's fields just as a link to a single mark has them, then
+/// every other unit as `&sub=`, its depth, and its own fields.
+/// ponytail: every unit spells out all its fields, some 250 characters each. Give the units under
+/// the first a shorter form when links grow too long to pass around.
+pub fn to_link(units: &[(usize, String)]) -> String {
+    units.iter().enumerate().map(|(i, u)| if i == 0 { u.1.clone() } else { format!("&sub={}&{}", u.0, u.1) }).collect()
+}
+
+/// Reads a link back into a chart, so a link to a single mark is a chart of one. Whatever depths it
+/// claims, no unit is let stand as high as the first, or more than one step below the unit before it,
+/// and however long it is, no more units are read than a chart holds.
+pub fn from_link(link: &str) -> Vec<(usize, String)> {
+    let mut units: Vec<(usize, String)> = vec![];
+    for part in link.split("&sub=").take(MAX_UNITS) {
+        let (depth, fields) = match units.last() {
+            None => (0, part),
+            Some(before) => {
+                let (depth, fields) = part.split_once('&').unwrap_or((part, ""));
+                (depth.parse().unwrap_or(1).clamp(1, before.0 + 1), fields)
+            }
+        };
+        units.push((depth, fields.to_string()));
+    }
+    units
 }
 
 #[cfg(test)]
@@ -600,6 +789,127 @@ mod tests {
         assert!(!svg.contains("<script") && svg.contains("&lt;script&gt;"), "{svg}");
         assert!(!svg.chars().any(|c| c.is_control() || c == '\u{fffe}'), "XML cannot carry these: {svg:?}");
         assert!(vb[2] < 2000.0, "text is capped: {vb:?}");
+    }
+
+    /// A chart of 15 units over 3 levels, in looks that stretch their marks every way. No mark comes
+    /// nearer another than the chart's own spacing, every unit hangs below the one it is under, which
+    /// stands midway over its own, and the lines between them turn in clear ground.
+    #[test]
+    fn chart_keeps_its_marks_apart() {
+        // which unit each is under, and its look
+        let tree: [(Option<usize>, &str); 15] = [
+            (None, "folk=dwarf&icon=lord&size=army&command=1&labels=1&name=Throng of the Eastern Gate&commander=Thane Borri&count=1,250&scale=50"),
+            (Some(0), "icon=foot&size=regiment&stack=3&labels=1&name=Ironguard&throng=3rd Throng"),
+            (Some(1), "icon=foot&size=company"),
+            (Some(1), "icon=foot&size=company&status=destroyed"),
+            (Some(1), "icon=spears&size=company&adjust=reinforced&fill=none"),
+            (Some(0), "folk=manling&icon=cavalry&size=regiment&direction=90&labels=1&name=Outriders of the Border Princes"),
+            (Some(5), "folk=manling&icon=cavalry&size=troop&direction=200&command=1"),
+            (Some(0), "icon=crossbows&size=cohort&warband=1&feint=1&labels=1&count=600&sighted=Dawn&location=East gate&wargear=Great axes&notes=Oath-sworn"),
+            (Some(7), "folk=elf&icon=bows&size=company&standing=neutral&fill=none"),
+            (Some(7), "folk=elf&icon=bows&size=file&standing=neutral&labels=1&name=Wardens"),
+            (Some(7), "folk=other&icon=beasts&size=band&stack=4&command=1"),
+            (Some(7), "folk=goblin&icon=foot&standing=foe&status=expected"),
+            (Some(0), "folk=orc&icon=brutes&standing=foe&labels=1&sighted=Three nights past, by the ford&throng=Sworn to no host that we know of"),
+            (Some(0), "inscription=IRON&size=company"),
+            (Some(13), "icon=monster&size=lone&labels=1&name=The Anvil"),
+        ];
+        let maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| u.1.split('&').filter_map(|p| p.split_once('=')).collect()).collect();
+        let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
+        let mut units: Vec<Unit> = vec![];
+        for (i, (up, _)) in tree.iter().enumerate() {
+            units.push((up.map_or(0, |p| units[p].0 + 1), &gets[i]));
+        }
+        let n = units.len();
+        let (svg, size, boxes) = chart(&units);
+
+        // the picture: as large as its marks need and as the top unit's export size asks, every mark in it as drawn alone
+        let vb: Vec<f64> = svg.split("viewBox=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|v| v.parse().unwrap()).collect();
+        let head = &svg[..svg.find("<path").unwrap()];
+        assert!(svg.starts_with("<svg ") && svg.ends_with("</g></svg>"), "{head}");
+        assert_eq!((vb[2], vb[3], boxes.len()), (round(size[0]), round(size[1]), n));
+        assert!(head.contains(&format!(" width=\"{}\" height=\"{}\" ", (size[0] / 2.0).round(), (size[1] / 2.0).round())), "{head}");
+        assert!(head.ends_with("<title>Dwarf, Lord / General, XX Army / Throng, Throng of the Eastern Gate: order of battle of 15</title>"), "{head}");
+        let spots: Vec<(f64, f64)> = svg.split("<g transform=\"translate(").skip(1).map(|g| g.split(')').next().unwrap().split_once(',').unwrap()).map(|(x, y)| (x.parse().unwrap(), y.parse().unwrap())).collect();
+        assert_eq!(spots.len(), n);
+        for (i, unit) in units.iter().enumerate() {
+            let alone = render(unit.1);
+            let (own, at, b) = (check(&alone), spots[i], boxes[i]);
+            assert!(svg.contains(&format!("\">{}</g>", &alone[alone.find('>').unwrap() + 1..alone.len() - 6])), "unit {i} is not drawn as it is alone");
+            let moved = [at.0 + own[0] - vb[0], at.1 + own[1] - vb[1], own[2], own[3]];
+            assert!((0..4).all(|k| (b[k] - moved[k]).abs() < 0.02), "unit {i} has the box {b:?}, its mark lies at {moved:?}");
+            assert!(b[0] > -0.01 && b[1] > -0.01 && b[0] + b[2] < size[0] + 0.01 && b[1] + b[3] < size[1] + 0.01, "unit {i} is cut off: {b:?} in {size:?}");
+            for (j, a) in boxes[..i].iter().enumerate() {
+                let apart = a[0] + a[2] + GAP < b[0] + 0.01 || b[0] + b[2] + GAP < a[0] + 0.01 || a[1] + a[3] + DROP < b[1] + 0.01 || b[1] + b[3] + DROP < a[1] + 0.01;
+                assert!(apart, "units {j} and {i} are too close: {a:?} and {b:?}");
+            }
+        }
+
+        // the first path holds the lines, one for each unit that is under another
+        let all = paths(&svg);
+        assert!(all.iter().all(|p| p.1.iter().all(|s| s.0.iter().all(|q| q.0.is_finite() && q.1.is_finite()))), "a number that is none");
+        let lines = &all[0].1;
+        assert_eq!(lines.len(), n - 1);
+        // in an ink of their own, which no mark has: the stem of unit 5's arrow lies right along the line down to unit 6, and must show
+        assert_eq!((svg.matches(LINE).count(), svg.find(LINE) < svg.find("<g ")), (1, true));
+        for (i, (up, _)) in tree.iter().enumerate() {
+            let under: Vec<usize> = (0..n).filter(|&j| tree[j].0 == Some(i)).collect();
+            if let (Some(&first), Some(&last)) = (under.first(), under.last()) {
+                assert!((spots[first].0 + spots[last].0 - 2.0 * spots[i].0).abs() < 0.03, "unit {i} does not stand midway over its own");
+                assert!(under.windows(2).all(|w| spots[w[0]].0 < spots[w[1]].0), "the units under {i} are out of order");
+            }
+            let Some(p) = *up else { continue };
+            let (top, foot) = (boxes[i][1] + vb[1], boxes[p][1] + boxes[p][3] + vb[1]);
+            assert!(top > foot + DROP - 0.01, "unit {i} does not hang below unit {p}");
+            // its line: up from just short of its own top, across in the clear ground between the rows, and up to the foot of the frame above
+            let line = &lines[i - 1].0;
+            let (turn, from, to) = (line[1].1, spots[i].0 + 100.0, spots[p].0 + 100.0);
+            let runs = [(from, top - 5.0), (from, turn), (to, turn), (to, line[3].1)];
+            assert!(line.len() == 4 && (0..4).all(|k| (line[k].0 - runs[k].0).abs() < 0.02 && (line[k].1 - runs[k].1).abs() < 0.02), "the line of unit {i} runs {line:?}, not {runs:?}");
+            assert!(turn < top - 20.0 && turn > foot + 20.0, "the line of unit {i} turns at {turn}, between {foot} and {top}");
+            assert!(boxes.iter().all(|b| turn < b[1] + vb[1] || turn > b[1] + b[3] + vb[1]), "the line of unit {i} crosses a mark");
+            let frame = FRAMES.iter().find(|f| f.id == maps[p].get("folk").copied().unwrap_or("dwarf")).unwrap();
+            let end = line[3].1 - spots[p].1;
+            assert!(inside(&points(frame.d), (100.0, end - 1.0)) && !inside(&points(frame.d), (100.0, end + 1.0)), "the line of unit {i} does not end at the foot of the frame above");
+        }
+    }
+
+    /// A chart is built a step at a time, and a link keeps it whole.
+    #[test]
+    fn chart_is_built_and_kept() {
+        let said = |units: &[(usize, char)]| units.iter().map(|u| format!("{}{}", u.0, u.1)).collect::<String>();
+        let mut units = vec![(0, 'a')];
+        // a new unit goes last under the one it is added to, as a copy of it, and is the one to edit next
+        for (to, name) in [(0, 'b'), (0, 'c'), (1, 'd')] {
+            let new = edit(&mut units, to, "add");
+            assert_eq!(units[new], (units[to].0 + 1, units[to].1));
+            units[new].1 = name;
+        }
+        assert_eq!(said(&units), "0a1b2d1c");
+        // a unit moves with all that is under it, and only among the units under the same one
+        assert_eq!((edit(&mut units, 1, "right"), said(&units).as_str()), (2, "0a1c1b2d"));
+        assert_eq!((edit(&mut units, 2, "right"), said(&units).as_str()), (2, "0a1c1b2d"));
+        assert_eq!((edit(&mut units, 3, "left"), edit(&mut units, 3, "right"), said(&units).as_str()), (3, 3, "0a1c1b2d"));
+        assert_eq!((edit(&mut units, 2, "left"), said(&units).as_str()), (1, "0a1b2d1c"));
+        assert_eq!((edit(&mut units, 1, "left"), edit(&mut units, 0, "left"), edit(&mut units, 0, "right"), said(&units).as_str()), (1, 0, 0, "0a1b2d1c"));
+        // a unit is cut with all that is under it, leaving the unit above to edit; the top unit stays
+        assert_eq!((edit(&mut units, 1, "cut"), said(&units).as_str()), (0, "0a1c"));
+        assert_eq!((edit(&mut units, 0, "cut"), edit(&mut units, 1, "polish"), said(&units).as_str()), (0, 1, "0a1c"));
+
+        let kept = vec![(0, "folk=elf&name=A%26B".to_string()), (1, "folk=orc".to_string()), (2, String::new()), (1, "folk=orc&labels=1".to_string())];
+        assert_eq!(to_link(&kept), "folk=elf&name=A%26B&sub=1&folk=orc&sub=2&&sub=1&folk=orc&labels=1");
+        assert_eq!(from_link(&to_link(&kept)), kept);
+        // a link to a single mark, as the page has always written them, is a chart of one and stays as it was
+        let single = "folk=elf&icon=foot&name=&labels=1&scale=100";
+        assert_eq!((from_link(single), to_link(&from_link(single)).as_str()), (vec![(0, single.to_string())], single));
+        assert_eq!(from_link(""), [(0, String::new())]);
+        // depths that make no tree are pulled into one
+        let depths: Vec<usize> = from_link("a=1&sub=7&b=2&sub=0&c=3&sub=x&sub=3&d=4").iter().map(|u| u.0).collect();
+        assert_eq!(depths, [0, 1, 1, 1, 2]);
+        // a link cannot fill a chart past what it holds, and nor can the button
+        let mut full = from_link(&"&sub=1".repeat(MAX_UNITS * 3));
+        assert_eq!((full.len(), edit(&mut full, 7, "add"), full.len()), (MAX_UNITS, 7, MAX_UNITS));
+        assert_eq!((edit(&mut full, 7, "cut"), edit(&mut full, 3, "add"), full.len()), (0, 4, MAX_UNITS));
     }
 
     /// `cargo test gallery -- --ignored` writes target/gallery.html: every folk against a spread

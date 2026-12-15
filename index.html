@@ -4,29 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order of Battle: Dwarf-cut unit marks</title>
-<meta name="description" content="Generate order-of-battle unit marks for Dwarfs, Manlings, Elves, Orcs and Goblins, and export them as SVG or PNG.">
+<meta name="description" content="Generate order-of-battle unit marks for Dwarfs, Manlings, Elves, Orcs and Goblins, build them into a chart, and export them as SVG or PNG.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='15 40 170 120'%3E%3Cpath d='M39,50 L161,50 L175,64 L175,136 L161,150 L39,150 L25,136 L25,64 Z' fill='%23d2a94b' stroke='%231c1612' stroke-width='12'/%3E%3C/svg%3E">
 <link data-trunk rel="rust" data-wasm-opt="0">
 <style>
 :root { --stone: #23211f; --slab: #2f2c29; --edge: #4a443d; --gold: #d2a94b; --text: #ece4d3; --dim: #a59c8a; --page: #efe6d0; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--stone); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
-header, main, footer { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+header, main, footer, #chart { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
 header { padding-top: 18px; }
+#chart { margin-bottom: 18px; }
 h1 { margin: 0; font: 700 26px/1.1 Georgia, serif; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
 header p { margin: 4px 0 14px; color: var(--dim); }
 main { display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 18px; align-items: start; }
 aside { position: sticky; top: 12px; }
-#preview { display: flex; height: 250px; padding: 14px; background: var(--page); color: #2a241d; border: 3px solid var(--edge); }
+#preview, .sheet { padding: 14px; background: var(--page); color: #2a241d; border: 3px solid var(--edge); }
+#preview { display: flex; height: 250px; }
 #preview svg { width: 100%; height: 100%; }
-/* the mark and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
-#preview, .tiles label { forced-color-adjust: none; }
-.export { display: flex; gap: 8px; margin-top: 10px; }
-.export a { flex: 1; text-align: center; padding: 9px 6px; background: var(--gold); color: #1c1612; font-weight: 700; text-decoration: none; letter-spacing: .06em; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+/* the mark, the chart and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
+#preview, .sheet, .tiles label { forced-color-adjust: none; }
+.export { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.export a, .export button { flex: 1; text-align: center; padding: 9px 6px; background: var(--gold); color: #1c1612; font-weight: 700; text-decoration: none; letter-spacing: .06em; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
 .export a:not([href]) { opacity: .45; transition: opacity .2s .2s; }
-.export a.quiet { flex: 0 0 auto; padding: 9px 14px; background: var(--slab); color: var(--text); font-weight: 400; }
-.export a:hover { filter: brightness(1.15); }
-.export a:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+.export a.quiet, .export button, #chart a { flex: 0 0 auto; padding: 9px 14px; }
+.export a.quiet, .export button { background: var(--slab); color: var(--text); border: 0; font: inherit; cursor: pointer; }
+.export a:hover, .export button:hover { filter: brightness(1.15); }
+.export a:focus-visible, .export button:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+/* the chart: its picture lies over the targets that pick a unit, and lets a click through to them */
+#chart-svg { margin-left: auto; }
+.sheet { margin-top: 10px; overflow-x: auto; }
+#tree { position: relative; max-width: 100%; margin: 0 auto; }
+#tree svg { position: relative; display: block; width: 100%; height: auto; pointer-events: none; }
+#tree label { position: absolute; cursor: pointer; }
+#tree label:hover { background: #e4d8b8; }
+#tree label:has(:checked) { background: #fff7e0; outline: 2px dashed #2a241d; }
+#tree label:has(:focus-visible) { outline: 3px solid var(--stone); }
+/* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
+.export [aria-disabled=true] { opacity: .45; cursor: default; }
 .hint { color: var(--dim); font-size: 13px; margin: 10px 2px; }
 form { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 14px; }
 fieldset, .wide { grid-column: 1 / -1; }
@@ -48,7 +62,7 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--gold); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 .tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 6px 4px; background: var(--page); color: #2a241d; border: 2px solid transparent; cursor: pointer; font-size: 11.5px; line-height: 1.15; text-align: center; letter-spacing: normal; text-transform: none; }
 .tiles svg { width: 62px; height: 46px; }
-.tiles input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.tiles input, #tree input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .tiles label:hover { border-color: var(--edge); }
 .tiles label:has(input:checked) { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); background: #fff7e0; }
 .tiles label:has(input:focus-visible) { outline: 3px solid var(--stone); outline-offset: -6px; }
@@ -73,6 +87,18 @@ footer a { color: var(--gold); }
   <h1>Order of Battle</h1>
   <p>Unit marks cut the Dwarf way: straight strokes only, for kin, Manlings, Elves, Orcs and Goblins.</p>
 </header>
+<section id="chart" aria-label="Order of battle chart">
+  <div class="export" role="group" aria-label="Chart">
+    <button type="button" id="add">Add subordinate</button>
+    <button type="button" id="cut">Remove</button>
+    <button type="button" id="left">Move left</button>
+    <button type="button" id="right">Move right</button>
+    <a id="chart-svg" download>Save chart SVG</a>
+    <a id="chart-png" download>Save chart PNG</a>
+  </div>
+  <div class="sheet"><div id="tree" role="radiogroup" aria-label="Unit to edit"></div></div>
+  <p class="hint">Pick a unit in the chart to edit it below. A new subordinate starts as a copy of the unit it is added under, and a unit is removed or moved with all that is under it; the top unit stays. The chart is saved at the top unit's export size. A large size slows editing, and if Save chart PNG stays dim, the picture is too large for the browser: a smaller size helps with both. A chart holds 500 units at most.</p>
+</section>
 <main>
   <aside>
     <div id="preview"><noscript>This page draws with WebAssembly and needs JavaScript switched on.</noscript></div>
@@ -81,7 +107,7 @@ footer a { color: var(--gold); }
       <a id="png" download>Save PNG</a>
       <a class="quiet" href=".">Reset</a>
     </nav>
-    <p class="hint">The address bar always holds this exact mark: bookmark it or share it to keep it.</p>
+    <p class="hint">The address bar always holds this exact mark, and the whole chart with it: bookmark it or share it to keep it. Reset starts both afresh.</p>
   </aside>
 
   <form id="mark" autocomplete="off">

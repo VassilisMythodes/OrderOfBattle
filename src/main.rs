@@ -1,123 +1,287 @@
 //! Browser glue: builds the pickers from the tables, redraws on every change, keeps the download
-//! links and the address bar in step with the form. All drawing lives in `symbol`.
+//! links and the address bar in step with the form and the chart. All drawing lives in `symbol`.
 
 mod art;
 mod symbol;
 
 use js_sys::Reflect;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::fmt::Write;
 use wasm_bindgen::prelude::*;
-use web_sys::{CanvasRenderingContext2d, Document, FormData, HtmlCanvasElement, HtmlFormElement, HtmlImageElement, UrlSearchParams};
+use web_sys::{CanvasRenderingContext2d, Document, FormData, HtmlCanvasElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
 
-fn main() {
-    let win = web_sys::window().unwrap();
-    let doc = win.document().unwrap();
-    let form: HtmlFormElement = doc.get_element_by_id("mark").unwrap().unchecked_into();
+/// What the ids of the two pairs of download links start with: the mark's, then the chart's.
+const LINKS: [&str; 2] = ["", "chart-"];
 
-    // Fill the pickers from the renderer's own tables: a <select> gets options, anything else gets picture tiles.
-    for (name, items) in symbol::choices() {
-        let select = doc.query_selector(&format!("select[name={name}]")).unwrap();
-        let host = select.clone().or_else(|| doc.get_element_by_id(name)).unwrap();
-        for (id, label) in items {
-            let label = symbol::esc(label);
-            let html = if select.is_some() {
-                format!("<option value=\"{id}\">{label}</option>")
-            } else {
-                // the picture only repeats the caption under it, so screen readers are told to skip it
-                let svg = symbol::render(&|k| if k == name { id.into() } else { String::new() }).replacen("<svg ", "<svg aria-hidden=\"true\" ", 1);
-                let checked = if host.child_element_count() == 0 { " checked" } else { "" };
-                format!("<label><input type=\"radio\" name=\"{name}\" value=\"{id}\"{checked}>{svg}<span>{label}</span></label>")
-            };
-            host.insert_adjacent_html("beforeend", &html).unwrap();
-        }
-    }
+/// The chart's buttons, by their ids: each id is also what the button asks of `symbol::edit`.
+const BUTTONS: [&str; 4] = ["add", "cut", "left", "right"];
 
-    // A link carries the whole form in its fragment: put it back before the first draw.
-    let hash = win.location().hash().unwrap_or_default();
-    if let Some(saved) = hash.get(1..).filter(|h| !h.is_empty()).and_then(|h| UrlSearchParams::new_with_str(h).ok()) {
-        let controls = form.elements();
-        for i in 0..controls.length() {
-            let el = controls.item(i).unwrap();
-            let prop = |k: &str| Reflect::get(&el, &k.into()).ok().and_then(|v| v.as_string()).unwrap_or_default();
-            let (name, kind, old) = (prop("name"), prop("type"), prop("value"));
-            let named = saved.get_all(&name).includes(&old.as_str().into(), 0);
-            if kind == "checkbox" {
-                Reflect::set(&el, &"checked".into(), &named.into()).unwrap();
-            } else if kind == "radio" {
-                // only ever switched on, so a value no tile carries leaves the default standing
-                if named {
-                    Reflect::set(&el, &"checked".into(), &true.into()).unwrap();
-                }
-            } else if let Some(v) = saved.get(&name) {
-                Reflect::set(&el, &"value".into(), &v.as_str().into()).unwrap();
-                // a control that would not take the value (no such option, not a colour, not a number) keeps its own
-                if !prop("value").eq_ignore_ascii_case(&v) {
-                    Reflect::set(&el, &"value".into(), &old.into()).unwrap();
-                }
-            }
-        }
-    }
-
-    // PNG export: the browser rasterises the SVG into this image, and its load handler paints it
-    // onto a canvas. One image for the page's whole life, so a newer drawing always replaces an older one.
-    let image = HtmlImageElement::new().unwrap();
-    let (img, d) = (image.clone(), doc.clone());
-    let paint = Closure::<dyn FnMut()>::new(move || {
-        let canvas: HtmlCanvasElement = d.create_element("canvas").unwrap().unchecked_into();
-        canvas.set_width(img.natural_width());
-        canvas.set_height(img.natural_height());
-        let ctx: CanvasRenderingContext2d = canvas.get_context("2d").unwrap().unwrap().unchecked_into();
-        if ctx.draw_image_with_html_image_element(&img, 0.0, 0.0).is_ok() {
-            // a canvas too large for the browser gives back an empty picture: better no link than that
-            if let Some(url) = canvas.to_data_url().ok().filter(|u| u.starts_with("data:image/png")) {
-                d.get_element_by_id("png").unwrap().set_attribute("href", &url).unwrap();
-            }
-        }
-    });
-    image.set_onload(Some(paint.as_ref().unchecked_ref()));
-    paint.forget();
-
-    // The fragment is the save file: bookmark or share the address to keep this exact mark. It is
-    // written a moment after the last change, because browsers throttle a page that rewrites its
-    // address on every step of a long drag, and that would leave a stale mark in the address bar.
-    let save = Closure::<dyn FnMut()>::new({
-        let (win, form) = (win.clone(), form.clone());
-        move || {
-            if let Ok(query) = UrlSearchParams::new_with_str_sequence_sequence(&FormData::new_with_form(&form).unwrap()) {
-                let url = format!("#{}", String::from(query.to_string()));
-                let _ = win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
-            }
-        }
-    });
-    let timer = Cell::new(0);
-    let redraw = Closure::<dyn FnMut()>::new({
-        let (doc, form, image) = (doc.clone(), form.clone(), image.clone());
-        move || {
-            draw(&doc, &form, &image);
-            win.clear_timeout_with_handle(timer.get());
-            timer.set(win.set_timeout_with_callback_and_timeout_and_arguments_0(save.as_ref().unchecked_ref(), 300).unwrap_or(0));
-        }
-    });
-    form.add_event_listener_with_callback("input", redraw.as_ref().unchecked_ref()).unwrap();
-    redraw.forget();
-    draw(&doc, &form, &image);
+/// What the page keeps between events.
+struct Page {
+    win: Window,
+    doc: Document,
+    form: HtmlFormElement,
+    /// The chart: each unit as its depth and its fields, the fields kept as the query string the form
+    /// makes of them, and every unit ahead of the units under it. A lone mark is a chart of one.
+    units: RefCell<Vec<(usize, String)>>,
+    /// Which unit the form is editing.
+    at: Cell<usize>,
+    /// The chart as last drawn, and the name to save it under: its downloads catch up with this.
+    drawn: RefCell<(String, String)>,
+    /// PNG export: the browser rasterises an SVG into one of these, and its load handler paints it onto
+    /// a canvas. One image to each pair of links for the page's whole life, so a newer drawing always
+    /// replaces an older one.
+    images: [HtmlImageElement; 2],
+    timer: Cell<i32>,
+    save: Closure<dyn FnMut()>,
 }
 
-fn draw(doc: &Document, form: &HtmlFormElement, image: &HtmlImageElement) {
-    let data = FormData::new_with_form(form).unwrap();
-    let get = |k: &str| data.get(k).as_string().unwrap_or_default();
-    let svg = symbol::render(&get);
-    doc.get_element_by_id("preview").unwrap().set_inner_html(&svg);
+thread_local! {
+    static PAGE: Page = Page::open();
+}
 
-    let file = symbol::slug(&symbol::describe(&get));
-    let href = format!("data:image/svg+xml;charset=utf-8,{}", String::from(js_sys::encode_uri_component(&svg)));
-    let (svg_link, png_link) = (doc.get_element_by_id("svg").unwrap(), doc.get_element_by_id("png").unwrap());
-    svg_link.set_attribute("href", &href).unwrap();
-    svg_link.set_attribute("download", &format!("{file}.svg")).unwrap();
-    png_link.set_attribute("download", &format!("{file}.png")).unwrap();
-    if image.src() != href {
-        // no PNG link until the new picture is painted, so an old picture can never be saved under a new name
-        png_link.remove_attribute("href").unwrap();
-        image.set_src(&href);
+fn main() {
+    PAGE.with(|page| {
+        // A link carries the whole chart in its fragment. Every unit of it passes through the form once,
+        // the top unit last: the chart then shows each as the form reads it, and the top unit is the one to edit.
+        let units = page.units.borrow().len();
+        for i in (0..units).rev() {
+            page.pick(i);
+        }
+        page.draw();
+        page.keep();
+        page.show();
+    });
+    on("mark", "input", |page| {
+        page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
+        page.draw();
+        page.later();
+    });
+    // the chart is not drawn again for this: it has not changed, and its targets keep the keyboard's place
+    on("tree", "change", |page| {
+        let picked: Option<usize> = page.doc.query_selector("#tree :checked").unwrap().and_then(|unit| unit.get_attribute("value")?.parse().ok());
+        if let Some(i) = picked {
+            page.pick(i);
+            page.mark();
+            page.able();
+        }
+    });
+    for what in BUTTONS {
+        on(what, "click", move |page| {
+            let at = symbol::edit(&mut page.units.borrow_mut(), page.at.get(), what);
+            page.pick(at);
+            page.draw();
+            page.show();
+            page.later();
+        });
+    }
+}
+
+/// Runs `act` whenever `event` reaches the element with this id.
+fn on(id: &str, event: &str, act: impl Fn(&Page) + 'static) {
+    let heard = Closure::<dyn FnMut()>::new(move || PAGE.with(&act));
+    PAGE.with(|page| page.doc.get_element_by_id(id).unwrap().add_event_listener_with_callback(event, heard.as_ref().unchecked_ref()).unwrap());
+    heard.forget();
+}
+
+/// The form as a query string: the shape a unit is kept in, and linked to.
+fn query(form: &HtmlFormElement) -> String {
+    UrlSearchParams::new_with_str_sequence_sequence(&FormData::new_with_form(form).unwrap()).map(|q| String::from(q.to_string())).unwrap_or_default()
+}
+
+/// Sets the form to a unit's saved fields, as a fresh page opened on a link to it has them.
+fn fill(form: &HtmlFormElement, fields: &str) {
+    form.reset();
+    let Some(saved) = Some(fields).filter(|f| !f.is_empty()).and_then(|f| UrlSearchParams::new_with_str(f).ok()) else { return };
+    let controls = form.elements();
+    for i in 0..controls.length() {
+        let el = controls.item(i).unwrap();
+        let prop = |k: &str| Reflect::get(&el, &k.into()).ok().and_then(|v| v.as_string()).unwrap_or_default();
+        let (name, kind, old) = (prop("name"), prop("type"), prop("value"));
+        let named = saved.get_all(&name).includes(&old.as_str().into(), 0);
+        if kind == "checkbox" {
+            Reflect::set(&el, &"checked".into(), &named.into()).unwrap();
+        } else if kind == "radio" {
+            // only ever switched on, so a value no tile carries leaves the default standing
+            if named {
+                Reflect::set(&el, &"checked".into(), &true.into()).unwrap();
+            }
+        } else if let Some(v) = saved.get(&name) {
+            Reflect::set(&el, &"value".into(), &v.as_str().into()).unwrap();
+            // a control that would not take the value (no such option, not a colour, not a number) keeps its own
+            if !prop("value").eq_ignore_ascii_case(&v) {
+                Reflect::set(&el, &"value".into(), &old.into()).unwrap();
+            }
+        }
+    }
+}
+
+impl Page {
+    fn open() -> Page {
+        let win = web_sys::window().unwrap();
+        let doc = win.document().unwrap();
+        let form: HtmlFormElement = doc.get_element_by_id("mark").unwrap().unchecked_into();
+
+        // Fill the pickers from the renderer's own tables: a <select> gets options, anything else gets picture tiles.
+        for (name, items) in symbol::choices() {
+            let select = doc.query_selector(&format!("select[name={name}]")).unwrap();
+            let host = select.clone().or_else(|| doc.get_element_by_id(name)).unwrap();
+            for (id, label) in items {
+                let label = symbol::esc(label);
+                let html = if select.is_some() {
+                    format!("<option value=\"{id}\">{label}</option>")
+                } else {
+                    // the picture only repeats the caption under it, so screen readers are told to skip it
+                    let svg = symbol::render(&|k| if k == name { id.into() } else { String::new() }).replacen("<svg ", "<svg aria-hidden=\"true\" ", 1);
+                    let checked = if host.child_element_count() == 0 { " checked" } else { "" };
+                    format!("<label><input type=\"radio\" name=\"{name}\" value=\"{id}\"{checked}>{svg}<span>{label}</span></label>")
+                };
+                host.insert_adjacent_html("beforeend", &html).unwrap();
+            }
+        }
+
+        let images = LINKS.map(|link| {
+            let image = HtmlImageElement::new().unwrap();
+            let (img, d) = (image.clone(), doc.clone());
+            let paint = Closure::<dyn FnMut()>::new(move || {
+                let canvas: HtmlCanvasElement = d.create_element("canvas").unwrap().unchecked_into();
+                canvas.set_width(img.natural_width());
+                canvas.set_height(img.natural_height());
+                let Ok(Some(ctx)) = canvas.get_context("2d") else { return };
+                if ctx.unchecked_into::<CanvasRenderingContext2d>().draw_image_with_html_image_element(&img, 0.0, 0.0).is_ok() {
+                    // a canvas too large for the browser gives back an empty picture: better no link than that
+                    if let Some(url) = canvas.to_data_url().ok().filter(|u| u.starts_with("data:image/png")) {
+                        d.get_element_by_id(&format!("{link}png")).unwrap().set_attribute("href", &url).unwrap();
+                    }
+                }
+            });
+            image.set_onload(Some(paint.as_ref().unchecked_ref()));
+            paint.forget();
+            image
+        });
+
+        let link = win.location().hash().unwrap_or_default();
+        Page {
+            units: RefCell::new(symbol::from_link(link.get(1..).unwrap_or_default())),
+            at: Cell::new(0),
+            drawn: RefCell::default(),
+            timer: Cell::new(0),
+            save: Closure::new(|| PAGE.with(Page::save)),
+            win,
+            doc,
+            form,
+            images,
+        }
+    }
+
+    /// Puts unit `i` of the chart into the form, to be edited there.
+    fn pick(&self, i: usize) {
+        self.at.set(i);
+        let mut units = self.units.borrow_mut();
+        fill(&self.form, &units[i].1);
+        // the form does not take every field just as a link may have it, and its reading is the one that is drawn
+        units[i].1 = query(&self.form);
+    }
+
+    fn draw(&self) {
+        self.mark();
+        self.chart();
+    }
+
+    /// Draws the mark in the form, and readies its downloads.
+    fn mark(&self) {
+        let data = FormData::new_with_form(&self.form).unwrap();
+        let get = |k: &str| data.get(k).as_string().unwrap_or_default();
+        let svg = symbol::render(&get);
+        self.doc.get_element_by_id("preview").unwrap().set_inner_html(&svg);
+        self.export(0, &svg, &symbol::slug(&symbol::describe(&get)));
+    }
+
+    /// Draws the chart, with a target over each unit to pick it by. Its downloads follow a moment after
+    /// the last change: a large chart is too much to paint afresh at every keystroke.
+    fn chart(&self) {
+        let units = self.units.borrow();
+        let saved: Vec<UrlSearchParams> = units.iter().map(|u| UrlSearchParams::new_with_str(&u.1).unwrap()).collect();
+        let gets: Vec<_> = saved.iter().map(|s| move |k: &str| s.get(k).unwrap_or_default()).collect();
+        let list: Vec<symbol::Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
+        let (svg, [w, h], boxes) = symbol::chart(&list);
+        // The targets lie behind the picture, which lets a click through to them, so the one picked shows behind its mark.
+        // They are read out in the chart's order, each with its level: the picture says no more, and is skipped.
+        let mut html = String::new();
+        for (i, b) in boxes.iter().enumerate() {
+            let _ = write!(
+                html,
+                "<label style=\"left:{}%;top:{}%;width:{}%;height:{}%\"><input type=\"radio\" name=\"unit\" value=\"{i}\" aria-label=\"{}, level {}\"{}></label>",
+                b[0] / w * 100.0,
+                b[1] / h * 100.0,
+                b[2] / w * 100.0,
+                b[3] / h * 100.0,
+                symbol::esc(&symbol::describe(list[i].1)),
+                list[i].0 + 1,
+                if i == self.at.get() { " checked" } else { "" }
+            );
+        }
+        let tree = self.doc.get_element_by_id("tree").unwrap();
+        tree.set_inner_html(&(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)));
+        // half size where there is room, and never so small that a unit is hard to hit: the sheet scrolls instead
+        tree.set_attribute("style", &format!("width:{}px;min-width:{}px", w / 2.0, w / 4.0)).unwrap();
+        *self.drawn.borrow_mut() = (svg, symbol::slug(&symbol::describe_chart(&list)));
+        self.able();
+    }
+
+    /// Marks each of the chart's buttons that would do nothing for the picked unit: it is dimmed, and a
+    /// screen reader calls it unavailable. It still takes the keyboard, so nobody's place is lost.
+    fn able(&self) {
+        let shape: Vec<(usize, ())> = self.units.borrow().iter().map(|u| (u.0, ())).collect();
+        for what in BUTTONS {
+            let mut tried = shape.clone();
+            let idle = symbol::edit(&mut tried, self.at.get(), what) == self.at.get() && tried.len() == shape.len();
+            self.doc.get_element_by_id(what).unwrap().set_attribute("aria-disabled", if idle { "true" } else { "false" }).unwrap();
+        }
+    }
+
+    /// Brings the picked unit into sight when the chart is wider than the sheet it lies on. Only the
+    /// sheet is moved, never the page.
+    fn show(&self) {
+        let (Ok(Some(unit)), Ok(Some(sheet))) = (self.doc.query_selector("#tree :checked"), self.doc.query_selector(".sheet")) else { return };
+        let (u, s) = (unit.get_bounding_client_rect(), sheet.get_bounding_client_rect());
+        if u.left() < s.left() || u.right() > s.right() {
+            sheet.set_scroll_left(sheet.scroll_left() + ((u.left() + u.right() - s.left() - s.right()) / 2.0) as i32);
+        }
+    }
+
+    /// Points the chart's download links at the chart as last drawn.
+    fn keep(&self) {
+        let drawn = self.drawn.borrow();
+        self.export(1, &drawn.0, &drawn.1);
+    }
+
+    /// Points one pair of download links, the mark's or the chart's, at a new picture.
+    fn export(&self, which: usize, svg: &str, file: &str) {
+        let link = |kind: &str| self.doc.get_element_by_id(&format!("{}{kind}", LINKS[which])).unwrap();
+        let href = format!("data:image/svg+xml;charset=utf-8,{}", String::from(js_sys::encode_uri_component(svg)));
+        let (svg_link, png_link, image) = (link("svg"), link("png"), &self.images[which]);
+        svg_link.set_attribute("href", &href).unwrap();
+        svg_link.set_attribute("download", &format!("{file}.svg")).unwrap();
+        png_link.set_attribute("download", &format!("{file}.png")).unwrap();
+        if image.src() != href {
+            // no PNG link until the new picture is painted, so an old picture can never be saved under a new name
+            png_link.remove_attribute("href").unwrap();
+            image.set_src(&href);
+        }
+    }
+
+    /// The fragment is the save file: bookmark or share the address to keep this exact chart. It is
+    /// written a moment after the last change, because browsers throttle a page that rewrites its
+    /// address on every step of a long drag, and that would leave a stale chart in the address bar.
+    fn later(&self) {
+        self.win.clear_timeout_with_handle(self.timer.get());
+        self.timer.set(self.win.set_timeout_with_callback_and_timeout_and_arguments_0(self.save.as_ref().unchecked_ref(), 300).unwrap_or(0));
+    }
+
+    fn save(&self) {
+        let url = format!("#{}", symbol::to_link(&self.units.borrow()));
+        let _ = self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
+        self.keep();
     }
 }
