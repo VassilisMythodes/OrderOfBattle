@@ -1,6 +1,6 @@
 {
   "mode": "40k",
-  "look": { "style": "app6", "title": "Operation Iron Anvil", "marking": "SECRET", "footer": "Situation at 0600, 112.M42" },
+  "look": { "style": "app6", "crest": "aquila", "title": "Operation Iron Anvil", "marking": "SECRET", "footer": "Situation at 0600, 112.M42" },
   "unit": {
     "folk": "guard", "icon": "aquila", "size": "corps", "command": true,
     "name": "XIV Armoured Corps", "commander": "Lord General Tarrow",

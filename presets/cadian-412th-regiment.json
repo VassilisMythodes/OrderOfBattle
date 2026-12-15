@@ -15,7 +15,7 @@
         ] },
       { "folk": "guard", "icon": "infantry", "size": "company", "command": true, "name": "1st Company", "commander": "Captain Teague",
         "subordinates": [
-          { "folk": "guard", "icon": "infantry", "mod1": "plasma", "size": "platoon", "stack": 3, "name": "1st-3rd" },
+          { "folk": "guard", "icon": "infantry", "mod1": "plasma", "mod2": "whiteshield", "size": "platoon", "stack": 3, "name": "1st-3rd" },
           { "folk": "guard", "icon": "heavyweapons", "mod1": "heavy", "size": "section" },
           { "folk": "guard", "icon": "infantry", "mod1": "melta", "mod2": "elite", "size": "platoon", "name": "Kasrkin" }
         ] },
