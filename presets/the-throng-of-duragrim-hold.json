@@ -1,36 +1,44 @@
 {
   "mode": "fantasy",
   "unit": {
-    "folk": "dwarf", "icon": "lord", "size": "army", "command": true, "fill": "custom", "colour": "#c9a227",
-    "name": "Throng of Duragrim", "throng": "Duragrim Hold", "commander": "High Thane Brokk", "notes": "Marching to the Gate",
-    "count": "4,800", "location": "Hollow Pass",
+    "folk": "dwarf", "icon": "lord", "mod1": "runic", "mod2": "veteran", "size": "army", "command": true, "fill": "custom", "colour": "#c9a227",
+    "name": "Throng of Duragrim", "throng": "Duragrim Hold", "commander": "High Thane Brokk", "wargear": "Axe of the Hold", "notes": "Marching to the Gate",
+    "count": "4,800", "location": "Hollow Pass", "sighted": "Dawn, third day", "direction": 90,
     "subordinates": [
-      { "folk": "dwarf", "icon": "smith", "mod1": "runic", "size": "lone", "attached": true, "name": "Hadda" },
-      { "folk": "dwarf", "icon": "foot", "mod1": "greatweapons", "mod2": "elite", "size": "regiment", "stack": 2, "command": true,
-        "fill": "custom", "colour": "#c9a227", "name": "Hearthguard", "wargear": "Rune axes", "count": "400" },
-      { "folk": "dwarf", "icon": "hero", "size": "battle", "command": true, "name": "Shield Battle", "commander": "Thane Orsa", "notes": "Holds the centre",
+      { "folk": "dwarf", "icon": "foot", "mod1": "greatweapons", "mod2": "elite", "size": "regiment", "stack": 2, "command": true, "fill": "custom", "colour": "#c9a227",
+        "name": "Hearthguard", "commander": "Ulfa", "wargear": "Rune axes", "notes": "Sworn", "location": "Centre", "sighted": "Dawn", "count": "400",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "smith", "mod1": "runic", "mod2": "veteran", "size": "lone", "attached": true, "fill": "custom", "colour": "#c9a227",
+            "name": "Runeforge", "commander": "Hadda", "wargear": "Anvil", "notes": "Wards", "location": "Centre", "sighted": "Dawn", "count": "5" }
+        ] },
+      { "folk": "dwarf", "icon": "hero", "mod1": "shields", "mod2": "heavy", "size": "battle", "command": true,
+        "name": "Shield Battle", "commander": "Thane Orsa", "wargear": "Shield wall", "notes": "Holds the centre", "location": "The Gate", "sighted": "Dawn", "count": "1,300",
         "subordinates": [
           { "folk": "dwarf", "icon": "foot", "mod1": "shields", "mod2": "heavy", "size": "cohort", "stack": 3, "adjust": "reinforced",
-            "name": "Ironwall", "count": "1,200" },
-          { "folk": "dwarf", "icon": "crossbows", "mod1": "missiles", "size": "company", "stack": 2 },
-          { "folk": "dwarf", "icon": "berserkers", "mod1": "paired", "mod2": "frenzied", "size": "band", "fill": "medium", "name": "Ashbeards" }
+            "name": "Ironwall", "commander": "Dain", "wargear": "Hammers", "notes": "Front", "location": "Gate", "sighted": "Dawn", "count": "1,200" },
+          { "folk": "dwarf", "icon": "berserkers", "mod1": "paired", "mod2": "frenzied", "size": "band", "fill": "medium",
+            "name": "Ashbeards", "commander": "Grimma", "wargear": "Two axes", "notes": "Unbound", "location": "Left", "sighted": "Noon", "count": "60", "direction": 90 }
         ] },
-      { "folk": "dwarf", "icon": "hero", "size": "battle", "command": true, "name": "Fire Battle", "commander": "Thane Gorm", "notes": "Holds the flanks",
+      { "folk": "dwarf", "icon": "hero", "mod1": "blackpowder", "mod2": "veteran", "size": "battle", "command": true,
+        "name": "Fire Battle", "commander": "Thane Gorm", "wargear": "Handguns", "notes": "Holds the flanks", "location": "The ridge", "sighted": "Dawn", "count": "500",
         "subordinates": [
-          { "folk": "dwarf", "icon": "handguns", "mod1": "blackpowder", "mod2": "veteran", "size": "company", "stack": 2, "direction": 45 },
-          { "folk": "dwarf", "icon": "miners", "mod2": "tunnelling", "size": "company", "status": "expected", "name": "Delvers" },
-          { "folk": "dwarf", "icon": "scouts", "mod2": "light", "size": "band", "location": "The ridge", "direction": 300 }
+          { "folk": "dwarf", "icon": "handguns", "mod1": "blackpowder", "mod2": "veteran", "size": "company", "stack": 2,
+            "name": "Embershot", "commander": "Sigrun", "wargear": "Long guns", "notes": "Volleys", "location": "Ridge", "sighted": "Noon", "count": "300", "direction": 45 },
+          { "folk": "dwarf", "icon": "miners", "mod1": "greatweapons", "mod2": "tunnelling", "size": "company", "status": "expected",
+            "name": "Delvers", "commander": "Old Nali", "wargear": "Picks", "notes": "Late", "location": "Below", "sighted": "Day 2", "count": "200" }
         ] },
-      { "folk": "dwarf", "icon": "cannon", "size": "regiment", "command": true, "name": "Gunnery Guild", "commander": "Engineer Tova", "notes": "Nine engines",
+      { "folk": "dwarf", "icon": "cannon", "mod1": "blackpowder", "mod2": "heavy", "size": "regiment", "command": true,
+        "name": "Gunnery Guild", "commander": "Engineer Tova", "wargear": "Nine engines", "notes": "On the ridge", "location": "Ridge", "sighted": "Noon", "count": "180",
         "subordinates": [
-          { "folk": "dwarf", "icon": "cannon", "mod1": "blackpowder", "size": "troop", "stack": 3 },
-          { "folk": "dwarf", "icon": "volleygun", "size": "file", "stack": 2 },
-          { "folk": "dwarf", "icon": "stonethrower", "size": "file", "status": "bloodied", "adjust": "reduced" },
-          { "folk": "dwarf", "icon": "firethrower", "size": "band" }
+          { "folk": "dwarf", "icon": "cannon", "mod1": "blackpowder", "mod2": "veteran", "size": "troop", "stack": 3,
+            "name": "Bombards", "commander": "Brun", "wargear": "Cannon", "notes": "Ranging", "location": "Ridge", "sighted": "Noon", "count": "60" },
+          { "folk": "dwarf", "icon": "stonethrower", "mod1": "missiles", "size": "file", "status": "bloodied", "adjust": "reduced",
+            "name": "Rockfall", "commander": "Ketil", "wargear": "Stones", "notes": "One lost", "location": "Ridge", "sighted": "Noon", "count": "24" }
         ] },
-      { "folk": "dwarf", "icon": "flyers", "mod2": "flying", "size": "band", "stack": 2, "direction": 20 },
-      { "folk": "dwarf", "icon": "baggage", "size": "company", "fill": "none", "name": "Ale train" },
-      { "folk": "manling", "icon": "cavalry", "mod1": "polearms", "mod2": "heavy", "size": "company", "attached": true, "name": "Westmarkers" }
+      { "folk": "dwarf", "icon": "baggage", "mod2": "levy", "size": "company", "fill": "none",
+        "name": "Ale train", "commander": "Hild", "wargear": "Wagons", "notes": "Ten days", "location": "Rear", "sighted": "Dusk", "count": "90", "direction": 90 },
+      { "folk": "manling", "icon": "cavalry", "mod1": "polearms", "mod2": "heavy", "size": "company", "attached": true,
+        "name": "Westmarkers", "throng": "Westmark", "commander": "Sir Hal", "wargear": "Lances", "notes": "On loan", "location": "Right", "sighted": "Dawn", "count": "120", "direction": 60 }
     ]
   }
 }

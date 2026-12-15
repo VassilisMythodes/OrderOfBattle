@@ -2,37 +2,56 @@
   "mode": "40k",
   "look": { "style": "munitorum", "title": "Cadian 412th Infantry Regiment", "marking": "Munitorum ref. 7734-Theta", "footer": "Cadia stands" },
   "unit": {
-    "folk": "guard", "icon": "infantry", "size": "regiment", "command": true,
-    "name": "Cadian 412th", "commander": "Colonel Ressa Varn", "count": "3,200",
+    "folk": "guard", "icon": "infantry", "mod1": "banner", "mod2": "veteran", "size": "regiment", "command": true,
+    "name": "Cadian 412th", "throng": "Cadian 9th Army", "commander": "Colonel Ressa Varn", "wargear": "Lasguns, Chimeras", "notes": "Line regiment",
+    "count": "3,200", "location": "Kasr Venn", "sighted": "0600 hrs", "direction": 45,
     "subordinates": [
-      { "folk": "guard", "icon": "infantry", "inscription": "HQ", "mod1": "vox", "mod2": "veteran", "size": "company", "command": true, "name": "Regimental HQ", "notes": "With attached adepts",
+      { "folk": "guard", "icon": "infantry", "inscription": "HQ", "mod1": "vox", "mod2": "veteran", "size": "company", "command": true,
+        "name": "Regimental HQ", "commander": "Major Delle", "wargear": "Vox, auspex", "notes": "Adepts attached", "location": "Kasr Venn", "sighted": "0600", "count": "60",
         "subordinates": [
-          { "folk": "prefectus", "icon": "commissar", "size": "team", "attached": true },
-          { "folk": "ministorum", "icon": "priest", "size": "team", "attached": true },
-          { "folk": "telepathica", "icon": "astropath", "size": "team", "attached": true },
-          { "folk": "mechanicus", "icon": "enginseer", "size": "squad", "attached": true },
-          { "folk": "guard", "icon": "medical", "size": "section" }
+          { "folk": "prefectus", "icon": "commissar", "mod1": "melee", "mod2": "veteran", "size": "team", "attached": true,
+            "name": "Commissar", "commander": "Hale", "wargear": "Pistol", "notes": "Stern", "location": "HQ", "sighted": "0600", "count": "3" },
+          { "folk": "telepathica", "icon": "astropath", "mod1": "vox", "size": "team", "attached": true,
+            "name": "Astropath", "commander": "Ilse", "wargear": "Choir", "notes": "Relay", "location": "HQ", "sighted": "0600", "count": "4" }
         ] },
-      { "folk": "guard", "icon": "infantry", "size": "company", "command": true, "name": "1st Company", "commander": "Captain Teague",
+      { "folk": "guard", "icon": "infantry", "mod1": "plasma", "mod2": "veteran", "size": "company", "command": true,
+        "name": "1st Company", "commander": "Captain Teague", "wargear": "Lasguns, plasma", "notes": "Holds the line", "location": "Trench 3", "sighted": "0545", "count": "540",
         "subordinates": [
-          { "folk": "guard", "icon": "infantry", "mod1": "plasma", "mod2": "whiteshield", "size": "platoon", "stack": 3, "name": "1st-3rd" },
-          { "folk": "guard", "icon": "heavyweapons", "mod1": "heavy", "size": "section" },
-          { "folk": "guard", "icon": "infantry", "mod1": "melta", "mod2": "elite", "size": "platoon", "name": "Kasrkin" }
+          { "folk": "guard", "icon": "infantry", "mod1": "plasma", "mod2": "whiteshield", "size": "platoon", "stack": 3,
+            "name": "1st-3rd", "commander": "Lt. Ambry", "wargear": "Lasguns", "notes": "Green", "location": "Trench 3", "sighted": "0545", "count": "150",
+            "subordinates": [
+              { "folk": "ministorum", "icon": "priest", "mod1": "melee", "size": "team", "attached": true,
+                "name": "Priest", "commander": "Odran", "wargear": "Relics", "notes": "Sermons", "location": "Trench 3", "sighted": "0545", "count": "2" }
+            ] },
+          { "folk": "guard", "icon": "infantry", "mod1": "melta", "mod2": "elite", "size": "platoon",
+            "name": "Kasrkin", "commander": "Sgt. Kell", "wargear": "Hot-shot", "notes": "Assault", "location": "Trench 3", "sighted": "0545", "count": "40" }
         ] },
-      { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "company", "command": true, "name": "2nd (Mech) Company",
+      { "folk": "guard", "icon": "mechinf", "mod1": "heavy", "mod2": "tracked", "size": "company", "command": true,
+        "name": "2nd (Mech)", "commander": "Capt. Iro", "wargear": "Chimeras", "notes": "Mounted", "location": "Road 9", "sighted": "0550", "count": "220",
         "subordinates": [
-          { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "platoon", "stack": 2 },
-          { "folk": "guard", "icon": "armouredrecon", "size": "section", "direction": 60 }
+          { "folk": "guard", "icon": "mechinf", "mod1": "heavy", "mod2": "tracked", "size": "platoon", "stack": 2,
+            "name": "Mech plts", "commander": "Lt. Corr", "wargear": "Chimeras", "notes": "Moving", "location": "Road 9", "sighted": "0550", "count": "100", "direction": 60,
+            "subordinates": [
+              { "folk": "mechanicus", "icon": "enginseer", "mod1": "melee", "mod2": "tracked", "size": "squad", "attached": true,
+                "name": "Enginseer", "commander": "Tyl", "wargear": "Servo-arm", "notes": "Tends", "location": "Road 9", "sighted": "0550", "count": "4" }
+            ] }
         ] },
-      { "folk": "guard", "icon": "heavyweapons", "size": "company", "command": true, "name": "Support Company", "commander": "Captain Lusk",
+      { "folk": "guard", "icon": "heavyweapons", "mod1": "heavy", "mod2": "veteran", "size": "company", "command": true,
+        "name": "Support Company", "commander": "Captain Lusk", "wargear": "Mortars, long-las", "notes": "Fire support", "location": "Ridge 4", "sighted": "0600", "count": "220",
         "subordinates": [
-          { "folk": "guard", "icon": "mortar", "size": "section", "stack": 2 },
-          { "folk": "guard", "icon": "antitank", "mod1": "antiarmour", "size": "section" },
-          { "folk": "auxilla", "icon": "sniper", "mod1": "longlas", "size": "squad", "name": "Ratlings" },
-          { "folk": "guard", "icon": "sentinel", "size": "platoon" }
+          { "folk": "guard", "icon": "mortar", "mod1": "grenades", "size": "section", "stack": 2,
+            "name": "Mortars", "commander": "Sgt. Rook", "wargear": "6 tubes", "notes": "Ranged", "location": "Ridge 4", "sighted": "0600", "count": "24",
+            "subordinates": [
+              { "folk": "guard", "icon": "observer", "mod1": "vox", "mod2": "light", "size": "team", "attached": true,
+                "name": "Spotters", "commander": "Dace", "wargear": "Auspex", "notes": "Forward", "location": "Hill 9", "sighted": "0555", "count": "3" }
+            ] },
+          { "folk": "auxilla", "icon": "sniper", "mod1": "longlas", "mod2": "light", "size": "squad",
+            "name": "Ratlings", "commander": "Sgt. Pim", "wargear": "Long-las", "notes": "Hidden", "location": "Ruins", "sighted": "0500", "count": "10" }
         ] },
-      { "folk": "auxilla", "icon": "ogryn", "mod1": "melee", "size": "squad", "adjust": "reinforced", "name": "Ogryns" },
-      { "folk": "munitorum", "icon": "supply", "size": "company", "attached": true, "name": "Depot" }
+      { "folk": "auxilla", "icon": "ogryn", "mod1": "melee", "mod2": "carapace", "size": "squad", "adjust": "reinforced",
+        "name": "Ogryns", "commander": "Krug", "wargear": "Rippers", "notes": "Loyal", "location": "Reserve", "sighted": "0600", "count": "12" },
+      { "folk": "munitorum", "icon": "supply", "mod2": "wheeled", "size": "company", "attached": true,
+        "name": "Depot", "throng": "Munitorum", "commander": "Sorn", "wargear": "Trucks", "notes": "Ammo low", "location": "Rear", "sighted": "0400", "count": "90" }
     ]
   }
 }

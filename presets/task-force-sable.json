@@ -2,29 +2,50 @@
   "mode": "40k",
   "look": { "style": "inquisition", "lines": "double", "border": "gothic", "title": "Task Force Sable", "marking": "Vermillion clearance", "footer": "Innocence proves nothing" },
   "unit": {
-    "folk": "inquisition", "icon": "inquisition", "size": "brigade", "command": true, "warband": true,
-    "name": "Task Force Sable", "commander": "Inquisitor Vey Morrow", "throng": "Ordo Hereticus",
+    "folk": "inquisition", "icon": "inquisition", "mod1": "plasma", "mod2": "elite", "size": "brigade", "command": true, "warband": true,
+    "name": "Task Force Sable", "throng": "Ordo Hereticus", "commander": "Inquisitor Vey Morrow", "wargear": "Rosette, plasma pistol", "notes": "Purge the Pale Hand",
+    "count": "6,400", "location": "Tarsis Hive", "sighted": "Day 3", "direction": 270,
     "subordinates": [
-      { "folk": "inquisition", "icon": "intelligence", "size": "squad", "name": "Acolytes" },
-      { "folk": "telepathica", "icon": "psyker", "size": "team" },
-      { "folk": "tempestus", "icon": "infantry", "mod2": "drop", "size": "platoon", "name": "Scions", "direction": 340 },
-      { "folk": "sororitas", "icon": "infantry", "mod1": "flamer", "size": "squad", "name": "Sisters" },
-      { "folk": "astartes", "icon": "infantry", "mod1": "melee", "size": "squad", "attached": true, "name": "Astartes" },
-      { "folk": "navy", "icon": "voidship", "size": "team", "attached": true, "location": "In orbit" },
-      { "folk": "mechanicus", "icon": "titan", "size": "section", "attached": true },
-      { "folk": "guard", "icon": "infantry", "size": "regiment", "attached": true, "name": "Mordian 9th", "notes": "Seconded",
+      { "folk": "inquisition", "icon": "intelligence", "mod1": "plasma", "mod2": "light", "size": "squad",
+        "name": "Acolytes", "commander": "Lis", "wargear": "Disguises", "notes": "Hidden", "location": "Hive 9", "sighted": "Day 2", "count": "8",
         "subordinates": [
-          { "folk": "guard", "icon": "infantry", "size": "company", "stack": 2 },
-          { "folk": "guard", "icon": "armour", "size": "company" },
-          { "folk": "prefectus", "icon": "commissar", "size": "team", "attached": true }
+          { "folk": "telepathica", "icon": "psyker", "mod2": "light", "size": "team", "attached": true,
+            "name": "Psyker", "commander": "Nils", "wargear": "Staff", "notes": "Unstable", "location": "Hive 9", "sighted": "Day 2", "count": "1" }
         ] },
-      { "folk": "chaos", "icon": "infantry", "standing": "hostile", "size": "battalion", "status": "expected",
-        "name": "Cult of the Pale Hand", "location": "Underhive 9", "notes": "Target of the task force",
+      { "folk": "tempestus", "icon": "infantry", "mod1": "plasma", "mod2": "drop", "size": "platoon",
+        "name": "Scions", "commander": "Arn", "wargear": "Hot-shot", "notes": "Inbound", "location": "Spire", "sighted": "Day 3", "count": "30", "direction": 340 },
+      { "folk": "sororitas", "icon": "infantry", "mod1": "flamer", "mod2": "carapace", "size": "squad",
+        "name": "Sisters", "commander": "Agna", "wargear": "Flamers", "notes": "Zealous", "location": "Chapel", "sighted": "Day 3", "count": "10" },
+      { "folk": "astartes", "icon": "infantry", "mod1": "melee", "mod2": "jump", "size": "squad", "attached": true,
+        "name": "Astartes", "commander": "Cassar", "wargear": "Bolters", "notes": "On loan", "location": "Spire", "sighted": "Day 3", "count": "5",
         "subordinates": [
-          { "folk": "chaos", "icon": "psyker", "standing": "hostile", "size": "team", "status": "expected", "name": "Witch" },
-          { "folk": "chaos", "icon": "infantry", "standing": "unknown", "size": "platoon", "status": "expected", "notes": "Suspected" }
+          { "folk": "navy", "icon": "voidship", "mod1": "heavy", "size": "team", "attached": true,
+            "name": "Cruiser", "commander": "Venn", "wargear": "Lances", "notes": "In orbit", "location": "Orbit", "sighted": "Day 1", "count": "900" }
         ] },
-      { "folk": "pdf", "icon": "infantry", "standing": "unknown", "size": "battalion", "fill": "none", "name": "Tarsis PDF" }
+      { "folk": "guard", "icon": "infantry", "mod1": "heavy", "mod2": "veteran", "size": "regiment", "command": true, "attached": true,
+        "name": "Mordian 9th", "throng": "Mordian 2nd Army", "commander": "Colonel Hask", "wargear": "Lasguns", "notes": "Seconded",
+        "location": "Hive gates", "sighted": "Day 3", "count": "2,800",
+        "subordinates": [
+          { "folk": "guard", "icon": "infantry", "mod1": "heavy", "mod2": "veteran", "size": "company", "stack": 2,
+            "name": "1st-2nd", "commander": "Iver", "wargear": "Lasguns", "notes": "Cordon", "location": "Gates", "sighted": "Day 3", "count": "600",
+            "subordinates": [
+              { "folk": "prefectus", "icon": "commissar", "mod1": "melee", "size": "team", "attached": true,
+                "name": "Commissar", "commander": "Rhyne", "wargear": "Pistol", "notes": "Grim", "location": "Gates", "sighted": "Day 3", "count": "1" }
+            ] },
+          { "folk": "guard", "icon": "armour", "mod1": "heavy", "mod2": "tracked", "size": "company",
+            "name": "Armour", "commander": "Sorrel", "wargear": "Russ", "notes": "Blocking", "location": "Gates", "sighted": "Day 3", "count": "40" }
+        ] },
+      { "folk": "chaos", "icon": "infantry", "standing": "hostile", "mod1": "melee", "mod2": "light", "size": "battalion", "status": "expected",
+        "name": "Cult of the Pale Hand", "commander": "The Pale Prophet", "wargear": "Autoguns, knives", "notes": "Target of the task force",
+        "location": "Underhive 9", "sighted": "Day 2", "count": "1,500?",
+        "subordinates": [
+          { "folk": "chaos", "icon": "psyker", "standing": "hostile", "mod1": "melee", "size": "team", "status": "expected",
+            "name": "Witch", "commander": "Ysa", "wargear": "Sorcery", "notes": "Hunted", "location": "Hive 9", "sighted": "Day 2", "count": "1" },
+          { "folk": "chaos", "icon": "infantry", "standing": "unknown", "mod2": "light", "size": "platoon", "status": "expected",
+            "name": "Cell 4", "commander": "Unknown", "wargear": "Stubbers", "notes": "Suspected", "location": "Mills", "sighted": "Day 1", "count": "40?" }
+        ] },
+      { "folk": "pdf", "icon": "infantry", "standing": "unknown", "mod1": "heavy", "mod2": "conscript", "size": "battalion", "fill": "none",
+        "name": "Tarsis PDF", "commander": "Orne", "wargear": "Autoguns", "notes": "Loyal?", "location": "Barracks", "sighted": "Day 1", "count": "900" }
     ]
   }
 }

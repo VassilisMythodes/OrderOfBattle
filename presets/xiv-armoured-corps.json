@@ -1,36 +1,45 @@
 {
   "mode": "40k",
-  "look": { "style": "app6", "crest": "aquila", "title": "Operation Iron Anvil", "marking": "SECRET", "footer": "Situation at 0600, 112.M42" },
+  "look": { "style": "app6", "border": "rule", "crest": "aquila", "title": "Operation Iron Anvil", "marking": "SECRET", "footer": "Situation at 0600, 112.M42" },
   "unit": {
-    "folk": "guard", "icon": "aquila", "size": "corps", "command": true,
-    "name": "XIV Armoured Corps", "commander": "Lord General Tarrow",
+    "folk": "guard", "icon": "aquila", "mod1": "vox", "mod2": "tracked", "size": "corps", "command": true,
+    "name": "XIV Armoured Corps", "throng": "Ninth Army", "commander": "Lord General Tarrow", "wargear": "Leman Russ, Chimeras", "notes": "Main effort",
+    "count": "86,000", "location": "Ash plains", "sighted": "0600", "direction": 90,
     "subordinates": [
-      { "folk": "guard", "icon": "armour", "size": "division", "command": true, "name": "88th Armoured", "commander": "Major General Ostrow",
+      { "folk": "guard", "icon": "armour", "mod1": "heavy", "mod2": "tracked", "size": "division", "command": true,
+        "name": "88th Armoured", "commander": "Maj. Gen. Ostrow", "wargear": "Leman Russ", "notes": "Spearhead", "location": "Ash plains", "sighted": "0545", "count": "14,000", "direction": 90,
         "subordinates": [
-          { "folk": "guard", "icon": "armour", "size": "brigade", "name": "1st Armoured",
+          { "folk": "guard", "icon": "armour", "mod1": "heavy", "mod2": "tracked", "size": "brigade", "command": true,
+            "name": "1st Armoured", "commander": "Brig. Vance", "wargear": "Leman Russ", "notes": "Leading", "location": "Grid 41", "sighted": "0545", "count": "3,600",
             "subordinates": [
-              { "folk": "guard", "icon": "armour", "size": "battalion", "stack": 2 },
-              { "folk": "guard", "icon": "heavyarmour", "size": "company" },
-              { "folk": "guard", "icon": "tankdestroyer", "size": "company" }
+              { "folk": "guard", "icon": "armour", "mod1": "heavy", "mod2": "tracked", "size": "battalion", "stack": 2,
+                "name": "1st-2nd", "commander": "Col. Ash", "wargear": "Russ", "notes": "Rolling", "location": "Grid 41", "sighted": "0545", "count": "900", "direction": 90 },
+              { "folk": "guard", "icon": "heavyarmour", "mod1": "heavy", "mod2": "tracked", "size": "company", "adjust": "reduced",
+                "name": "Baneblades", "commander": "Oro", "wargear": "2 tanks", "notes": "Slow", "location": "Grid 40", "sighted": "0545", "count": "20" }
             ] },
-          { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "brigade", "name": "2nd Mechanised",
+          { "folk": "guard", "icon": "mechinf", "mod1": "heavy", "mod2": "tracked", "size": "brigade", "command": true,
+            "name": "2nd Mech", "commander": "Brig. Kade", "wargear": "Chimeras", "notes": "Following", "location": "Grid 39", "sighted": "0550", "count": "4,200",
             "subordinates": [
-              { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "battalion", "stack": 3 },
-              { "folk": "guard", "icon": "flametank", "size": "company" }
-            ] },
-          { "folk": "guard", "icon": "spartillery", "size": "battalion" }
+              { "folk": "guard", "icon": "mechinf", "mod1": "flamer", "mod2": "tracked", "size": "battalion", "stack": 3,
+                "name": "3rd-5th", "commander": "Col. Rhee", "wargear": "Chimeras", "notes": "Mounted", "location": "Grid 39", "sighted": "0550", "count": "2,400", "direction": 90 }
+            ] }
         ] },
-      { "folk": "guard", "icon": "armouredrecon", "size": "battalion", "name": "Corps recon", "direction": 45 },
-      { "folk": "guard", "icon": "rotary", "size": "battalion" },
-      { "folk": "navy", "icon": "fixedwing", "size": "company", "attached": true },
-      { "folk": "mechanicus", "icon": "titan", "size": "platoon", "attached": true, "name": "Titan maniple" },
-      { "folk": "guard", "icon": "airdefence", "size": "battalion" },
-      { "folk": "xenos", "icon": "infantry", "standing": "hostile", "size": "corps", "name": "Ork horde", "sighted": "0430 by auspex",
+      { "folk": "guard", "icon": "armouredrecon", "mod1": "vox", "mod2": "tracked", "size": "battalion",
+        "name": "Recon", "commander": "Lisle", "wargear": "Tauros", "notes": "Screen", "location": "Grid 52", "sighted": "0500", "count": "300", "direction": 45 },
+      { "folk": "mechanicus", "icon": "titan", "mod1": "heavy", "size": "platoon", "attached": true,
+        "name": "Titans", "throng": "Ferrox", "commander": "Vahl", "wargear": "Warhounds", "notes": "On loan", "location": "Grid 38", "sighted": "0530", "count": "3" },
+      { "folk": "navy", "icon": "fixedwing", "mod1": "heavy", "size": "company", "attached": true,
+        "name": "Air wing", "throng": "Navy", "commander": "Ott", "wargear": "Fighters", "notes": "On call", "location": "Airbase", "sighted": "0600", "count": "12" },
+      { "folk": "xenos", "icon": "infantry", "standing": "hostile", "mod1": "melee", "mod2": "conscript", "size": "corps",
+        "name": "Ork horde", "commander": "Warboss", "wargear": "Choppas", "notes": "Massing", "location": "Ash wastes", "sighted": "0430", "count": "60,000?",
         "subordinates": [
-          { "folk": "xenos", "icon": "armour", "standing": "hostile", "size": "brigade", "status": "expected", "name": "Speed kult", "direction": 270 }
+          { "folk": "xenos", "icon": "armour", "standing": "hostile", "mod1": "heavy", "mod2": "wheeled", "size": "brigade", "status": "expected",
+            "name": "Speed kult", "commander": "Unknown", "wargear": "Buggies", "notes": "Raiding", "location": "Grid 60", "sighted": "0430", "count": "2,000?", "direction": 270 }
         ] },
-      { "folk": "pdf", "icon": "infantry", "mod2": "conscript", "standing": "neutral", "size": "brigade", "name": "Hive militias" },
-      { "folk": "xenos", "icon": "recon", "standing": "unknown", "size": "section", "status": "expected", "name": "Contact 7", "location": "Ash wastes" }
+      { "folk": "pdf", "icon": "infantry", "standing": "neutral", "mod1": "heavy", "mod2": "conscript", "size": "brigade",
+        "name": "Militias", "throng": "Hive Tarsis", "commander": "Pye", "wargear": "Autoguns", "notes": "Wavering", "location": "Hive 2", "sighted": "0500", "count": "5,000" },
+      { "folk": "xenos", "icon": "recon", "standing": "unknown", "mod2": "wheeled", "size": "section", "status": "expected",
+        "name": "Contact 7", "commander": "Unknown", "wargear": "Bikes?", "notes": "Auspex", "location": "Wastes", "sighted": "0410", "count": "20?" }
     ]
   }
 }

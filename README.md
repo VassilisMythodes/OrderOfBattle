@@ -45,7 +45,8 @@ each one's JSON link saves it as a chart JSON file. The fantasy mode has three: 
 the field, an Orc and Goblin horde as Dwarf rangers saw it, and an alliance of every friendly folk.
 The Imperial Guard mode has four, each in another look: a Cadian regiment on Munitorum parchment, a
 Death Korps siege on a trench map, an armoured corps in NATO APP-6 colours with hostile, neutral and
-unknown forces, and an Inquisition task force as a dossier.
+unknown forces, and an Inquisition task force as a dossier. Their units fill in most of the form,
+commanders and notes included, so their files show nearly every field's name and values.
 
 Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
 the file is named after. `cargo test` opens every one: a key the form has no field for, an id its
