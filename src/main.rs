@@ -68,6 +68,10 @@ fn main() {
     });
     for what in BUTTONS {
         on(what, "click", move |page| {
+            // a dimmed button does nothing at all: the address is not so much as written again
+            if page.idle(what) {
+                return;
+            }
             let at = symbol::edit(&mut page.units.borrow_mut(), page.at.get(), what);
             page.pick(at);
             page.draw();
@@ -108,8 +112,10 @@ fn fill(form: &HtmlFormElement, fields: &str) {
             }
         } else if let Some(v) = saved.get(&name) {
             Reflect::set(&el, &"value".into(), &v.as_str().into()).unwrap();
-            // a control that would not take the value (no such option, not a colour, not a number) keeps its own
-            if !prop("value").eq_ignore_ascii_case(&v) {
+            // a control that would not take the value (no such option, not a colour, not a number) keeps its own;
+            // so does a list left with nothing chosen, as an empty value leaves one that has no empty choice
+            let unchosen = Reflect::get(&el, &"selectedIndex".into()).ok().and_then(|i| i.as_f64()) == Some(-1.0);
+            if unchosen || !prop("value").eq_ignore_ascii_case(&v) {
                 Reflect::set(&el, &"value".into(), &old.into()).unwrap();
             }
         }
@@ -229,14 +235,19 @@ impl Page {
         self.able();
     }
 
+    /// Whether one of the chart's buttons would do nothing for the picked unit: found by trying it on
+    /// a copy of the chart's shape.
+    fn idle(&self, what: &str) -> bool {
+        let mut tried: Vec<(usize, ())> = self.units.borrow().iter().map(|u| (u.0, ())).collect();
+        let units = tried.len();
+        symbol::edit(&mut tried, self.at.get(), what) == self.at.get() && tried.len() == units
+    }
+
     /// Marks each of the chart's buttons that would do nothing for the picked unit: it is dimmed, and a
     /// screen reader calls it unavailable. It still takes the keyboard, so nobody's place is lost.
     fn able(&self) {
-        let shape: Vec<(usize, ())> = self.units.borrow().iter().map(|u| (u.0, ())).collect();
         for what in BUTTONS {
-            let mut tried = shape.clone();
-            let idle = symbol::edit(&mut tried, self.at.get(), what) == self.at.get() && tried.len() == shape.len();
-            self.doc.get_element_by_id(what).unwrap().set_attribute("aria-disabled", if idle { "true" } else { "false" }).unwrap();
+            self.doc.get_element_by_id(what).unwrap().set_attribute("aria-disabled", if self.idle(what) { "true" } else { "false" }).unwrap();
         }
     }
 
