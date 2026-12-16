@@ -10,6 +10,7 @@ pub const PRESETS: &[(&str, &str, &str)] = &[
     ("40k", "Siege of the Hadron Bastion", include_str!("../presets/siege-of-the-hadron-bastion.json")),
     ("40k", "XIV Armoured Corps", include_str!("../presets/xiv-armoured-corps.json")),
     ("40k", "Task Force Sable", include_str!("../presets/task-force-sable.json")),
+    ("40k", "Cinder Wardens Chapter", include_str!("../presets/cinder-wardens-chapter.json")),
 ];
 
 #[cfg(test)]

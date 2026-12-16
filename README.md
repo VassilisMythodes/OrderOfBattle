@@ -9,7 +9,9 @@ in Rust and compiled to WebAssembly.
 
 A second mode, Warhammer 40,000, draws the order of battle of an Imperial Guard army: NATO APP-6
 style frames and unit icons alongside Imperial ones (Commissars, Enginseers, psykers, Ogryns, Titans
-and more), frames by service for the Imperial looks, and fourteen looks of its own, from a NATO
+and more) and the Space Marines' own (battleline, close support and fire support squads, veterans,
+Terminators, Dreadnoughts, Librarians, Chaplains, Apothecaries, Techmarines and their vehicles),
+frames by service for the Imperial looks, and fourteen looks of its own, from a NATO
 field manual and a 1940s typescript to Munitorum parchment and a green-phosphor dataslate. In either
 mode a look can carry a title, a crest, a marking, a motto, a border and a wax seal, and a unit
 attached to another, rather than its own, hangs from a dashed line. The fantasy mode letters every
@@ -50,15 +52,17 @@ form has no field for is ignored.
 The examples at the top of the page open finished charts, each in place of the chart there, and
 each one's JSON link saves it as a chart JSON file. The fantasy mode has three, each in another
 look: a Dwarf throng in a grudge ledger, an Orc and Goblin horde on the map of the Dwarf rangers who
-saw it, and an alliance of every friendly folk, illuminated. The Imperial Guard mode has four, each
+saw it, and an alliance of every friendly folk, illuminated. The Imperial Guard mode has five, each
 in another look: a Cadian regiment on Munitorum parchment, a
 Death Korps siege regiment on a trench map, an armoured corps in NATO APP-6 colours with hostile,
-neutral and unknown forces, and an Inquisition task force as a dossier. The two regiments are laid
+neutral and unknown forces, an Inquisition task force as a dossier, and a Space Marine Chapter in
+gold and crimson: Chapter Command with the Librarius, Reclusiam and Apothecarion under it, the
+veteran, battle, reserve and scout companies, the Armoury and the fleet. The two regiments are laid
 out as regimental charts: the headquarters with the staff under it, battalions under Majors,
 companies under Captains, platoons under Lieutenants, and specialist companies, such as repair and
-recovery or siege engineers, under the regiment itself. Those two have about forty units each and
-the others about twenty, and they fill in most of the form, commanders and notes included, so their
-files show nearly every field's name and values.
+recovery or siege engineers, under the regiment itself. Those two have about forty units each, the
+Chapter about fifty and the others about twenty, and they fill in most of the form, commanders and
+notes included, so their files show nearly every field's name and values.
 
 Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
 the file is named after. `cargo test` opens every one: a key the form has no field for, an id its
