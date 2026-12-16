@@ -5,10 +5,9 @@
 //! size marks above, labels left and right. Everything is drawn on a 200 x 200 canvas around (100, 100).
 
 use crate::art::{Art, Frame, FONT, FRAMES, ICONS, MOD1, MOD2};
-use crate::imperial::{self, Style, STYLES};
+use crate::imperial::{self, Style};
 use std::fmt::Write;
 
-const INK: &str = "#1c1612";
 /// A round mark 16 across, cut as a dozen straight strokes: the dot of a NATO squad.
 const DOT: &str = "M8,0 L6.93,4 L4,6.93 L0,8 L-4,6.93 L-6.93,4 L-8,0 L-6.93,-4 L-4,-6.93 L0,-8 L4,-6.93 L6.93,-4 Z";
 /// The same struck through, the team or crew of NATO marks.
@@ -22,13 +21,8 @@ const UNKNOWN: &str = "M1,1.5 L3,1.5 L3,4.5 L1,4.5 Z";
 /// as the box above. Add glyphs to the font when a label needs them.
 const PLAIN: &[(&str, char)] = &[("ÀÁÂÃÄÅĀ", 'A'), ("Ç", 'C'), ("ÈÉÊËĒ", 'E'), ("ÌÍÎÏĪ", 'I'), ("Ñ", 'N'), ("ÒÓÔÕÖØŌ", 'O'), ("ÙÚÛÜŪ", 'U'), ("ÝŸ", 'Y')];
 
-/// (id, label, [light, medium, dark] fill)
-pub const STANDINGS: &[(&str, &str, [&str; 3])] = &[
-    ("kin", "Kin and oath-allies", ["#9cc3e6", "#4f8fcf", "#2d5f93"]),
-    ("foe", "Grudge-foes", ["#f0998d", "#d9503f", "#9c2f22"]),
-    ("neutral", "Neutral", ["#a9d6a0", "#57a85a", "#2f7038"]),
-    ("unknown", "Unknown", ["#f0d98a", "#e0b83c", "#a8841f"]),
-];
+/// (id, label). Each look has its own colours for them, in this order.
+pub const STANDINGS: &[(&str, &str)] = &[("kin", "Kin and oath-allies"), ("foe", "Grudge-foes"), ("neutral", "Neutral"), ("unknown", "Unknown")];
 
 /// (id, label, mark, count). Marks: o = open pip, p = pip, b = bar, x = cross.
 pub const SIZES: &[(&str, &str, char, usize)] = &[
@@ -67,18 +61,49 @@ pub const FILLS: &[(&str, &str)] = &[
     ("custom", "Custom colour"),
 ];
 
+/// The looks of the fantasy mode, each unit in its folk's frame. The first is the look a new chart
+/// starts in, and the colours the marks were drawn in before there were looks.
+#[rustfmt::skip]
+pub const LOOKS: &[Style] = &[
+    Style { id: "plain", label: "Plain: the marks' own colours on white", framing: "folk", paper: "#ffffff", ink: "#1c1612", line: "#8a7f6d",
+        tones: [["#9cc3e6", "#4f8fcf", "#2d5f93"], ["#f0998d", "#d9503f", "#9c2f22"], ["#a9d6a0", "#57a85a", "#2f7038"], ["#f0d98a", "#e0b83c", "#a8841f"]],
+        outline: false, lines: "solid", border: "none", crest: "none", seal: "none" },
+    Style { id: "ledger", label: "Grudge ledger: red ink on yellowed vellum", framing: "folk", paper: "#efe3c2", ink: "#2e1a10", line: "#9b2a1d",
+        tones: [["#c8d0cf", "#8fa3a6", "#5b7276"], ["#e8b09e", "#c0583f", "#86291b"], ["#d2d4ae", "#a3a76b", "#6a6e3c"], ["#ecd49a", "#cfa64d", "#8f6c22"]],
+        outline: false, lines: "double", border: "double", crest: "book", seal: "wax" },
+    Style { id: "illuminated", label: "Illuminated: lapis and gold leaf on cream", framing: "folk", paper: "#f7efdc", ink: "#2b1d0e", line: "#b8902f",
+        tones: [["#b9c9ea", "#4f6fb8", "#2a3f7e"], ["#eab0a6", "#b8392c", "#7d1c14"], ["#c6dcb8", "#6c9a52", "#3d6330"], ["#f0dc9a", "#d6aa3a", "#94701a"]],
+        outline: false, lines: "double", border: "gothic", crest: "crown", seal: "wax" },
+    Style { id: "ranger", label: "Ranger's map: coloured pencil on oilcloth", framing: "folk", paper: "#e6e8d5", ink: "#283022", line: "#6b7752",
+        tones: [["#c3d3ec", "#5b80c4", "#28509a"], ["#efbcb2", "#d65a48", "#b02a1a"], ["#c4e0bd", "#55a05a", "#2c7434"], ["#f0e1a6", "#d5ad3a", "#957414"]],
+        outline: true, lines: "dashed", border: "rule", crest: "none", seal: "none" },
+    Style { id: "runestone", label: "Rune-stone: pale runes cut in slate", framing: "folk", paper: "#2a2c2e", ink: "#e6e1d3", line: "#8f8a7c",
+        tones: [["#34414d", "#45596b", "#5a7896"], ["#4d2a26", "#6e3530", "#94463c"], ["#34412f", "#46593e", "#5d7a50"], ["#4d4429", "#6b5d34", "#8f7c42"]],
+        outline: false, lines: "solid", border: "gothic", crest: "axes", seal: "none" },
+    Style { id: "forge", label: "Forge: ember and gold on blackened iron", framing: "folk", paper: "#17120f", ink: "#f2d9a0", line: "#c0662a",
+        tones: [["#232d38", "#33465a", "#4d6f94"], ["#3d1a12", "#62271a", "#b0482e"], ["#1f2a1b", "#2f4228", "#4e7040"], ["#3a2f12", "#5a481a", "#8f7426"]],
+        outline: false, lines: "chain", border: "double", crest: "anvil", seal: "none" },
+    Style { id: "mono", label: "Black and white, for printing", framing: "folk", paper: "#ffffff", ink: "#000000", line: "#7a7a7a",
+        tones: [["#ffffff", "#d0d0d0", "#909090"]; 4], outline: false, lines: "solid", border: "rule", crest: "none", seal: "none" },
+];
+
+/// (id, label, the icon drawn as the crest)
+pub const CRESTS: &[(&str, &str, &str)] = &[("none", "None", ""), ("crown", "Crown", "lord"), ("axes", "Crossed axes", "foot"), ("anvil", "Anvil", "smith"), ("book", "Open book", "priest"), ("hold", "Hold", "garrison")];
+
 /// The tables one mode draws from.
 pub struct Kit {
     frames: &'static [Frame],
     icons: &'static [Art],
     mod1: &'static [Art],
     mod2: &'static [Art],
-    standings: &'static [(&'static str, &'static str, [&'static str; 3])],
+    standings: &'static [(&'static str, &'static str)],
     sizes: &'static [(&'static str, &'static str, char, usize)],
     statuses: &'static [(&'static str, &'static str)],
+    looks: &'static [Style],
+    crests: &'static [(&'static str, &'static str, &'static str)],
 }
 
-const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, mod1: MOD1, mod2: MOD2, standings: STANDINGS, sizes: SIZES, statuses: STATUSES };
+const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, mod1: MOD1, mod2: MOD2, standings: STANDINGS, sizes: SIZES, statuses: STATUSES, looks: LOOKS, crests: CRESTS };
 const GRIM: Kit = Kit {
     frames: imperial::SERVICES,
     icons: imperial::ICONS,
@@ -87,6 +112,8 @@ const GRIM: Kit = Kit {
     standings: imperial::STANDINGS,
     sizes: imperial::SIZES,
     statuses: imperial::STATUSES,
+    looks: imperial::STYLES,
+    crests: imperial::CRESTS,
 };
 
 /// The tables of a mode: "40k" is the Imperial Guard, anything else the fantasy folk.
@@ -98,14 +125,15 @@ fn kit(mode: &str) -> &'static Kit {
     }
 }
 
-/// The look a unit is drawn in: only the 40k mode has looks, and one that is not known is the first.
-fn style(get: &dyn Fn(&str) -> String) -> Option<&'static Style> {
-    (get("mode") == "40k").then(|| STYLES.iter().find(|s| s.id == get("style")).unwrap_or(&STYLES[0]))
+/// The look a unit is drawn in: one of its mode's, and the first if it names none of them.
+fn style(get: &dyn Fn(&str) -> String) -> &'static Style {
+    let looks = kit(&get("mode")).looks;
+    looks.iter().find(|s| s.id == get("style")).unwrap_or(&looks[0])
 }
 
 /// The paper of the look a unit is drawn in, for the page to lay under the pictures.
-pub fn paper(get: &dyn Fn(&str) -> String) -> Option<&'static str> {
-    style(get).map(|s| s.paper)
+pub fn paper(get: &dyn Fn(&str) -> String) -> &'static str {
+    style(get).paper
 }
 
 /// A chart-wide choice: what `key` asks for if `table` has it, else the look's own.
@@ -121,9 +149,9 @@ fn frame_of(get: &dyn Fn(&str) -> String) -> (&'static Frame, usize) {
     let standing = get("standing");
     let rank = kit.standings.iter().position(|s| s.0 == standing).unwrap_or(0);
     let folk = get("folk");
-    let frame = match style(get).map(|s| knob(get, "frames", s.framing, imperial::FRAMINGS)) {
-        Some("app6") => &imperial::APP6[rank],
-        Some("plain") => &imperial::APP6[0],
+    let frame = match knob(get, "frames", style(get).framing, imperial::FRAMINGS) {
+        "app6" => &imperial::APP6[rank],
+        "plain" => &imperial::APP6[0],
         _ => kit.frames.iter().find(|f| f.id == folk).unwrap_or(&kit.frames[0]),
     };
     (frame, rank)
@@ -136,23 +164,22 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
     let mut all = vec![
         ("folk", kit.frames.iter().map(|f| (f.id, f.label)).collect()),
         ("icon", art(kit.icons)),
-        ("standing", kit.standings.iter().map(|s| (s.0, s.1)).collect()),
+        ("standing", kit.standings.to_vec()),
         ("mod1", art(kit.mod1)),
         ("mod2", art(kit.mod2)),
         ("size", kit.sizes.iter().map(|s| (s.0, s.1)).collect()),
         ("status", kit.statuses.to_vec()),
         ("adjust", ADJUST.iter().map(|a| (a.0, a.1)).collect()),
         ("fill", FILLS.to_vec()),
+        ("style", kit.looks.iter().map(|s| (s.id, s.label)).collect()),
+        ("lines", imperial::LINES.to_vec()),
+        ("border", imperial::BORDERS.to_vec()),
+        ("crest", kit.crests.iter().map(|c| (c.0, c.1)).collect()),
+        ("seal", imperial::SEALS.to_vec()),
     ];
+    // the fantasy folk keep their own frames in every look
     if mode == "40k" {
-        all.extend([
-            ("style", STYLES.iter().map(|s| (s.id, s.label)).collect()),
-            ("frames", imperial::FRAMINGS.to_vec()),
-            ("lines", imperial::LINES.to_vec()),
-            ("border", imperial::BORDERS.to_vec()),
-            ("crest", imperial::CRESTS.iter().map(|c| (c.0, c.1)).collect()),
-            ("seal", imperial::SEALS.to_vec()),
-        ]);
+        all.push(("frames", imperial::FRAMINGS.to_vec()));
     }
     all
 }
@@ -359,13 +386,13 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
 
     let (frame, rank) = frame_of(get);
     let look = style(get);
-    let tones = look.map_or(kit.standings[rank].2, |s| s.tones[rank]);
+    let tones = look.tones[rank];
     // a look in one colour has nothing to tell the standings apart by, so an unfilled mark keeps its ink
-    let (base, mono) = look.map_or((INK, false), |s| (s.ink, s.tones.iter().all(|t| *t == s.tones[0])));
+    let (base, mono) = (look.ink, look.tones.iter().all(|t| *t == look.tones[0]));
     let custom = get("colour");
     let is_hex = custom.len() == 7 && custom.starts_with('#') && custom[1..].bytes().all(|b| b.is_ascii_hexdigit());
     let (fill, ink) = match get("fill").as_str() {
-        _ if look.is_some_and(|s| s.outline) => ("none", tones[2]),
+        _ if look.outline => ("none", tones[2]),
         "none" => ("none", if mono { base } else { tones[2] }),
         "custom" if is_hex => (custom.as_str(), base),
         "medium" => (tones[1], base),
@@ -530,11 +557,6 @@ pub type Unit<'a> = (usize, &'a dyn Fn(&str) -> String);
 const GAP: f64 = 40.0;
 const DROP: f64 = 60.0;
 
-/// The ink of the lines that join a chart, lighter than that of its marks. A commander's pole or the stem
-/// of a direction arrow can lie right along the line down to the units under its unit, and an upright size
-/// bar stands in line with the line from above: in the marks' own ink, the line would swallow them.
-const LINE: &str = "#8a7f6d";
-
 /// The most units a chart holds. A link is not to be trusted: a hundred thousand empty units in one
 /// kept a browser busy for over a minute. Long before this many, a chart is too wide to read.
 pub const MAX_UNITS: usize = 500;
@@ -609,13 +631,15 @@ fn viewbox(svg: &str) -> [f64; 4] {
     b
 }
 
-/// A picture of `render` or `chart` as it is saved: laid on the paper of its look, if it has one. The
-/// page shows the paper behind the picture instead, where the chart's targets lie between the two.
+/// A picture of `render` or `chart` as it is saved: laid on the paper of its look. The page shows the
+/// paper behind the picture instead, where the chart's targets lie between the two.
 pub fn dress(svg: &str, get: &dyn Fn(&str) -> String) -> String {
-    let (Some(paper), Some(at)) = (paper(get), svg.find("</title>")) else { return svg.to_string() };
+    let Some(at) = svg.find("</title>") else { return svg.to_string() };
+    // The paper reaches 10 past each edge. The picture's size in pixels is rounded, so its drawing falls a
+    // sliver short of one pair of edges, up to half a pixel: 5 across at the smallest export size.
     let [x, y, w, h] = viewbox(svg);
-    let (x1, y1, at) = (round(x + w), round(y + h), at + "</title>".len());
-    format!("{}<path d=\"M{x},{y} L{x1},{y} L{x1},{y1} L{x},{y1} Z\" fill=\"{paper}\"/>{}", &svg[..at], &svg[at..])
+    let (x0, y0, x1, y1, at) = (round(x - 10.0), round(y - 10.0), round(x + w + 10.0), round(y + h + 10.0), at + "</title>".len());
+    format!("{}<path d=\"M{x0},{y0} L{x1},{y0} L{x1},{y1} L{x0},{y1} Z\" fill=\"{}\"/>{}", &svg[..at], paper(get), &svg[at..])
 }
 
 /// Joining lines `d` in `colour`, drawn after `pattern`. A double rule is the line drawn wide and cut
@@ -665,9 +689,9 @@ fn decorate(c: &mut Canvas, get: &dyn Fn(&str) -> String, s: &Style) -> f64 {
         c.text(&title, mid, top - 45.0, 30.0, 0.0);
         top -= 60.0;
     }
-    let crest = get("crest");
-    let crest = imperial::CRESTS.iter().find(|t| t.0 == crest).or_else(|| imperial::CRESTS.iter().find(|t| t.0 == s.crest));
-    if let Some(art) = crest.and_then(|t| imperial::ICONS.iter().find(|a| a.id == t.2)) {
+    let (kit, crest) = (kit(&get("mode")), get("crest"));
+    let crest = kit.crests.iter().find(|t| t.0 == crest).or_else(|| kit.crests.iter().find(|t| t.0 == s.crest));
+    if let Some(art) = crest.and_then(|t| kit.icons.iter().find(|a| a.id == t.2)) {
         c.art(art, 1.8, mid, top - 20.0 - 24.0 * 1.8, 6.0, (0.0, 0.0));
         top -= 20.0 + 48.0 * 1.8;
     }
@@ -724,7 +748,7 @@ fn decorate(c: &mut Canvas, get: &dyn Fn(&str) -> String, s: &Style) -> f64 {
 /// as `render` draws it, in a row with the others of its depth, and joined by a line to the unit it is
 /// under. Returns the SVG document, its width and height, and the box of each mark within it as left,
 /// top, width and height, for the page to lay a target over each. The top unit's export size sets
-/// the picture's, and in the 40k mode its look sets the chart's lines and trappings.
+/// the picture's, and its look the chart's lines and trappings.
 pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let top = units[0].1;
     let look = style(top);
@@ -763,8 +787,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
             let _ = write!(to, "L{x},{turn} L{x},{} ", round(y + b[1] - 5.0));
         }
     }
-    let (colour, paper) = look.map_or((LINE, "none"), |s| (s.line, s.paper));
-    let pattern = look.map_or("solid", |s| knob(top, "lines", s.lines, imperial::LINES));
+    let (colour, paper, pattern) = (look.line, look.paper, knob(top, "lines", look.lines, imperial::LINES));
     // The lines to attached units go first. Where one shares its way with a line to a unit's own, as down
     // to the units beside it or down a stack's line, that line is drawn over it on a strip of the paper,
     // so the shared way shows as the unit's own and no dash shows through the gaps of its pattern.
@@ -773,7 +796,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
         wires += &wire(attached.trim_end(), colour, if pattern == "dashed" { "dotted" } else { "dashed" }, paper);
     }
     if !lines.is_empty() {
-        if !attached.is_empty() && paper != "none" {
+        if !attached.is_empty() {
             wires += &wire(lines.trim_end(), paper, "strip", paper);
         }
         wires += &wire(lines.trim_end(), colour, pattern, paper);
@@ -783,12 +806,9 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let left = spots.iter().filter_map(|s| s.2).fold(f64::MAX, |m, s| m.min(s - 6.0));
     let (x0, y0) = boxes.iter().fold((left, f64::MAX), |m, b| (m.0.min(b[0]), m.1.min(b[1])));
     let (x1, y1) = boxes.iter().fold((f64::MIN, f64::MIN), |m, b| (m.0.max(b[0] + b[2]), m.1.max(b[1] + b[3])));
-    let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.map_or(INK, |s| s.ink) };
-    if let Some(s) = look {
-        let m = decorate(&mut c, top, s);
-        c.bb = [c.bb[0] - m, c.bb[1] - m, c.bb[2] + m, c.bb[3] + m];
-    }
-    let [x0, y0, x1, y1] = c.bb;
+    let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.ink };
+    let m = decorate(&mut c, top, look);
+    let [x0, y0, x1, y1] = [c.bb[0] - m, c.bb[1] - m, c.bb[2] + m, c.bb[3] + m];
     let (w, h, k) = (x1 - x0, y1 - y0, scale(top));
     for b in &mut boxes {
         (b[0], b[1]) = (b[0] - x0, b[1] - y0);
@@ -1021,12 +1041,17 @@ mod tests {
                 }
             }
         }
-        // every look of the 40k mode, with every kind of frame and fill
-        for look in STYLES {
-            for (frames, fill) in [("", "light"), ("app6", "none"), ("service", "dark"), ("plain", "custom")] {
-                let svg = mark(&[&busy[..], &[("mode", "40k"), ("style", look.id), ("frames", frames), ("fill", fill), ("icon", "mechinf"), ("size", "team")]].concat());
-                check(&svg);
-                assert!(svg.contains(look.ink) || look.outline || fill == "none", "{} {frames} {fill}", look.id);
+        // every look of both modes, with every kind of frame and fill, and its own lines, border, crest and seal among its mode's
+        for mode in ["40k", ""] {
+            let ids = |key: &str| choices(mode).into_iter().find(|c| c.0 == key).map_or(vec![], |c| c.1.into_iter().map(|o| o.0).collect());
+            for look in kit(mode).looks {
+                let own = [("lines", look.lines), ("border", look.border), ("crest", look.crest), ("seal", look.seal)];
+                assert!(own.iter().all(|(key, id)| ids(key).contains(id)), "{}", look.id);
+                for (frames, fill) in [("", "light"), ("app6", "none"), ("service", "dark"), ("plain", "custom")] {
+                    let svg = mark(&[&busy[..], &[("mode", mode), ("style", look.id), ("frames", frames), ("fill", fill), ("icon", "mechinf"), ("size", "team")]].concat());
+                    check(&svg);
+                    assert!(svg.contains(look.ink) || look.outline || fill == "none", "{} {frames} {fill}", look.id);
+                }
             }
         }
         // a label to the left pushes the drawing's left edge out, and the scale sets the pixel size
@@ -1132,7 +1157,8 @@ mod tests {
         let lines = &all[0].1;
         assert_eq!(lines.len(), n - 1);
         // in an ink of their own, which no mark has: the stem of unit 5's arrow lies right along the line down to unit 6, and must show
-        assert_eq!((svg.matches(LINE).count(), svg.find(LINE) < svg.find("<g ")), (1, true));
+        let line = LOOKS[0].line;
+        assert_eq!((svg.matches(line).count(), svg.find(line) < svg.find("<g ")), (1, true));
         // the units under 1 and under 7 are the lowest level under a unit that is not the top: each a stack
         let kids = |i: usize| (0..n).filter(|&j| tree[j].0 == Some(i)).collect::<Vec<usize>>();
         let stacked: Vec<bool> = (0..n).map(|i| i > 0 && kids(i).len() > 1 && kids(i).iter().all(|&j| kids(j).is_empty())).collect();
@@ -1234,6 +1260,18 @@ mod tests {
         (1, "folk=xenos&icon=infantry&standing=hostile&size=division&status=expected"),
     ];
 
+    /// The same for the fantasy mode, with a mark of every standing.
+    const THRONG: [(usize, &str); 8] = [
+        (0, "folk=dwarf&icon=lord&size=army&command=1&labels=1&name=Throng of Duragrim&commander=High Thane Brokk&fill=custom&colour=#c9a227"),
+        (1, "folk=dwarf&icon=foot&size=regiment&stack=2&labels=1&name=Hearthguard"),
+        (2, "folk=dwarf&icon=foot&size=company&mod2=veteran&fill=medium"),
+        (2, "folk=dwarf&icon=smith&size=lone&attached=1"),
+        (1, "folk=manling&icon=cavalry&size=regiment&labels=1&name=Westmark Lances&fill=dark"),
+        (2, "folk=elf&icon=bows&size=company&standing=neutral&status=bloodied&fill=none"),
+        (2, "folk=goblin&icon=beasts&size=band&standing=unknown"),
+        (1, "folk=orc&icon=brutes&standing=foe&size=battle&status=expected"),
+    ];
+
     /// A 40k chart wears its look: its trappings lie clear of every mark and inside the picture, a unit
     /// attached to another hangs from a dashed line, and the saved picture lies on the look's paper.
     #[test]
@@ -1262,18 +1300,24 @@ mod tests {
         assert_eq!((svg.matches("stroke-dasharray=\"14 8\"").count(), svg.matches("#8e1b17").count()), (1, 1));
         let pos = |s: &str| svg.find(s).unwrap();
         assert!(pos("stroke-dasharray=\"14 8\"") < pos("stroke=\"#eadcb6\" stroke-width=\"6\"") && pos("stroke=\"#eadcb6\" stroke-width=\"6\"") < pos("<g "));
-        // saved, it lies on its paper, which covers the whole picture
+        // saved, it lies on its paper, which covers the whole picture and a little more
         let at = dressed.find("</title>").unwrap() + 8;
         let ground = &paths(&dressed[at..])[0];
         assert!(ground.0.contains("#eadcb6") && dressed.replacen(&dressed[at..dressed[at..].find("/>").unwrap() + at + 2], "", 1) == svg);
         let corners = &ground.1[0].0;
-        assert_eq!((corners[0], corners[2]), ((vb[0], vb[1]), (round(vb[0] + vb[2]), round(vb[1] + vb[3]))));
-        // a fantasy chart has no paper
-        assert_eq!(dress(&svg, &|_| String::new()), svg);
+        assert_eq!((corners[0], corners[2]), ((round(vb[0] - 10.0), round(vb[1] - 10.0)), (round(vb[0] + vb[2] + 10.0), round(vb[1] + vb[3] + 10.0))));
+        // a fantasy chart lies on the paper of a look of its own mode, and every crest of either mode is drawn
+        assert!(dress(&svg, &|_| String::new()).contains(&format!("Z\" fill=\"{}\"/>", LOOKS[0].paper)));
+        for (mode, tree) in [("40k", &ARMY[..]), ("", &THRONG[..])] {
+            let drawn = |crest: &str| paths(&grim_chart(&format!("mode={mode}&crest={crest}"), tree).0).len();
+            for (crest, _) in choices(mode).into_iter().find(|c| c.0 == "crest").unwrap().1.into_iter().skip(1) {
+                assert!(drawn(crest) > drawn("none"), "{mode:?} draws no {crest}");
+            }
+        }
     }
 
     /// `cargo test gallery -- --ignored` writes target/gallery.html: every folk against a spread
-    /// of options, to look over after changing the artwork or the layout.
+    /// of options, and a chart in every look, to look over after changing the artwork or the layout.
     #[test]
     #[ignore]
     fn gallery() {
@@ -1294,6 +1338,10 @@ mod tests {
                 html += &render(&|k| m.get(k).copied().unwrap_or("").to_string());
             }
             html += "<hr style='flex-basis:100%;margin:0;border:0;border-top:1px solid #cdbfa5'>";
+        }
+        for look in LOOKS {
+            html += &format!("<p style='flex-basis:100%;margin:0;font:14px sans-serif'>{}</p>", look.label);
+            html += &grim_chart(&format!("style={}&title=The Throng of Duragrim&marking=Hold archive&footer=Stone remembers&scale=40", look.id), &THRONG).3;
         }
         std::fs::write("target/gallery.html", html).unwrap();
 
@@ -1318,7 +1366,7 @@ mod tests {
         for f in imperial::SERVICES {
             html += &tile(&[("folk", f.id), ("icon", "infantry"), ("mod1", "vox"), ("mod2", "veteran"), ("size", "regiment"), ("command", "1")]);
         }
-        for look in STYLES {
+        for look in imperial::STYLES {
             html += &format!("<hr style='flex-basis:100%'><p style='flex-basis:100%;margin:0;font:14px sans-serif;color:#fff'>{}</p>", look.label);
             html += &grim_chart(&format!("mode=40k&style={}&title=Taros Campaign&marking=Vermillion&footer=Only in death does duty end&scale=40", look.id), &ARMY).3;
         }

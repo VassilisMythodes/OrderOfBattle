@@ -221,7 +221,7 @@ mod tests {
             let named = if *mode == "40k" { "40k" } else { "fantasy" };
             assert!(matches!(get("mode"), Some(Json::Str(m)) if m == named), "{name}: not a {named} chart");
             let look = match get("look") {
-                Some(Json::Obj(look)) if *mode == "40k" => fields(look, &look_form, mode, &format!("{name}, look")),
+                Some(Json::Obj(look)) => fields(look, &look_form, mode, &format!("{name}, look")),
                 None => HashMap::new(),
                 Some(v) => panic!("{name}: a look the page does not read: {v:?}"),
             };

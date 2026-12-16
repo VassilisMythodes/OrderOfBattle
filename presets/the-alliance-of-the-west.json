@@ -1,5 +1,6 @@
 {
   "mode": "fantasy",
+  "look": { "style": "illuminated", "title": "The Alliance of the West", "marking": "Sworn at Duragrim Hold", "footer": "One oath, many banners" },
   "unit": {
     "folk": "other", "icon": "lord", "inscription": "OATH", "size": "alliance", "command": true, "warband": true,
     "name": "Alliance of the West", "throng": "The free folk", "commander": "Council of Three", "wargear": "Three banners", "notes": "Sworn at Duragrim",

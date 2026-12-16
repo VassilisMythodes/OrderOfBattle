@@ -1,5 +1,6 @@
 {
   "mode": "fantasy",
+  "look": { "style": "ledger", "title": "The Throng of Duragrim Hold", "marking": "Hold archive, third copy", "footer": "Stone remembers" },
   "unit": {
     "folk": "dwarf", "icon": "lord", "mod1": "runic", "mod2": "veteran", "size": "army", "command": true, "fill": "custom", "colour": "#c9a227",
     "name": "Throng of Duragrim", "throng": "Duragrim Hold", "commander": "High Thane Brokk", "wargear": "Axe of the Hold", "notes": "Marching to the Gate",

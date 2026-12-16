@@ -1,5 +1,6 @@
 {
   "mode": "fantasy",
+  "look": { "style": "ranger", "crest": "hold", "title": "The Horde at the Black Ford", "marking": "Rangers of the East Watch, by night", "footer": "Numbers guessed by firelight" },
   "unit": {
     "folk": "orc", "icon": "lord", "standing": "foe", "mod1": "greatweapons", "mod2": "frenzied", "size": "host", "command": true, "warband": true,
     "name": "Horde of Skarnag", "throng": "Sworn to no king", "commander": "Skarnag One-Eye", "wargear": "Wolf-skull banners", "notes": "As our rangers saw it",

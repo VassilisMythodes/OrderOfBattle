@@ -27,8 +27,8 @@ struct Page {
     win: Window,
     doc: Document,
     form: HtmlFormElement,
-    /// The 40k mode's chart-wide choices: the mode itself and the look. The link holds them ahead of the
-    /// top unit's own fields, and every unit reads them where it has no field of that name.
+    /// The chart-wide choices: the mode itself and the look. The link holds them ahead of the top unit's
+    /// own fields, and every unit reads them where it has no field of that name.
     look: HtmlFormElement,
     grim: bool,
     /// The chart: each unit as its depth and its fields, the fields kept as the query string the form
@@ -55,14 +55,12 @@ fn main() {
         // A link carries the whole chart in its fragment, the look first. Every unit of it passes through the
         // form once, the top unit last: the chart then shows each as the form reads it, and the top unit is the one to edit.
         fill(&page.look, &page.units.borrow()[0].1);
-        if page.grim {
-            // the rest of the head is the top unit's own, and nothing at all in a fresh chart's link: its form keeps its defaults
-            let own = UrlSearchParams::new_with_str(&page.units.borrow()[0].1).unwrap();
-            for field in query(&page.look).split('&') {
-                own.delete(field.split('=').next().unwrap_or_default());
-            }
-            page.units.borrow_mut()[0].1 = own.to_string().into();
+        // the rest of the head is the top unit's own, and nothing at all in a fresh chart's link: its form keeps its defaults
+        let own = UrlSearchParams::new_with_str(&page.units.borrow()[0].1).unwrap();
+        for field in query(&page.look).split('&') {
+            own.delete(field.split('=').next().unwrap_or_default());
         }
+        page.units.borrow_mut()[0].1 = own.to_string().into();
         let units = page.units.borrow().len();
         for i in (0..units).rev() {
             page.pick(i);
@@ -331,7 +329,7 @@ impl Page {
         let svg = symbol::render(&get);
         let preview = self.doc.get_element_by_id("preview").unwrap();
         preview.set_inner_html(&svg);
-        preview.set_attribute("style", &symbol::paper(&get).map_or(String::new(), |p| format!("background:{p}"))).unwrap();
+        preview.set_attribute("style", &format!("background:{}", symbol::paper(&get))).unwrap();
         self.export(0, &symbol::dress(&svg, &get), &symbol::slug(&symbol::describe(&get)));
     }
 
@@ -364,8 +362,7 @@ impl Page {
         let tree = self.doc.get_element_by_id("tree").unwrap();
         tree.set_inner_html(&(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)));
         // half size where there is room, and never so small that a unit is hard to hit: the sheet scrolls instead
-        let paper = symbol::paper(list[0].1).map_or(String::new(), |p| format!(";background:{p}"));
-        tree.set_attribute("style", &format!("width:{}px;min-width:{}px{paper}", w / 2.0, w / 4.0)).unwrap();
+        tree.set_attribute("style", &format!("width:{}px;min-width:{}px;background:{}", w / 2.0, w / 4.0, symbol::paper(list[0].1))).unwrap();
         *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(&list)));
         self.able();
     }
@@ -405,8 +402,8 @@ impl Page {
         link.set_attribute("download", &format!("{}.json", drawn.1)).unwrap();
     }
 
-    /// The chart as a JSON file to edit and share: its mode, the look of a 40k chart, and the top unit,
-    /// each unit holding the units under it as its subordinates.
+    /// The chart as a JSON file to edit and share: its mode, its look, and the top unit, each unit
+    /// holding the units under it as its subordinates.
     fn json(&self) -> String {
         let units = self.units.borrow();
         let boxes = boxes(&self.form);
@@ -422,9 +419,7 @@ impl Page {
         }
         let file = Object::new();
         Reflect::set(&file, &"mode".into(), &(if self.grim { "40k" } else { "fantasy" }).into()).unwrap();
-        if self.grim {
-            Reflect::set(&file, &"look".into(), &object(&query(&self.look), &[])).unwrap();
-        }
+        Reflect::set(&file, &"look".into(), &object(&query(&self.look), &[])).unwrap();
         Reflect::set(&file, &"unit".into(), &objects[0]).unwrap();
         JSON::stringify_with_replacer_and_space(&file, &JsValue::NULL, &2.into()).map(String::from).unwrap_or_default()
     }
@@ -441,8 +436,8 @@ impl Page {
         if units.is_empty() {
             return Err("This file is not a chart saved as JSON: it has no \"unit\" object.".into());
         }
-        let head = if get("mode") == "40k" { format!("mode=40k&{}&", fields(&get("look"), &self.look)) } else { String::new() };
-        Ok(format!("#{head}{}", symbol::to_link(&units)))
+        let mode = if get("mode") == "40k" { "mode=40k&" } else { "" };
+        Ok(format!("#{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units)))
     }
 
     /// Opens a chart saved as JSON in place of this one: the page goes to the link of the chart and draws
@@ -503,8 +498,7 @@ impl Page {
     }
 
     fn save(&self) {
-        let head = if self.grim { query(&self.look) + "&" } else { String::new() };
-        let url = format!("#{head}{}", symbol::to_link(&self.units.borrow()));
+        let url = format!("#{}&{}", query(&self.look), symbol::to_link(&self.units.borrow()));
         let _ = self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
         self.keep();
     }

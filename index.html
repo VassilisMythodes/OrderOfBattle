@@ -36,8 +36,7 @@ header p { flex-basis: 100%; margin: 0; color: var(--dim); }
 .export [aria-disabled=true] { opacity: .35; cursor: default; }
 /* the files of the chart keep together, at the far end of the row or on a row of their own */
 .saves { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
-#preview, .sheet { background: var(--paper); color: var(--ink); }
-#preview { display: flex; height: 260px; padding: 16px; }
+#preview { display: flex; height: 260px; padding: 16px; background: var(--paper); color: var(--ink); }
 #preview svg { width: 100%; height: 100%; }
 /* the mark, the chart and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
 #preview, .sheet, .tiles label { forced-color-adjust: none; }
@@ -46,8 +45,9 @@ header p { flex-basis: 100%; margin: 0; color: var(--dim); }
 #tree { position: relative; max-width: 100%; margin: 0 auto; }
 #tree svg { position: relative; display: block; width: 100%; height: auto; pointer-events: none; }
 #tree label { position: absolute; cursor: pointer; }
-#tree label:hover { background: rgb(0 0 0 / .07); }
-#tree label:has(:checked) { background: rgb(255 255 255 / .5); outline: 2px dashed var(--ink); }
+/* every look lays its own paper under the chart, so the sheet around it stays dark; the picked unit shows by a veil and a mid-grey rule */
+#tree label:hover { background: rgb(128 128 128 / .25); }
+#tree label:has(:checked) { background: rgb(255 255 255 / .22); outline: 2px dashed #9a9a9a; }
 /* a ring of white over black, seen on any paper */
 #tree label:has(:focus-visible) { outline: 2px solid #fff; box-shadow: 0 0 0 4px #000; }
 .hint { margin: 12px 0 0; color: var(--dim); font-size: 12px; }
@@ -80,13 +80,9 @@ input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(-
 .none { display: grid; place-items: center; width: 62px; height: 46px; font-size: 18px; }
 footer { margin-top: 40px; padding: 16px 0 32px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; }
 footer a { color: var(--fg); }
-/* the look of the chart, and what speaks of it, belong to the 40k mode */
-html:not(.grim) #look, html:not(.grim) .grim-only { display: none; }
+/* the choice of frames, and what speaks of it, belong to the 40k mode */
+html:not(.grim) .grim-only { display: none; }
 #look { margin-bottom: 18px; }
-/* every look lays its own paper under the chart, so the sheet around it stays dark; the picked unit shows by a veil and a mid-grey rule */
-.grim .sheet { background: none; }
-.grim #tree label:hover { background: rgb(128 128 128 / .25); }
-.grim #tree label:has(:checked) { background: rgb(255 255 255 / .22); outline: 2px dashed #9a9a9a; }
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; }
   aside { top: 0; z-index: 1; background: var(--bg); padding: 8px 0; }
@@ -114,14 +110,14 @@ html:not(.grim) #look, html:not(.grim) .grim-only { display: none; }
   <form id="look" autocomplete="off" aria-label="Look of the chart">
     <input type="hidden" name="mode" value="">
     <label>Look <select name="style"></select></label>
-    <label>Frames <select name="frames"><option value="">Default</option></select></label>
+    <label class="grim-only">Frames <select name="frames"><option value="">Default</option></select></label>
     <label>Lines <select name="lines"><option value="">Default</option></select></label>
     <label>Border <select name="border"><option value="">Default</option></select></label>
     <label>Crest <select name="crest"><option value="">Default</option></select></label>
     <label>Seal <select name="seal"><option value="">Default</option></select></label>
-    <label>Title <input type="text" name="title" maxlength="48" placeholder="e.g. Taros Campaign"></label>
-    <label>Classification marking <input type="text" name="marking" maxlength="48" placeholder="e.g. Vermillion level, or SECRET"></label>
-    <label>Motto under the chart <input type="text" name="footer" maxlength="48" placeholder="e.g. Only in death does duty end"></label>
+    <label>Title <input type="text" name="title" maxlength="48" placeholder="e.g. The March to Hollow Pass" data-g="e.g. Taros Campaign"></label>
+    <label><span data-g="Classification marking">Marking, head and foot</span> <input type="text" name="marking" maxlength="48" placeholder="e.g. For the High Thane's eyes" data-g="e.g. Vermillion level, or SECRET"></label>
+    <label>Motto under the chart <input type="text" name="footer" maxlength="48" placeholder="e.g. Stone remembers" data-g="e.g. Only in death does duty end"></label>
   </form>
   <div class="export" role="group" aria-label="Chart">
     <button type="button" id="add">Add subordinate</button>

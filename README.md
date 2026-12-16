@@ -1,17 +1,19 @@
 # Order of Battle
 
 Unit marks cut the Dwarf way. A browser tool that draws order-of-battle symbols for Dwarfs,
-Manlings, Elves, Orcs and Goblins and saves them as SVG or PNG. It is modelled on the military
+Manlings, Elves, Orcs and Goblins and saves them as SVG or PNG, in seven looks for the whole chart,
+from plain white and a grudge ledger on yellowed vellum to a ranger's pencilled map and pale runes cut
+in slate. It is modelled on the military
 [unit symbol generator](https://spatialillusions.com/unitgenerator/) by Spatial Illusions, written
 in Rust and compiled to WebAssembly.
 
 A second mode, Warhammer 40,000, draws the order of battle of an Imperial Guard army: NATO APP-6
 style frames and unit icons alongside Imperial ones (Commissars, Enginseers, psykers, Ogryns, Titans
-and more), frames by service for the Imperial looks, and fourteen looks for the whole chart, from a
-NATO field manual and a 1940s typescript to Munitorum parchment and a green-phosphor dataslate. A
-look can carry a title, a crest, a classification marking, a motto, a border and a wax seal, and a
-unit attached to another, rather than its own, hangs from a dashed line. The tabs at the top switch
-modes, each to a fresh chart.
+and more), frames by service for the Imperial looks, and fourteen looks of its own, from a NATO
+field manual and a 1940s typescript to Munitorum parchment and a green-phosphor dataslate. In either
+mode a look can carry a title, a crest, a marking, a motto, a border and a wax seal, and a unit
+attached to another, rather than its own, hangs from a dashed line. The tabs at the top switch modes,
+each to a fresh chart.
 
 Marks can be hung under one another to build an order-of-battle chart: add subordinates under any
 unit, or siblings beside any unit but the top one, pick a unit in the chart to edit it in the same
@@ -44,9 +46,10 @@ form has no field for is ignored.
 ## Examples
 
 The examples at the top of the page open finished charts, each in place of the chart there, and
-each one's JSON link saves it as a chart JSON file. The fantasy mode has three: a Dwarf throng in
-the field, an Orc and Goblin horde as Dwarf rangers saw it, and an alliance of every friendly folk.
-The Imperial Guard mode has four, each in another look: a Cadian regiment on Munitorum parchment, a
+each one's JSON link saves it as a chart JSON file. The fantasy mode has three, each in another
+look: a Dwarf throng in a grudge ledger, an Orc and Goblin horde on the map of the Dwarf rangers who
+saw it, and an alliance of every friendly folk, illuminated. The Imperial Guard mode has four, each
+in another look: a Cadian regiment on Munitorum parchment, a
 Death Korps siege on a trench map, an armoured corps in NATO APP-6 colours with hostile, neutral and
 unknown forces, and an Inquisition task force as a dossier. Each has about twenty units, and they
 fill in most of the form, commanders and notes included, so their files show nearly every field's
@@ -64,7 +67,7 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked trunk
 trunk serve     # http://localhost:8080
 cargo test      # checks the renderer
-cargo test gallery -- --ignored   # writes target/gallery.html (every frame in eight looks) and target/gallery40k.html
+cargo test gallery -- --ignored   # writes target/gallery.html and target/gallery40k.html: the artwork, and a chart in every look
 ```
 
 ## Publish it
@@ -76,7 +79,8 @@ deploys it to GitHub Pages (repository Settings, Pages, Source: GitHub Actions).
 
 - `src/art.rs`: the artwork. Frames, icons, marks and lettering, all as straight-line paths.
 - `src/imperial.rs`: the Warhammer 40,000 mode's frames, icons, marks, echelons and chart looks.
-- `src/symbol.rs`: turns a set of choices into an SVG, and a tree of them into a chart.
+- `src/symbol.rs`: the fantasy mode's standings, sizes and looks; turns a set of choices into an SVG,
+  and a tree of them into a chart.
 - `src/main.rs`: wires the page to the renderer.
 - `src/presets.rs` and `presets/`: the example charts, and the test that checks them.
 - `index.html`: the page.

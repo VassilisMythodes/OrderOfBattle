@@ -129,12 +129,12 @@ pub const MOD2: &[Art] = &[
     a("desert", "Desert, ash waste", "", "", "M-15,7 L-15,5 L-13.75,4.45 L-12.5,3.37 L-11.25,2.07 L-10,0.68 L-8.75,-0.61 L-7.5,-1.56 L-6.25,-1.99 L-5,-1.8 L-3.75,-1.04 L-2.5,0.14 L-1.25,1.52 L0,2.87 L1.25,1.81 L2.5,-0.69 L3.75,-3.33 L5,-5.46 L6.25,-6.47 L7.5,-6.03 L8.75,-4.28 L10,-1.76 L11.25,0.86 L12.5,3.07 L13.75,4.64 L15,5 L15,7 Z"),
 ];
 
-/// (id, label, [light, medium, dark] fill): the colours of NATO APP-6. Each look has its own.
-pub const STANDINGS: &[(&str, &str, [&str; 3])] = &[
-    ("friend", "Friendly (Imperial)", ["#80e0ff", "#00a8dc", "#006b8c"]),
-    ("hostile", "Hostile (xenos, heretic, traitor)", ["#ff8080", "#ff3031", "#c80000"]),
-    ("neutral", "Neutral", ["#aaffaa", "#00e200", "#00a000"]),
-    ("unknown", "Unknown", ["#ffff80", "#ffff00", "#e1dc00"]),
+/// (id, label). Each look has its own colours for them, in this order: NATO APP-6's are the app6 look's.
+pub const STANDINGS: &[(&str, &str)] = &[
+    ("friend", "Friendly (Imperial)"),
+    ("hostile", "Hostile (xenos, heretic, traitor)"),
+    ("neutral", "Neutral"),
+    ("unknown", "Unknown"),
 ];
 
 /// (id, label, mark, count), the NATO echelons. Marks: c = team, d = dot, b = bar, x = cross.
@@ -161,10 +161,13 @@ pub const STATUSES: &[(&str, &str)] = &[
     ("destroyed", "Destroyed, struck from the rolls (crossed out)"),
 ];
 
-/// A look for the whole chart. `framing` picks the frames: "app6" by standing, "service" by service,
-/// "plain" one box for all. `tones` are [light, medium, dark] for each standing, in its order; an
-/// `outline` look draws every mark in its dark tone, unfilled. The last four are the look's own
-/// connecting lines, border, crest and seal, each as an id of the tables below.
+/// A look for the whole chart, in either mode. `framing` picks the frames: "app6" by standing, "plain"
+/// one box for all, anything else by service, or by folk. `tones` are [light, medium, dark] for each
+/// standing, in its order; an `outline` look draws every mark in its dark tone, unfilled. `line` is the
+/// ink of the lines that join a chart, best fainter than `ink`: a commander's pole or an arrow's stem
+/// can lie right along one, and a size bar stands in line with the line from above, and in one ink
+/// the line would swallow them. The last four are the look's own connecting lines, border, crest and
+/// seal, each as an id of its mode's tables of them.
 pub struct Style {
     pub id: &'static str,
     pub label: &'static str,
