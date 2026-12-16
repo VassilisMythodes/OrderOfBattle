@@ -15,7 +15,10 @@ modes, each to a fresh chart.
 
 Marks can be hung under one another to build an order-of-battle chart: add subordinates under any
 unit, or siblings beside any unit but the top one, pick a unit in the chart to edit it in the same
-form, and save the whole chart as SVG or PNG.
+form, and save the whole chart as SVG or PNG. Units stand side by side under the unit above them.
+The lowest level is the exception, as on a staff chart: when none of the units under a unit, other
+than the top one, has units of its own, they stand in a column hung from a line down its left, so a
+chart grows downward instead of wider.
 The address bar holds the whole chart, so its link reopens it.
 
 Save chart JSON writes the chart as a file to edit by hand and share, and Open chart JSON opens one,
@@ -45,8 +48,9 @@ each one's JSON link saves it as a chart JSON file. The fantasy mode has three: 
 the field, an Orc and Goblin horde as Dwarf rangers saw it, and an alliance of every friendly folk.
 The Imperial Guard mode has four, each in another look: a Cadian regiment on Munitorum parchment, a
 Death Korps siege on a trench map, an armoured corps in NATO APP-6 colours with hostile, neutral and
-unknown forces, and an Inquisition task force as a dossier. Their units fill in most of the form,
-commanders and notes included, so their files show nearly every field's name and values.
+unknown forces, and an Inquisition task force as a dossier. Each has about twenty units, and they
+fill in most of the form, commanders and notes included, so their files show nearly every field's
+name and values.
 
 Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
 the file is named after. `cargo test` opens every one: a key the form has no field for, an id its

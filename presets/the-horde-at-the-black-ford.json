@@ -9,13 +9,13 @@
         "name": "Ironjaw tribe", "commander": "Gutrot", "wargear": "Cleavers, boars", "notes": "Vanguard", "location": "North bank", "sighted": "Dusk", "count": "3,000?",
         "subordinates": [
           { "folk": "orc", "icon": "foot", "standing": "foe", "mod1": "greatweapons", "mod2": "heavy", "size": "regiment", "stack": 3,
-            "name": "Ironjaws", "commander": "Ugmak", "wargear": "Cleavers", "notes": "Drunk", "location": "Ford", "sighted": "Dusk", "count": "1,200",
-            "subordinates": [
-              { "folk": "orc", "icon": "wizard", "standing": "foe", "mod1": "runic", "mod2": "frenzied", "size": "lone", "attached": true,
-                "name": "Shaman", "commander": "Mogrub", "wargear": "Bones", "notes": "Mad", "location": "Ford", "sighted": "Dusk", "count": "1" }
-            ] },
+            "name": "Ironjaws", "commander": "Ugmak", "wargear": "Cleavers", "notes": "Drunk", "location": "Ford", "sighted": "Dusk", "count": "1,200" },
+          { "folk": "orc", "icon": "berserkers", "standing": "foe", "mod1": "paired", "mod2": "frenzied", "size": "company", "fill": "medium",
+            "name": "Skullsplitters", "commander": "Brakka", "wargear": "Two axes", "notes": "Wild", "location": "Ford", "sighted": "Dusk", "count": "300" },
           { "folk": "orc", "icon": "beastriders", "standing": "foe", "mod1": "polearms", "mod2": "mounted", "size": "company", "stack": 2,
-            "name": "Tuskers", "commander": "Rotgob", "wargear": "Spears", "notes": "Fast", "location": "East", "sighted": "Dawn", "count": "200", "direction": 90 }
+            "name": "Tuskers", "commander": "Rotgob", "wargear": "Spears", "notes": "Fast", "location": "East", "sighted": "Dawn", "count": "200", "direction": 90 },
+          { "folk": "orc", "icon": "wizard", "standing": "foe", "mod1": "runic", "mod2": "frenzied", "size": "lone", "attached": true,
+            "name": "Shaman", "commander": "Mogrub", "wargear": "Bones", "notes": "Mad", "location": "Ford", "sighted": "Dusk", "count": "1" }
         ] },
       { "folk": "goblin", "icon": "hero", "standing": "foe", "mod1": "missiles", "mod2": "light", "size": "battle", "command": true, "warband": true,
         "name": "Night-Gutters", "commander": "Grizzik", "wargear": "Spears, bows", "notes": "Camped by the ford", "location": "South bank", "sighted": "At dawn", "count": "4,000?",
@@ -23,7 +23,9 @@
           { "folk": "goblin", "icon": "spears", "standing": "foe", "mod1": "polearms", "mod2": "levy", "size": "regiment", "stack": 4, "adjust": "reinforced",
             "name": "Stabbers", "commander": "Snikkit", "wargear": "Spears", "notes": "Many", "location": "Camp", "sighted": "Dawn", "count": "2,000" },
           { "folk": "goblin", "icon": "beastriders", "standing": "foe", "mod1": "missiles", "mod2": "light", "size": "troop",
-            "name": "Webriders", "commander": "Nix", "wargear": "Bows", "notes": "Fast", "location": "Woods", "sighted": "At dawn", "count": "90", "direction": 270 },
+            "name": "Webriders", "commander": "Nix", "wargear": "Bows", "notes": "Fast", "location": "Woods", "sighted": "At dawn", "count": "90", "direction": 60 },
+          { "folk": "goblin", "icon": "beasts", "standing": "foe", "mod2": "light", "size": "troop", "fill": "dark",
+            "name": "Wolf pack", "commander": "Snik", "wargear": "Fangs", "notes": "Loose", "location": "Woods", "sighted": "Night", "count": "40" },
           { "folk": "goblin", "icon": "stonethrower", "standing": "foe", "size": "band", "status": "destroyed",
             "name": "Catapult", "commander": "Gazbag", "wargear": "Rocks", "notes": "Burnt", "location": "Ford", "sighted": "Night", "count": "0" }
         ] },
@@ -34,11 +36,23 @@
             "name": "Giant", "commander": "Old Hob", "wargear": "Tree", "notes": "Rumoured", "location": "Hills", "sighted": "Day 4", "count": "1" }
         ] },
       { "folk": "other", "icon": "brutes", "standing": "unknown", "mod1": "paired", "mod2": "heavy", "size": "company", "fill": "none", "adjust": "both", "attached": true,
-        "name": "Ogres", "throng": "Sellswords", "commander": "Bragg", "wargear": "Maces", "notes": "Paid by?", "location": "West", "sighted": "Day 3", "count": "40?" },
+        "name": "Ogres", "throng": "Sellswords", "commander": "Bragg", "wargear": "Maces", "notes": "Paid by?", "location": "West", "sighted": "Day 3", "count": "40?",
+        "subordinates": [
+          { "folk": "other", "icon": "brutes", "standing": "unknown", "mod1": "greatweapons", "mod2": "heavy", "size": "band", "fill": "none",
+            "name": "Maulers", "commander": "Gorr", "wargear": "Mauls", "notes": "Hired", "location": "West", "sighted": "Day 3", "count": "24?" },
+          { "folk": "other", "icon": "beasts", "standing": "unknown", "mod1": "missiles", "mod2": "light", "size": "band", "fill": "none", "status": "expected",
+            "name": "Hunters", "commander": "Tusk", "wargear": "Harpoons", "notes": "With hounds", "location": "West", "sighted": "Day 3", "count": "16?" }
+        ] },
       { "folk": "goblin", "icon": "foot", "standing": "foe", "mod2": "levy", "size": "army", "feint": true, "status": "expected",
         "name": "Decoys", "commander": "Snot", "wargear": "Straw men", "notes": "Fires only", "location": "Hills", "sighted": "Night", "count": "20,000?" },
       { "folk": "manling", "icon": "garrison", "standing": "neutral", "mod1": "polearms", "mod2": "levy", "size": "company", "attached": true,
-        "name": "Fordham", "commander": "Reeve Hal", "wargear": "Forks", "notes": "Tribute", "location": "Ford", "sighted": "Day 1", "count": "80" }
+        "name": "Fordham", "commander": "Reeve Hal", "wargear": "Palisade", "notes": "Tribute", "location": "Ford", "sighted": "Day 1", "count": "80",
+        "subordinates": [
+          { "folk": "manling", "icon": "spears", "standing": "neutral", "mod1": "polearms", "mod2": "levy", "size": "company",
+            "name": "Watch", "commander": "Old Cobb", "wargear": "Forks", "notes": "Scared", "location": "Ford", "sighted": "Day 1", "count": "50" },
+          { "folk": "manling", "icon": "ship", "standing": "neutral", "mod2": "levy", "size": "band", "fill": "dark",
+            "name": "Ferry", "commander": "Wenna", "wargear": "Two barges", "notes": "Hidden", "location": "Reeds", "sighted": "Day 1", "count": "30" }
+        ] }
     ]
   }
 }

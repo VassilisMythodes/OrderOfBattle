@@ -14,6 +14,8 @@
             "subordinates": [
               { "folk": "guard", "icon": "armour", "mod1": "heavy", "mod2": "tracked", "size": "battalion", "stack": 2,
                 "name": "1st-2nd", "commander": "Col. Ash", "wargear": "Russ", "notes": "Rolling", "location": "Grid 41", "sighted": "0545", "count": "900", "direction": 90 },
+              { "folk": "guard", "icon": "flametank", "mod1": "flamer", "mod2": "tracked", "size": "company",
+                "name": "Hellhounds", "commander": "Kray", "wargear": "Flame tanks", "notes": "Close up", "location": "Grid 41", "sighted": "0545", "count": "60" },
               { "folk": "guard", "icon": "heavyarmour", "mod1": "heavy", "mod2": "tracked", "size": "company", "adjust": "reduced",
                 "name": "Baneblades", "commander": "Oro", "wargear": "2 tanks", "notes": "Slow", "location": "Grid 40", "sighted": "0545", "count": "20" }
             ] },
@@ -21,7 +23,9 @@
             "name": "2nd Mech", "commander": "Brig. Kade", "wargear": "Chimeras", "notes": "Following", "location": "Grid 39", "sighted": "0550", "count": "4,200",
             "subordinates": [
               { "folk": "guard", "icon": "mechinf", "mod1": "flamer", "mod2": "tracked", "size": "battalion", "stack": 3,
-                "name": "3rd-5th", "commander": "Col. Rhee", "wargear": "Chimeras", "notes": "Mounted", "location": "Grid 39", "sighted": "0550", "count": "2,400", "direction": 90 }
+                "name": "3rd-5th", "commander": "Col. Rhee", "wargear": "Chimeras", "notes": "Mounted", "location": "Grid 39", "sighted": "0550", "count": "2,400", "direction": 90 },
+              { "folk": "guard", "icon": "engineer", "mod1": "siege", "mod2": "tracked", "size": "company",
+                "name": "Engineers", "commander": "Maj. Holt", "wargear": "Bridges", "notes": "Gaps", "location": "Grid 39", "sighted": "0550", "count": "150" }
             ] }
         ] },
       { "folk": "guard", "icon": "armouredrecon", "mod1": "vox", "mod2": "tracked", "size": "battalion",
@@ -29,10 +33,18 @@
       { "folk": "mechanicus", "icon": "titan", "mod1": "heavy", "size": "platoon", "attached": true,
         "name": "Titans", "throng": "Ferrox", "commander": "Vahl", "wargear": "Warhounds", "notes": "On loan", "location": "Grid 38", "sighted": "0530", "count": "3" },
       { "folk": "navy", "icon": "fixedwing", "mod1": "heavy", "size": "company", "attached": true,
-        "name": "Air wing", "throng": "Navy", "commander": "Ott", "wargear": "Fighters", "notes": "On call", "location": "Airbase", "sighted": "0600", "count": "12" },
+        "name": "Air wing", "throng": "Navy", "commander": "Ott", "wargear": "Aircraft", "notes": "On call", "location": "Airbase", "sighted": "0600", "count": "12",
+        "subordinates": [
+          { "folk": "navy", "icon": "fixedwing", "mod1": "heavy", "mod2": "veteran", "size": "platoon",
+            "name": "Fighters", "commander": "Lt. Sarn", "wargear": "Cannon", "notes": "Top cover", "location": "Airbase", "sighted": "0600", "count": "8" },
+          { "folk": "navy", "icon": "rotary", "mod1": "antiarmour", "mod2": "airassault", "size": "section",
+            "name": "Valkyries", "commander": "Lt. Mira", "wargear": "Rockets", "notes": "Lift", "location": "Airbase", "sighted": "0600", "count": "4" }
+        ] },
       { "folk": "xenos", "icon": "infantry", "standing": "hostile", "mod1": "melee", "mod2": "conscript", "size": "corps",
         "name": "Ork horde", "commander": "Warboss", "wargear": "Choppas", "notes": "Massing", "location": "Ash wastes", "sighted": "0430", "count": "60,000?",
         "subordinates": [
+          { "folk": "xenos", "icon": "infantry", "standing": "hostile", "mod1": "melee", "mod2": "conscript", "size": "division",
+            "name": "Main mob", "commander": "Unknown", "wargear": "Choppas", "notes": "Gathering", "location": "Ash wastes", "sighted": "0430", "count": "40,000?" },
           { "folk": "xenos", "icon": "armour", "standing": "hostile", "mod1": "heavy", "mod2": "wheeled", "size": "brigade", "status": "expected",
             "name": "Speed kult", "commander": "Unknown", "wargear": "Buggies", "notes": "Raiding", "location": "Grid 60", "sighted": "0430", "count": "2,000?", "direction": 270 }
         ] },

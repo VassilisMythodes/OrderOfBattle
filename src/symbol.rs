@@ -545,28 +545,36 @@ pub fn over<T>(units: &[(usize, T)], i: usize) -> Option<usize> {
 }
 
 /// Where each mark of a chart stands: takes every unit's depth and the viewBox of its mark, and returns
-/// how far to move each mark from where it was drawn. Each depth is a row, hung DROP below the lowest
-/// mark of the row above. The units under one unit stand side by side, each with all that is under it
-/// in a column of its own, and the unit stands midway over the first and the last of them. Columns
-/// never share ground, so no two marks can meet.
-/// ponytail: a column for every unit makes a chart of many small units very wide. Hang the lowest
-/// level in a stack under its unit, as staff charts do, when that starts to matter.
-fn layout(units: &[(usize, [f64; 4])]) -> Vec<(f64, f64)> {
+/// how far to move each mark from where it was drawn and, for a mark hung in a stack, where the stack's
+/// line runs down. Each depth is a row, hung DROP below the lowest mark of the row above. The units
+/// under one unit stand side by side, each with all that is under it in a column of its own, and the
+/// unit stands midway over the first and the last of them. The lowest level is stacked instead, as on
+/// staff charts: units under any unit but the top, with none under them, stand in one column under
+/// their unit, each DROP below the last, and the line to them runs down the column's left, GAP / 2
+/// clear of the widest. Columns never share ground, so no two marks can meet.
+fn layout(units: &[(usize, [f64; 4])]) -> Vec<(f64, f64, Option<f64>)> {
     let n = units.len();
     // how far each unit, with all that is under it, reaches left and right of the middle of its frame
     let mut reach: Vec<(f64, f64)> = units.iter().map(|u| (100.0 - u.1[0], u.1[0] + u.1[2] - 100.0)).collect();
-    // where each unit stands, measured from the first unit of its group, and from the first unit under it
-    let (mut x, mut mid) = (vec![0.0; n], vec![0.0; n]);
+    // where each unit stands, measured from the first unit of its group, and from the first unit under it;
+    // how far below its row it hangs in a stack, and how far left of its frame the stack's line runs
+    let (mut x, mut mid, mut dy, mut spine) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], vec![None; n]);
     // from the last unit back, so that all under a unit is settled before the unit itself
     for i in (0..n).rev() {
-        let mut before: Option<usize> = None;
-        for j in (i + 1..n).take_while(|&j| units[j].0 > units[i].0).filter(|&j| units[j].0 == units[i].0 + 1) {
-            if let Some(b) = before {
-                x[j] = x[b] + reach[b].1 + GAP + reach[j].0;
+        let end = (i + 1..n).find(|&j| units[j].0 <= units[i].0).unwrap_or(n);
+        let under: Vec<usize> = (i + 1..end).filter(|&j| units[j].0 == units[i].0 + 1).collect();
+        let Some(&last) = under.last() else { continue };
+        if units[i].0 > 0 && under.len() > 1 && under.len() == end - i - 1 {
+            let s = under.iter().map(|&j| reach[j].0).fold(0.0, f64::max) + GAP / 2.0;
+            for w in under.windows(2) {
+                let (a, b) = (units[w[0]].1, units[w[1]].1);
+                (dy[w[1]], spine[w[1]]) = (dy[w[0]] + a[1] + a[3] + DROP - b[1], Some(s));
             }
-            before = Some(j);
-        }
-        if let Some(last) = before {
+            reach[i] = (reach[i].0.max(s), under.iter().map(|&j| reach[j].1).fold(reach[i].1, f64::max));
+        } else {
+            for w in under.windows(2) {
+                x[w[1]] = x[w[0]] + reach[w[0]].1 + GAP + reach[w[1]].0;
+            }
             mid[i] = x[last] / 2.0;
             reach[i] = (reach[i].0.max(mid[i] + reach[i + 1].0), reach[i].1.max(mid[i] + reach[last].1));
         }
@@ -581,7 +589,7 @@ fn layout(units: &[(usize, [f64; 4])]) -> Vec<(f64, f64)> {
             x[i] += x[p] - mid[p];
         }
     }
-    (0..n).map(|i| (x[i], y[units[i].0])).collect()
+    (0..n).map(|i| (x[i], y[units[i].0] + dy[i], spine[i].map(|s| x[i] + 100.0 - s))).collect()
 }
 
 /// A chart in words, e.g. "Dwarf, Lord / General, XX Army / Throng: order of battle of 15", or with the
@@ -620,6 +628,8 @@ fn wire(d: &str, colour: &str, pattern: &str, paper: &str) -> String {
         "dotted" => path(d, 5.0, colour, " stroke-dasharray=\"0.01 10\" stroke-linecap=\"round\""),
         "chain" => path(d, 4.0, colour, " stroke-dasharray=\"16 5 3 5\""),
         "double" => path(d, 11.0, colour, "") + &path(d, 4.0, paper, ""),
+        // wide enough to hide a dotted line, the widest of the patterns for attached units
+        "strip" => path(d, 6.0, colour, ""),
         "barbed" => {
             let mut barbs = String::new();
             for line in d.split('M').filter(|l| !l.trim().is_empty()) {
@@ -728,7 +738,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     // the lines to units that belong to the unit above, and to units attached to it
     let (mut lines, mut attached, mut body, mut boxes) = (String::new(), String::new(), String::new(), vec![]);
     for (i, mark) in marks.iter().enumerate() {
-        let ((x, y), b) = (spots[i], shapes[i].1);
+        let ((x, y, spine), b) = (spots[i], shapes[i].1);
         boxes.push([x + b[0], y + b[1], b[2], b[3]]);
         let drawing = &mark[mark.find('>').map_or(0, |at| at + 1)..mark.len() - "</svg>".len()];
         let _ = write!(body, "<g transform=\"translate({},{})\">{drawing}</g>", round(x), round(y));
@@ -737,24 +747,41 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
             // stops as far short of the mark's paint as size marks stand off their frame (9, and the viewBox
             // keeps 4 of it): a line that touched an upright size bar would swallow it. The marks are drawn
             // over the lines, so a line is hidden where it runs behind anything of the mark above, and a pole
-            // or an arrow stem that lies along it shows in its own darker ink.
+            // or an arrow stem that lies along it shows in its own darker ink. A mark hung in a stack is
+            // reached the long way: across to the stack's line, down it, and across in the clear ground
+            // above the mark. Every line under a unit starts at the same foot, so their patterns keep step.
             let frame = frame_of(units[p].1).0;
-            let (turn, foot) = (round(head(units[i].0) - DROP / 2.0), round(spots[p].1 + span(&points(frame.d), 100.0).1));
+            let (mut turn, foot) = (round(head(units[i].0) - DROP / 2.0), round(spots[p].1 + span(&points(frame.d), 100.0).1));
             let to = if units[i].1("attached") == "1" { &mut attached } else { &mut lines };
-            let _ = write!(to, "M{2},{foot} L{2},{turn} L{0},{turn} L{0},{1} ", round(x + 100.0), round(y + b[1] - 5.0), round(spots[p].0 + 100.0));
+            let (from, x) = (round(spots[p].0 + 100.0), round(x + 100.0));
+            let _ = write!(to, "M{from},{foot} L{from},{turn} ");
+            if let Some(s) = spine.map(round) {
+                let low = round(y + b[1] - DROP / 2.0);
+                let _ = write!(to, "L{s},{turn} L{s},{low} ");
+                turn = low;
+            }
+            let _ = write!(to, "L{x},{turn} L{x},{} ", round(y + b[1] - 5.0));
         }
     }
     let (colour, paper) = look.map_or((LINE, "none"), |s| (s.line, s.paper));
     let pattern = look.map_or("solid", |s| knob(top, "lines", s.lines, imperial::LINES));
+    // The lines to attached units go first. Where one shares its way with a line to a unit's own, as down
+    // to the units beside it or down a stack's line, that line is drawn over it on a strip of the paper,
+    // so the shared way shows as the unit's own and no dash shows through the gaps of its pattern.
     let mut wires = String::new();
-    if !lines.is_empty() {
-        wires += &wire(lines.trim_end(), colour, pattern, paper);
-    }
     if !attached.is_empty() {
         wires += &wire(attached.trim_end(), colour, if pattern == "dashed" { "dotted" } else { "dashed" }, paper);
     }
+    if !lines.is_empty() {
+        if !attached.is_empty() && paper != "none" {
+            wires += &wire(lines.trim_end(), paper, "strip", paper);
+        }
+        wires += &wire(lines.trim_end(), colour, pattern, paper);
+    }
 
-    let (x0, y0) = boxes.iter().fold((f64::MAX, f64::MAX), |m, b| (m.0.min(b[0]), m.1.min(b[1])));
+    // a stack's line can run left of every mark: the widest pattern, barbed wire, reaches 6 either side of it
+    let left = spots.iter().filter_map(|s| s.2).fold(f64::MAX, |m, s| m.min(s - 6.0));
+    let (x0, y0) = boxes.iter().fold((left, f64::MAX), |m, b| (m.0.min(b[0]), m.1.min(b[1])));
     let (x1, y1) = boxes.iter().fold((f64::MIN, f64::MIN), |m, b| (m.0.max(b[0] + b[2]), m.1.max(b[1] + b[3])));
     let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.map_or(INK, |s| s.ink) };
     if let Some(s) = look {
@@ -1106,22 +1133,38 @@ mod tests {
         assert_eq!(lines.len(), n - 1);
         // in an ink of their own, which no mark has: the stem of unit 5's arrow lies right along the line down to unit 6, and must show
         assert_eq!((svg.matches(LINE).count(), svg.find(LINE) < svg.find("<g ")), (1, true));
+        // the units under 1 and under 7 are the lowest level under a unit that is not the top: each a stack
+        let kids = |i: usize| (0..n).filter(|&j| tree[j].0 == Some(i)).collect::<Vec<usize>>();
+        let stacked: Vec<bool> = (0..n).map(|i| i > 0 && kids(i).len() > 1 && kids(i).iter().all(|&j| kids(j).is_empty())).collect();
+        assert_eq!(stacked.iter().filter(|s| **s).count(), 2);
         for (i, (up, _)) in tree.iter().enumerate() {
-            let under: Vec<usize> = (0..n).filter(|&j| tree[j].0 == Some(i)).collect();
+            let under = kids(i);
             if let (Some(&first), Some(&last)) = (under.first(), under.last()) {
                 assert!((spots[first].0 + spots[last].0 - 2.0 * spots[i].0).abs() < 0.03, "unit {i} does not stand midway over its own");
-                assert!(under.windows(2).all(|w| spots[w[0]].0 < spots[w[1]].0), "the units under {i} are out of order");
+                let ordered = |w: &[usize]| if stacked[i] { spots[w[0]].0 == spots[w[1]].0 && spots[w[0]].1 < spots[w[1]].1 } else { spots[w[0]].0 < spots[w[1]].0 };
+                assert!(under.windows(2).all(ordered), "the units under {i} are out of order");
             }
             let Some(p) = *up else { continue };
             let (top, foot) = (boxes[i][1] + vb[1], boxes[p][1] + boxes[p][3] + vb[1]);
             assert!(top > foot + DROP - 0.01, "unit {i} does not hang below unit {p}");
-            // its line: down from the foot of the frame above, across in the clear ground between the rows, and down to just short of its own top
+            // its line: down from the foot of the frame above, across in the clear ground between the rows, and down to just short of its own
+            // top; in a stack, all but the first go across to the stack's line, down it, and across in the clear ground above their own mark
             let line = &lines[i - 1].0;
             let (turn, from, to) = (line[1].1, spots[i].0 + 100.0, spots[p].0 + 100.0);
-            let runs = [(to, line[0].1), (to, turn), (from, turn), (from, top - 5.0)];
-            assert!(line.len() == 4 && (0..4).all(|k| (line[k].0 - runs[k].0).abs() < 0.02 && (line[k].1 - runs[k].1).abs() < 0.02), "the line of unit {i} runs {line:?}, not {runs:?}");
+            let mut runs = vec![(to, line[0].1), (to, turn), (from, turn), (from, top - 5.0)];
+            if stacked[p] && i - 1 != p {
+                runs.splice(2..3, [(line[2].0, turn), (line[2].0, top - DROP / 2.0), (from, top - DROP / 2.0)]);
+            }
+            assert!(line.len() == runs.len() && line.iter().zip(&runs).all(|(a, b)| (a.0 - b.0).abs() < 0.02 && (a.1 - b.1).abs() < 0.02), "the line of unit {i} runs {line:?}, not {runs:?}");
             assert!(turn < top - 20.0 && turn > foot + 20.0, "the line of unit {i} turns at {turn}, between {foot} and {top}");
-            assert!(boxes.iter().all(|b| turn < b[1] + vb[1] || turn > b[1] + b[3] + vb[1]), "the line of unit {i} crosses a mark");
+            assert!(line.iter().all(|q| q.0 > vb[0] && q.0 < vb[0] + vb[2]), "the line of unit {i} runs out of the picture");
+            // no part of it crosses a mark, but for where it leaves the frame above
+            for s in line.windows(2) {
+                let (l, r, t, b) = (s[0].0.min(s[1].0), s[0].0.max(s[1].0), s[0].1.min(s[1].1), s[0].1.max(s[1].1));
+                for (k, m) in boxes.iter().enumerate().filter(|&(k, _)| k != p) {
+                    assert!(r < m[0] + vb[0] || l > m[0] + m[2] + vb[0] || b < m[1] + vb[1] || t > m[1] + m[3] + vb[1], "the line of unit {i} crosses unit {k}");
+                }
+            }
             let frame = FRAMES.iter().find(|f| f.id == maps[p].get("folk").copied().unwrap_or("dwarf")).unwrap();
             let end = line[0].1 - spots[p].1;
             assert!(inside(&points(frame.d), (100.0, end - 1.0)) && !inside(&points(frame.d), (100.0, end + 1.0)), "the line of unit {i} does not end at the foot of the frame above");
@@ -1214,8 +1257,11 @@ mod tests {
                 assert!(!marks.iter().any(|m| x > m[0] && x < m[2] && y > m[1] && y < m[3]), "({x}, {y}) lies on a mark");
             }
         }
-        // the one attached unit: barbed wire to the others, a dashed line to it
+        // the one attached unit: barbed wire to the others, a dashed line to it, drawn first: the wire lies over it on a
+        // strip of the paper where both run down from the Tallarn 22nd
         assert_eq!((svg.matches("stroke-dasharray=\"14 8\"").count(), svg.matches("#8e1b17").count()), (1, 1));
+        let pos = |s: &str| svg.find(s).unwrap();
+        assert!(pos("stroke-dasharray=\"14 8\"") < pos("stroke=\"#eadcb6\" stroke-width=\"6\"") && pos("stroke=\"#eadcb6\" stroke-width=\"6\"") < pos("<g "));
         // saved, it lies on its paper, which covers the whole picture
         let at = dressed.find("</title>").unwrap() + 8;
         let ground = &paths(&dressed[at..])[0];
