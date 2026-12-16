@@ -4,7 +4,7 @@
 //! Layout follows military map symbols: a frame for the folk, an icon and two small marks inside,
 //! size marks above, labels left and right. Everything is drawn on a 200 x 200 canvas around (100, 100).
 
-use crate::art::{Art, Frame, FONT, FRAMES, ICONS, MOD1, MOD2, RUNES};
+use crate::art::{Art, Frame, FONT, FRAMES, ICONS, ICON_GROUPS, MOD1, MOD2, RUNES};
 use crate::imperial::{self, Style};
 use crate::typefaces::{BLOCKLETTER, VELTHOVEN};
 use std::fmt::Write;
@@ -106,6 +106,8 @@ pub const CRESTS: &[(&str, &str, &str)] = &[("none", "None", ""), ("crown", "Cro
 pub struct Kit {
     frames: &'static [Frame],
     icons: &'static [Art],
+    /// The headings the page sorts the icons under: see `art::ICON_GROUPS`.
+    icon_groups: &'static [(&'static str, &'static str)],
     mod1: &'static [Art],
     mod2: &'static [Art],
     standings: &'static [(&'static str, &'static str)],
@@ -117,10 +119,11 @@ pub struct Kit {
     lettering: &'static str,
 }
 
-const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, mod1: MOD1, mod2: MOD2, standings: STANDINGS, sizes: SIZES, statuses: STATUSES, looks: LOOKS, crests: CRESTS, letterings: LETTERINGS, lettering: "runes" };
+const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, icon_groups: ICON_GROUPS, mod1: MOD1, mod2: MOD2, standings: STANDINGS, sizes: SIZES, statuses: STATUSES, looks: LOOKS, crests: CRESTS, letterings: LETTERINGS, lettering: "runes" };
 const GRIM: Kit = Kit {
     frames: imperial::SERVICES,
     icons: imperial::ICONS,
+    icon_groups: &[],
     mod1: imperial::MOD1,
     mod2: imperial::MOD2,
     standings: imperial::STANDINGS,
@@ -223,6 +226,16 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
         all.push(("frames", imperial::FRAMINGS.to_vec()));
     }
     all
+}
+
+/// The headings a picker of a mode sorts its choices under, each as (the first choice under it, heading):
+/// only the fantasy folk's unit types have them.
+pub fn groups(mode: &str, name: &str) -> &'static [(&'static str, &'static str)] {
+    if name == "icon" {
+        kit(mode).icon_groups
+    } else {
+        &[]
+    }
 }
 
 /// Escapes text for use inside HTML or SVG markup, and drops the characters XML cannot carry at all:
@@ -519,7 +532,13 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
         dash = format!(" stroke-dasharray=\"{} {}\"", round(12.0 * k), round(7.0 * k));
     }
     for k in (0..stack).rev() {
-        let d = c.place(frame.d, 1.0, k as f64 * 9.0, k as f64 * 9.0, 2.5);
+        let at = k as f64 * 9.0;
+        // a frame cut with gaps, as the spirits' is, has no closed outline to fill, so it is filled across them
+        if !frame.d.contains('Z') {
+            let whole = c.place(&format!("{} Z", frame.d.replace(" M", " L")), 1.0, at, at, 0.0);
+            let _ = write!(c.out, "<path d=\"{whole}\" fill=\"{fill}\"/>");
+        }
+        let d = c.place(frame.d, 1.0, at, at, 2.5);
         let _ = write!(c.out, "<path d=\"{d}\" fill=\"{fill}\" stroke=\"{ink}\" stroke-width=\"5\"{dash}/>");
     }
     let far = (stack - 1) as f64 * 9.0;
@@ -1167,6 +1186,13 @@ mod tests {
             for tok in d.split(' ') {
                 let ok = tok == "Z" || (tok.starts_with(['M', 'L']) && tok[1..].split_once(',').is_some_and(|(x, y)| x.parse::<f64>().is_ok() && y.parse::<f64>().is_ok()));
                 assert!(ok, "bad path token {tok:?} in {d:?}");
+            }
+        }
+        // every heading of a picker heads one of its choices, the first its first choice, and they keep the choices' order
+        for mode in ["", "40k"] {
+            for (name, items) in choices(mode) {
+                let at: Option<Vec<usize>> = groups(mode, name).iter().map(|g| items.iter().position(|o| o.0 == g.0)).collect();
+                assert!(at.as_ref().is_some_and(|a| a.is_empty() || (a[0] == 0 && a.windows(2).all(|w| w[0] < w[1]))), "{mode:?} {name}: {at:?}");
             }
         }
         let busy = [("labels", "1"), ("name", "Ironguard"), ("throng", "3rd Throng"), ("count", "1,250"), ("command", "1"), ("warband", "1"), ("feint", "1"), ("direction", "135"), ("stack", "3")];

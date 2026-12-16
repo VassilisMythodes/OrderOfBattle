@@ -257,6 +257,20 @@ pub const ICONS: &[Art] = &[
     art("portal", "Magical portal", "", "M-26,-4 L0,-24 L26,-4 L16,-4 L0,-16 L-16,-4 Z M-26,4 L0,24 L26,4 L16,4 L0,16 L-16,4 Z M0,-11 L11,0 L0,11 L-11,0 Z M-35,0 L-31,-5 L-27,0 L-31,5 Z M35,0 L31,-5 L27,0 L31,5 Z"),
 ];
 
+/// The headings the page sorts the icons under, each as (the first icon under it, heading): a group
+/// runs on to the first icon of the next.
+pub const ICON_GROUPS: &[(&str, &str)] = &[
+    ("foot", "Common"),
+    ("hammerers", "Dwarfen infantry and specialists"),
+    ("engineer", "Engineering and machinery"),
+    ("grudgebook", "Clans, holds and expeditions"),
+    ("headquarters", "Command and organisation"),
+    ("swordsmen", "Infantry and ranged troops"),
+    ("knights", "Mounted troops and beasts"),
+    ("dragons", "Monsters and supernatural hosts"),
+    ("siegetower", "Siege, logistics and support"),
+];
+
 /// Marks for the slot above the icon (arms), in a box 32 wide and 14 tall.
 #[rustfmt::skip]
 pub const MOD1: &[Art] = &[

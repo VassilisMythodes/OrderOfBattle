@@ -259,7 +259,16 @@ impl Page {
         for (name, items) in symbol::choices(mode) {
             let select = doc.query_selector(&format!("select[name={name}]")).unwrap();
             let host = select.clone().or_else(|| doc.get_element_by_id(name)).unwrap();
+            let groups = symbol::groups(mode, name);
+            let mut into = host.clone();
             for (id, label) in items {
+                // a group of tiles opens under its heading, one group at a time, the first to start with
+                if let Some(g) = groups.iter().position(|g| g.0 == id) {
+                    let open = if g == 0 { " open" } else { "" };
+                    let heading = symbol::esc(groups[g].1);
+                    host.insert_adjacent_html("beforeend", &format!("<details name=\"{name}-group\"{open}><summary>{heading}</summary><div class=\"tiles\"></div></details>")).unwrap();
+                    into = host.last_element_child().unwrap().last_element_child().unwrap();
+                }
                 let label = symbol::esc(label);
                 let html = if select.is_some() {
                     format!("<option value=\"{id}\">{label}</option>")
@@ -270,7 +279,7 @@ impl Page {
                     let checked = if host.child_element_count() == 0 { " checked" } else { "" };
                     format!("<label><input type=\"radio\" name=\"{name}\" value=\"{id}\"{checked}>{svg}<span>{label}</span></label>")
                 };
-                host.insert_adjacent_html("beforeend", &html).unwrap();
+                into.insert_adjacent_html("beforeend", &html).unwrap();
             }
         }
 
@@ -314,6 +323,10 @@ impl Page {
         self.at.set(i);
         let mut units = self.units.borrow_mut();
         fill(&self.form, &units[i].1);
+        // the group that holds the unit's own type opens, and the one open before closes
+        if let Ok(Some(group)) = self.form.query_selector("details:has(:checked)") {
+            group.set_attribute("open", "").unwrap();
+        }
         // the form does not take every field just as a link may have it, and its reading is the one that is drawn
         units[i].1 = query(&self.form);
     }
