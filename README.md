@@ -1,7 +1,8 @@
 # Order of Battle
 
 Unit marks cut the Dwarf way. A browser tool that draws order-of-battle symbols for Dwarfs,
-Manlings, Elves, Orcs and Goblins and saves them as SVG or PNG, in seven looks for the whole chart,
+Manlings, Elves, Orcs, Goblins and twenty more folk, from Skaven and the Undead to Ogres and
+Lizardmen, with some 180 unit types, and saves them as SVG or PNG, in seven looks for the whole chart,
 from plain white and a grudge ledger on yellowed vellum to a ranger's pencilled map and pale runes cut
 in slate. It is modelled on the military
 [unit symbol generator](https://spatialillusions.com/unitgenerator/) by Spatial Illusions, written

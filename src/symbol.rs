@@ -1511,6 +1511,14 @@ mod tests {
             }
             html += "<hr style='flex-basis:100%;margin:0;border:0;border-top:1px solid #cdbfa5'>";
         }
+        // every icon, then every mark above and below
+        for a in ICONS {
+            html += &mark(&[("icon", a.id), ("scale", "70")]);
+        }
+        html += "<hr style='flex-basis:100%;margin:0;border:0;border-top:1px solid #cdbfa5'>";
+        for (m1, m2) in MOD1.iter().map(Some).chain(std::iter::repeat(None)).zip(MOD2) {
+            html += &mark(&[("icon", "foot"), ("mod1", m1.map_or("", |a| a.id)), ("mod2", m2.id), ("scale", "70")]);
+        }
         for look in LOOKS {
             html += &format!("<p style='flex-basis:100%;margin:0;font:14px sans-serif'>{}</p>", look.label);
             html += &grim_chart(&format!("style={}&title=The Throng of Duragrim&marking=Hold archive&footer=Stone remembers&scale=40", look.id), &THRONG).3;
