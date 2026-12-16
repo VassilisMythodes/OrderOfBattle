@@ -12,8 +12,10 @@ style frames and unit icons alongside Imperial ones (Commissars, Enginseers, psy
 and more), frames by service for the Imperial looks, and fourteen looks of its own, from a NATO
 field manual and a 1940s typescript to Munitorum parchment and a green-phosphor dataslate. In either
 mode a look can carry a title, a crest, a marking, a motto, a border and a wax seal, and a unit
-attached to another, rather than its own, hangs from a dashed line. The tabs at the top switch modes,
-each to a fresh chart.
+attached to another, rather than its own, hangs from a dashed line. The fantasy mode letters every
+label in Dwarf runes, each stroke cut as a wedge in stone, and the Imperial Guard with the even pen of
+a staff chart; the Lettering choice gives a chart in either mode the other's. The tabs at the top
+switch modes, each to a fresh chart.
 
 Marks can be hung under one another to build an order-of-battle chart: add subordinates under any
 unit, or siblings beside any unit but the top one, pick a unit in the chart to edit it in the same
@@ -57,7 +59,7 @@ name and values.
 
 Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
 the file is named after. `cargo test` opens every one: a key the form has no field for, an id its
-mode does not have, a label too long for its field or with a letter the stroke font cannot draw, or
+mode does not have, a label too long for its field or with a letter the letterings cannot draw, or
 a chart too wide to fit the page without scrolling fails the test.
 
 ## Run it
@@ -77,7 +79,7 @@ deploys it to GitHub Pages (repository Settings, Pages, Source: GitHub Actions).
 
 ## Where things live
 
-- `src/art.rs`: the artwork. Frames, icons, marks and lettering, all as straight-line paths.
+- `src/art.rs`: the artwork. Frames, icons, marks and both letterings, all as straight-line paths.
 - `src/imperial.rs`: the Warhammer 40,000 mode's frames, icons, marks, echelons and chart looks.
 - `src/symbol.rs`: the fantasy mode's standings, sizes and looks; turns a set of choices into an SVG,
   and a tree of them into a chart.
