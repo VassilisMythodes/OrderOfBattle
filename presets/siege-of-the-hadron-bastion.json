@@ -2,57 +2,99 @@
   "mode": "40k",
   "look": { "style": "krieg", "seal": "wax", "title": "Siege of the Hadron Bastion", "marking": "Sector Kestrel, line 7", "footer": "In life, shame. In death, atonement" },
   "unit": {
-    "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "tunnelling", "size": "regiment", "command": true,
+    "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "tunnelling", "size": "regiment", "command": true, "adjust": "reduced",
     "name": "Krieg 261st Siege", "throng": "88th Siege Army", "commander": "The Colonel", "wargear": "Lasguns, spades, gas", "notes": "Hold line 7",
-    "count": "12,000", "location": "Line 7", "sighted": "Day 211",
+    "count": "1,180", "location": "Line 7", "sighted": "Day 211",
     "subordinates": [
-      { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "tunnelling", "size": "company", "stack": 3, "command": true,
-        "name": "Siege companies", "commander": "Captain Vosk", "wargear": "Lasguns, spades", "notes": "1st to 3rd", "location": "Trench 7", "sighted": "Day 211", "count": "1,500",
+      { "folk": "guard", "icon": "infantry", "inscription": "HQ", "mod1": "vox", "mod2": "tunnelling", "size": "company", "command": true,
+        "name": "Regimental HQ", "commander": "The Colonel", "wargear": "Periscopes", "notes": "Deep bunker", "location": "Line 9", "sighted": "Day 211", "count": "120",
         "subordinates": [
-          { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "veteran", "size": "platoon", "stack": 3,
-            "name": "Platoons", "commander": "Grem", "wargear": "Lasguns", "notes": "Advance", "location": "Trench 7", "sighted": "Dawn", "count": "900", "direction": 30 },
-          { "folk": "guard", "icon": "heavyweapons", "mod1": "heavy", "mod2": "veteran", "size": "section",
-            "name": "Heavy teams", "commander": "Lenz", "wargear": "Stubbers", "notes": "Covering", "location": "Trench 7", "sighted": "Dawn", "count": "18" },
-          { "folk": "guard", "icon": "flamer", "mod1": "flamer", "mod2": "tunnelling", "size": "section",
-            "name": "Flame teams", "commander": "Ost", "wargear": "Flamers", "notes": "Clearing", "location": "Sap 12", "sighted": "Night", "count": "12" },
-          { "folk": "guard", "icon": "engineer", "mod1": "siege", "mod2": "tunnelling", "size": "section",
-            "name": "Sappers", "commander": "Haas", "wargear": "Charges", "notes": "Digging", "location": "Sap 14", "sighted": "Night", "count": "20" }
+          { "folk": "guard", "icon": "personnel", "mod1": "banner", "mod2": "tunnelling", "size": "team",
+            "name": "Personnel", "commander": "Capt. Ivel", "wargear": "Registers", "notes": "Adjutant", "location": "Bunker", "sighted": "Day 211", "count": "4" },
+          { "folk": "guard", "icon": "scribe", "mod1": "gas", "mod2": "tunnelling", "size": "section",
+            "name": "Clerks", "commander": "Capt. Ivel", "wargear": "Death rolls", "notes": "Counting", "location": "Bunker", "sighted": "Day 211", "count": "10" },
+          { "folk": "guard", "icon": "intelligence", "mod1": "vox", "mod2": "tunnelling", "size": "team",
+            "name": "Intelligence", "commander": "Capt. Sarne", "wargear": "Periscopes", "notes": "Wall maps", "location": "Bunker", "sighted": "Day 210", "count": "6" },
+          { "folk": "guard", "icon": "logistics", "mod1": "vox", "mod2": "wheeled", "size": "team",
+            "name": "Logistics", "commander": "Capt. Orm", "wargear": "Railheads", "notes": "Shells low", "location": "Line 12", "sighted": "Day 211", "count": "5" },
+          { "folk": "guard", "icon": "supply", "mod1": "gas", "size": "section",
+            "name": "Supply", "commander": "Lt. Bask", "wargear": "Stores", "notes": "Filters low", "location": "Depot 3", "sighted": "Day 210", "count": "30", "direction": 90 },
+          { "folk": "guard", "icon": "signals", "mod1": "vox", "mod2": "tunnelling", "size": "platoon",
+            "name": "Signals", "commander": "Lt. Haan", "wargear": "Field lines", "notes": "Wire cut", "location": "Line 9", "sighted": "Day 211", "count": "24" },
+          { "folk": "guard", "icon": "artillery", "mod1": "siege", "mod2": "veteran", "size": "team",
+            "name": "Ordnance", "commander": "Maj. Hadl", "wargear": "Fire plans", "notes": "Also arty CO", "location": "Bunker", "sighted": "Day 211", "count": "3" },
+          { "folk": "guard", "icon": "medical", "mod1": "medic", "mod2": "tunnelling", "size": "platoon",
+            "name": "Medicae", "commander": "Capt. Venk", "wargear": "Gas kits", "notes": "Triage", "location": "Aid bunker", "sighted": "Day 211", "count": "20" },
+          { "folk": "prefectus", "icon": "commissar", "mod1": "melee", "mod2": "veteran", "size": "team", "attached": true,
+            "name": "Commissar", "commander": "Commissar Vey", "wargear": "Bolt pistol", "notes": "Idle", "location": "Line 7", "sighted": "Day 211", "count": "2" }
         ] },
-      { "folk": "guard", "icon": "infantry", "mod1": "grenades", "mod2": "carapace", "size": "company", "status": "bloodied",
-        "name": "Grenadiers", "commander": "Ulm", "wargear": "Hot-shot", "notes": "Mauled", "location": "Breach", "sighted": "Day 210", "count": "60" },
+      { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "tunnelling", "size": "battalion", "command": true,
+        "name": "1st Siege Bn", "commander": "Maj. Grael", "wargear": "Lasguns, spades", "notes": "Attacking", "location": "Trench 7", "sighted": "Day 211", "count": "320",
+        "subordinates": [
+          { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "tunnelling", "size": "company", "command": true,
+            "name": "1st Company", "commander": "Capt. Vosk", "wargear": "Lasguns", "notes": "Advancing", "location": "Sap 12", "sighted": "Dawn", "count": "160",
+            "subordinates": [
+              { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "veteran", "size": "platoon",
+                "name": "1st Platoon", "commander": "Lt. Grem", "wargear": "Lasguns", "notes": "Advance", "location": "Sap 12", "sighted": "Dawn", "count": "48", "direction": 30 },
+              { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "veteran", "size": "platoon",
+                "name": "2nd Platoon", "commander": "Lt. Lenz", "wargear": "Lasguns", "notes": "Covering", "location": "Trench 7", "sighted": "Dawn", "count": "45" },
+              { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "veteran", "size": "platoon", "adjust": "reduced",
+                "name": "3rd Platoon", "commander": "Capt. Vosk", "wargear": "Lasguns", "notes": "Lt. killed", "location": "Sap 14", "sighted": "Dawn", "count": "31" },
+              { "folk": "guard", "icon": "flamer", "mod1": "flamer", "mod2": "tunnelling", "size": "platoon",
+                "name": "Flame Plt", "commander": "Lt. Ost", "wargear": "Flamers", "notes": "Clearing", "location": "Sap 12", "sighted": "Night", "count": "24" }
+            ] },
+          { "folk": "guard", "icon": "infantry", "mod1": "heavy", "mod2": "tunnelling", "size": "company", "command": true,
+            "name": "2nd Company", "commander": "Capt. Kael", "wargear": "Lasguns", "notes": "Holding", "location": "Trench 6", "sighted": "Dawn", "count": "135",
+            "subordinates": [
+              { "folk": "guard", "icon": "infantry", "mod1": "heavy", "mod2": "veteran", "size": "platoon",
+                "name": "4th Platoon", "commander": "Lt. Brun", "wargear": "Stubbers", "notes": "Dug in", "location": "Trench 6", "sighted": "Dawn", "count": "47" },
+              { "folk": "guard", "icon": "infantry", "mod1": "grenades", "mod2": "veteran", "size": "platoon",
+                "name": "5th Platoon", "commander": "Lt. Sorr", "wargear": "Lasguns", "notes": "Raiding", "location": "Wire", "sighted": "Night", "count": "44", "direction": 90 },
+              { "folk": "guard", "icon": "heavyweapons", "mod1": "heavy", "mod2": "veteran", "size": "platoon",
+                "name": "Heavy Plt", "commander": "Lt. Thul", "wargear": "Autocannons", "notes": "Covering", "location": "Trench 6", "sighted": "Dawn", "count": "30" }
+            ] }
+        ] },
+      { "folk": "guard", "icon": "infantry", "mod1": "grenades", "mod2": "tunnelling", "size": "battalion", "command": true, "status": "bloodied", "adjust": "reduced",
+        "name": "2nd Siege Bn", "commander": "Maj. Rusk", "wargear": "Lasguns, spades", "notes": "Took breach", "location": "Breach", "sighted": "Day 210", "count": "260",
+        "subordinates": [
+          { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "tunnelling", "size": "company",
+            "name": "3rd Company", "commander": "Capt. Fenk", "wargear": "Lasguns", "notes": "Holding", "location": "Breach", "sighted": "Day 210", "count": "160" },
+          { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "veteran", "size": "company", "status": "destroyed",
+            "name": "4th Company", "commander": "Capt. Dren", "wargear": "Lasguns", "notes": "All lost", "location": "Breach", "sighted": "Day 209", "count": "0" },
+          { "folk": "guard", "icon": "infantry", "mod1": "grenades", "mod2": "carapace", "size": "company", "status": "bloodied",
+            "name": "Grenadiers", "commander": "Capt. Ulm", "wargear": "Hot-shot", "notes": "Mauled", "location": "Breach", "sighted": "Day 210", "count": "60" },
+          { "folk": "guard", "icon": "mortuary", "mod1": "gas", "mod2": "tunnelling", "size": "platoon",
+            "name": "Burial Plt", "commander": "Lt. Morn", "wargear": "Spades", "notes": "Graves", "location": "Breach", "sighted": "Day 210", "count": "20" }
+        ] },
       { "folk": "guard", "icon": "artillery", "mod1": "siege", "mod2": "towed", "size": "battalion", "command": true,
-        "name": "Siege artillery", "commander": "Major Hadl", "wargear": "Earthshakers, Basilisks", "notes": "Shelling the walls", "location": "Line 9", "sighted": "Dawn", "count": "400",
+        "name": "Artillery Bn", "commander": "Maj. Hadl", "wargear": "Siege guns", "notes": "Shelling", "location": "Line 9", "sighted": "Dawn", "count": "280",
         "subordinates": [
           { "folk": "guard", "icon": "artillery", "mod1": "siege", "mod2": "towed", "size": "company", "stack": 2,
-            "name": "Earthshakers", "commander": "Mohr", "wargear": "Guns", "notes": "Firing", "location": "Line 9", "sighted": "Dawn", "count": "160" },
+            "name": "Earthshakers", "commander": "Capt. Mohr", "wargear": "16 guns", "notes": "2 batteries", "location": "Line 9", "sighted": "Dawn", "count": "160" },
           { "folk": "guard", "icon": "spartillery", "mod1": "siege", "mod2": "tracked", "size": "company",
-            "name": "Basilisks", "commander": "Bran", "wargear": "12 guns", "notes": "Mobile", "location": "Line 9", "sighted": "Dawn", "count": "80" },
-          { "folk": "guard", "icon": "observer", "mod1": "vox", "mod2": "light", "size": "team", "attached": true,
-            "name": "Spotters", "commander": "Ilk", "wargear": "Scopes", "notes": "Forward", "location": "Sap 14", "sighted": "Dawn", "count": "3" },
+            "name": "Basilisks", "commander": "Capt. Bran", "wargear": "12 guns", "notes": "Mobile", "location": "Line 9", "sighted": "Dawn", "count": "80" },
+          { "folk": "guard", "icon": "observer", "mod1": "vox", "mod2": "light", "size": "team",
+            "name": "Spotters", "commander": "Lt. Ilk", "wargear": "Scopes", "notes": "Forward", "location": "Sap 14", "sighted": "Dawn", "count": "6" },
           { "folk": "guard", "icon": "spmortar", "mod2": "tracked", "size": "platoon", "feint": true,
-            "name": "Dummies", "commander": "Fesk", "wargear": "Timber", "notes": "Decoys", "location": "Line 8", "sighted": "Dusk", "count": "6" }
+            "name": "Dummies", "commander": "Lt. Fesk", "wargear": "Timber", "notes": "Decoys", "location": "Line 8", "sighted": "Dusk", "count": "6" }
         ] },
-      { "folk": "guard", "icon": "roughriders", "mod1": "melee", "mod2": "mounted", "size": "company",
-        "name": "Death Riders", "commander": "Rask", "wargear": "Lances", "notes": "Screen", "location": "East", "sighted": "Dusk", "count": "120",
+      { "folk": "guard", "icon": "engineer", "mod1": "siege", "mod2": "tunnelling", "size": "company", "command": true,
+        "name": "Engineer Coy", "commander": "Capt. Haas", "wargear": "Charges", "notes": "Mining", "location": "Sap 14", "sighted": "Night", "count": "85",
+        "subordinates": [
+          { "folk": "guard", "icon": "engineer", "mod1": "siege", "mod2": "tunnelling", "size": "platoon",
+            "name": "Sapper Plt", "commander": "Lt. Varr", "wargear": "Charges", "notes": "Digging", "location": "Sap 14", "sighted": "Night", "count": "40" },
+          { "folk": "guard", "icon": "engineer", "mod1": "grenades", "mod2": "tunnelling", "size": "platoon",
+            "name": "Mining Plt", "commander": "Lt. Kesh", "wargear": "Hades drill", "notes": "Under walls", "location": "Mine 3", "sighted": "Night", "count": "30" },
+          { "folk": "mechanicus", "icon": "enginseer", "mod1": "melee", "mod2": "tunnelling", "size": "team", "attached": true,
+            "name": "Enginseer", "commander": "Enginseer Vos", "wargear": "Servo-arms", "notes": "Tends drill", "location": "Mine 3", "sighted": "Night", "count": "3" }
+        ] },
+      { "folk": "guard", "icon": "roughriders", "mod1": "melee", "mod2": "mounted", "size": "company", "command": true,
+        "name": "Death Riders", "commander": "Capt. Rask", "wargear": "Lances", "notes": "Screen", "location": "East", "sighted": "Dusk", "count": "115",
         "subordinates": [
           { "folk": "guard", "icon": "roughriders", "mod1": "melee", "mod2": "mounted", "size": "platoon",
-            "name": "1st Troop", "commander": "Vell", "wargear": "Lances", "notes": "Patrol", "location": "East", "sighted": "Dusk", "count": "60", "direction": 90 },
+            "name": "1st Troop", "commander": "Lt. Vell", "wargear": "Lances", "notes": "Patrol", "location": "East", "sighted": "Dusk", "count": "60", "direction": 90 },
           { "folk": "guard", "icon": "roughriders", "mod1": "grenades", "mod2": "mounted", "size": "platoon", "adjust": "reduced",
-            "name": "2nd Troop", "commander": "Kurz", "wargear": "Lances", "notes": "Resting", "location": "Camp", "sighted": "Dusk", "count": "45" }
-        ] },
-      { "folk": "guard", "icon": "infantry", "mod1": "gas", "mod2": "veteran", "size": "company", "status": "destroyed",
-        "name": "4th Coy", "commander": "Dren", "wargear": "Lasguns", "notes": "Lost", "location": "Breach", "sighted": "Day 209", "count": "0",
-        "subordinates": [
-          { "folk": "guard", "icon": "mortuary", "mod1": "gas", "size": "squad", "attached": true,
-            "name": "Burial", "commander": "Morn", "wargear": "Spades", "notes": "Graves", "location": "Breach", "sighted": "Day 210", "count": "10" }
-        ] },
-      { "folk": "chaos", "icon": "infantry", "standing": "hostile", "mod1": "heavy", "mod2": "conscript", "size": "regiment", "status": "expected",
-        "name": "Traitors", "commander": "Unknown", "wargear": "Autoguns", "notes": "Dug in", "location": "Bastion", "sighted": "Dusk", "count": "8,000?",
-        "subordinates": [
-          { "folk": "chaos", "icon": "infantry", "standing": "hostile", "mod1": "melee", "mod2": "conscript", "size": "battalion", "status": "expected",
-            "name": "Cultists", "commander": "Unknown", "wargear": "Autoguns", "notes": "Fanatics", "location": "Walls", "sighted": "Dusk", "count": "6,000?" },
-          { "folk": "chaos", "icon": "artillery", "standing": "hostile", "mod1": "siege", "mod2": "towed", "size": "company",
-            "name": "Wall guns", "commander": "Unknown", "wargear": "Old guns", "notes": "Ranging", "location": "Bastion", "sighted": "Day 210", "count": "20?" }
+            "name": "2nd Troop", "commander": "Lt. Kurz", "wargear": "Lances", "notes": "Resting", "location": "Camp", "sighted": "Dusk", "count": "45" }
         ] }
     ]
   }

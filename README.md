@@ -52,12 +52,13 @@ each one's JSON link saves it as a chart JSON file. The fantasy mode has three, 
 look: a Dwarf throng in a grudge ledger, an Orc and Goblin horde on the map of the Dwarf rangers who
 saw it, and an alliance of every friendly folk, illuminated. The Imperial Guard mode has four, each
 in another look: a Cadian regiment on Munitorum parchment, a
-Death Korps siege on a trench map, an armoured corps in NATO APP-6 colours with hostile, neutral and
-unknown forces, and an Inquisition task force as a dossier. The Cadian regiment is laid out as a
-regimental chart: its headquarters with the staff under it, battalions under Majors, companies under
-Captains, platoons under Lieutenants, and a repair and recovery company under the regiment itself.
-It has about forty units and the others about twenty, and they fill in most of the form, commanders
-and notes included, so their files show nearly every field's name and values.
+Death Korps siege regiment on a trench map, an armoured corps in NATO APP-6 colours with hostile,
+neutral and unknown forces, and an Inquisition task force as a dossier. The two regiments are laid
+out as regimental charts: the headquarters with the staff under it, battalions under Majors,
+companies under Captains, platoons under Lieutenants, and specialist companies, such as repair and
+recovery or siege engineers, under the regiment itself. Those two have about forty units each and
+the others about twenty, and they fill in most of the form, commanders and notes included, so their
+files show nearly every field's name and values.
 
 Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
 the file is named after. `cargo test` opens every one: a key the form has no field for, an id its
