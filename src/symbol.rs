@@ -915,9 +915,7 @@ pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usi
 }
 
 /// A chart as a link keeps it: the top unit's fields just as a link to a single mark has them, then
-/// every other unit as `&sub=`, its depth, and its own fields.
-/// ponytail: every unit spells out all its fields, some 250 characters each. Give the units under
-/// the first a shorter form when links grow too long to pass around.
+/// every other unit as `&sub=`, its depth, and its own fields. The address keeps it packed.
 pub fn to_link(units: &[(usize, String)]) -> String {
     units.iter().enumerate().map(|(i, u)| if i == 0 { u.1.clone() } else { format!("&sub={}&{}", u.0, u.1) }).collect()
 }
@@ -938,6 +936,45 @@ pub fn from_link(link: &str) -> Vec<(usize, String)> {
         units.push((depth, fields.to_string()));
     }
     units
+}
+
+/// What a packed link starts with. No field of the forms is named `chart`, so a link from before links
+/// were packed, which starts with a field, is read as it stands.
+const PACKED: &str = "chart=";
+
+/// The most a packed link may unpack to: far more than a chart of 500 units holds, and far short of
+/// what a link that unpacked without end would take of a browser's memory.
+const MAX_UNPACKED: usize = 1 << 22;
+
+/// URL-safe base64, which nothing between one browser and another changes in a link.
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/// A link as the address keeps it: deflated, in URL-safe base64. Every unit spells out every field of
+/// the form, so a chart's units repeat one another, and its link packs to about a third of its length;
+/// a lone mark's gains little.
+pub fn pack(link: &str) -> String {
+    let mut packed = String::from(PACKED);
+    for bytes in miniz_oxide::deflate::compress_to_vec(link.as_bytes(), 9).chunks(3) {
+        let n = bytes.iter().fold(0, |n, &b| n << 8 | u32::from(b)) << (8 * (3 - bytes.len()));
+        packed.extend((0..=bytes.len()).map(|i| char::from(BASE64[(n >> (18 - 6 * i) & 63) as usize])));
+    }
+    packed
+}
+
+/// A link as `pack` left it, or as it stands when it was never packed. A packed link that is broken,
+/// or that unpacks to more than any chart, is no chart at all.
+pub fn unpack(link: &str) -> String {
+    let Some(packed) = link.strip_prefix(PACKED) else { return link.into() };
+    let (mut bytes, mut n, mut bits) = (vec![], 0u32, 0);
+    for c in packed.bytes() {
+        let Some(v) = BASE64.iter().position(|&b| b == c) else { return String::new() };
+        (n, bits) = (n << 6 | v as u32, bits + 6);
+        if bits >= 8 {
+            bits -= 8;
+            bytes.push((n >> bits) as u8);
+        }
+    }
+    miniz_oxide::inflate::decompress_to_vec_with_limit(&bytes, MAX_UNPACKED).ok().and_then(|text| String::from_utf8(text).ok()).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -1298,6 +1335,15 @@ mod tests {
         let single = "folk=elf&icon=foot&name=&labels=1&scale=100";
         assert_eq!((from_link(single), to_link(&from_link(single)).as_str()), (vec![(0, single.to_string())], single));
         assert_eq!(from_link(""), [(0, String::new())]);
+        // the address keeps a link packed, a chart's in a fraction of its length, and reads a link from before as it stands
+        let chart = format!("mode=&style=ledger&{single}{}", "&sub=1&folk=dwarf&icon=foot&name=Ironguard&labels=1&scale=100".repeat(20));
+        assert!(pack(&chart).len() < chart.len() / 4);
+        for link in ["", "a", "ab", "abc", single, &chart] {
+            assert_eq!(unpack(&pack(link)), link);
+        }
+        assert_eq!(unpack(&chart), chart);
+        // a packed link that is broken, or that unpacks to more than any chart, is no chart
+        assert_eq!([unpack("chart=AB!"), unpack("chart=AAAA"), unpack(&pack(&"a".repeat(MAX_UNPACKED + 1)))], [""; 3]);
         // depths that make no tree are pulled into one
         let depths: Vec<usize> = from_link("a=1&sub=7&b=2&sub=0&c=3&sub=x&sub=3&d=4").iter().map(|u| u.0).collect();
         assert_eq!(depths, [0, 1, 1, 1, 2]);

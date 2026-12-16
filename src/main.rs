@@ -232,8 +232,8 @@ impl Page {
         let form: HtmlFormElement = doc.get_element_by_id("mark").unwrap().unchecked_into();
         let look: HtmlFormElement = doc.get_element_by_id("look").unwrap().unchecked_into();
         let link = win.location().hash().unwrap_or_default();
-        let link = link.get(1..).unwrap_or_default();
-        let grim = UrlSearchParams::new_with_str(link).ok().and_then(|q| q.get("mode")).as_deref() == Some("40k");
+        let link = symbol::unpack(link.get(1..).unwrap_or_default());
+        let grim = UrlSearchParams::new_with_str(&link).ok().and_then(|q| q.get("mode")).as_deref() == Some("40k");
         let mode = if grim { "40k" } else { "" };
         doc.query_selector(&format!(".modes [data-mode='{mode}']")).unwrap().unwrap().set_attribute("aria-current", "page").unwrap();
         if grim {
@@ -294,7 +294,7 @@ impl Page {
         });
 
         Page {
-            units: RefCell::new(symbol::from_link(link)),
+            units: RefCell::new(symbol::from_link(&link)),
             at: Cell::new(0),
             drawn: RefCell::default(),
             timer: Cell::new(0),
@@ -437,7 +437,7 @@ impl Page {
             return Err("This file is not a chart saved as JSON: it has no \"unit\" object.".into());
         }
         let mode = if get("mode") == "40k" { "mode=40k&" } else { "" };
-        Ok(format!("#{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units)))
+        Ok(format!("#{}", symbol::pack(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units)))))
     }
 
     /// Opens a chart saved as JSON in place of this one: the page goes to the link of the chart and draws
@@ -489,8 +489,8 @@ impl Page {
         }
     }
 
-    /// The fragment is the save file: bookmark or share the address to keep this exact chart. It is
-    /// written a moment after the last change, because browsers throttle a page that rewrites its
+    /// The fragment is the save file, packed: bookmark or share the address to keep this exact chart. It
+    /// is written a moment after the last change, because browsers throttle a page that rewrites its
     /// address on every step of a long drag, and that would leave a stale chart in the address bar.
     fn later(&self) {
         self.win.clear_timeout_with_handle(self.timer.get());
@@ -498,7 +498,7 @@ impl Page {
     }
 
     fn save(&self) {
-        let url = format!("#{}&{}", query(&self.look), symbol::to_link(&self.units.borrow()));
+        let url = format!("#{}", symbol::pack(&format!("{}&{}", query(&self.look), symbol::to_link(&self.units.borrow()))));
         let _ = self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
         self.keep();
     }
