@@ -6,6 +6,7 @@ mod art;
 mod imperial;
 mod presets;
 mod symbol;
+mod typefaces;
 
 use js_sys::{Array, Object, Reflect, JSON};
 use std::cell::{Cell, RefCell};

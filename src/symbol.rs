@@ -6,6 +6,7 @@
 
 use crate::art::{Art, Frame, FONT, FRAMES, ICONS, MOD1, MOD2, RUNES};
 use crate::imperial::{self, Style};
+use crate::typefaces::{BLOCKLETTER, VELTHOVEN};
 use std::fmt::Write;
 
 /// A round mark 16 across, cut as a dozen straight strokes: the dot of a NATO squad.
@@ -17,9 +18,13 @@ const WAX: &str = "M0,-22 L6.03,-18.55 L12.93,-17.8 L15.78,-11.46 L20.92,-6.8 L1
 const MAX_TEXT: usize = 48;
 /// Drawn for a character the lettering has no glyph for.
 const UNKNOWN: &str = "M1,1.5 L3,1.5 L3,4.5 L1,4.5 Z";
-/// ponytail: accented Latin capitals are cut without their accents, and letters of other scripts
-/// as the box above. Add glyphs to the font when a label needs them.
-const PLAIN: &[(&str, char)] = &[("ÀÁÂÃÄÅĀ", 'A'), ("Ç", 'C'), ("ÈÉÊËĒ", 'E'), ("ÌÍÎÏĪ", 'I'), ("Ñ", 'N'), ("ÒÓÔÕÖØŌ", 'O'), ("ÙÚÛÜŪ", 'U'), ("ÝŸ", 'Y')];
+/// ponytail: accented Latin letters are written without their accents, and letters of other scripts
+/// as the box above. Add glyphs to the fonts when a label needs them.
+#[rustfmt::skip]
+const PLAIN: &[(&str, char)] = &[
+    ("ÀÁÂÃÄÅĀ", 'A'), ("Ç", 'C'), ("ÈÉÊËĒ", 'E'), ("ÌÍÎÏĪ", 'I'), ("Ñ", 'N'), ("ÒÓÔÕÖØŌ", 'O'), ("ÙÚÛÜŪ", 'U'), ("ÝŸ", 'Y'),
+    ("àáâãäåā", 'a'), ("ç", 'c'), ("èéêëē", 'e'), ("ìíîïī", 'i'), ("ñ", 'n'), ("òóôõöøō", 'o'), ("ùúûüū", 'u'), ("ýÿ", 'y'),
+];
 
 /// (id, label). Each look has its own colours for them, in this order.
 pub const STANDINGS: &[(&str, &str)] = &[("kin", "Kin and oath-allies"), ("foe", "Grudge-foes"), ("neutral", "Neutral"), ("unknown", "Unknown")];
@@ -64,6 +69,9 @@ pub const FILLS: &[(&str, &str)] = &[
 /// (id, label) of the letterings every label and title of a chart is written in: the even pen strokes
 /// of a staff chart, or runes cut in stone. Each mode has its own, which a chart can change.
 pub const LETTERINGS: &[(&str, &str)] = &[("military", "Military: even pen strokes"), ("runes", "Dwarf runes: cut in stone")];
+/// The 40k mode's, with its own first: the title, marking and motto of a chart in blackletter, as they
+/// are written, and the labels of its units in block capitals.
+const GRIM_LETTERINGS: &[(&str, &str)] = &[("imperial", "Imperial: blackletter titles, block-capital labels"), LETTERINGS[0], LETTERINGS[1]];
 
 /// The looks of the fantasy mode, each unit in its folk's frame. The first is the look a new chart
 /// starts in, and the colours the marks were drawn in before there were looks.
@@ -105,10 +113,11 @@ pub struct Kit {
     statuses: &'static [(&'static str, &'static str)],
     looks: &'static [Style],
     crests: &'static [(&'static str, &'static str, &'static str)],
+    letterings: &'static [(&'static str, &'static str)],
     lettering: &'static str,
 }
 
-const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, mod1: MOD1, mod2: MOD2, standings: STANDINGS, sizes: SIZES, statuses: STATUSES, looks: LOOKS, crests: CRESTS, lettering: "runes" };
+const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, mod1: MOD1, mod2: MOD2, standings: STANDINGS, sizes: SIZES, statuses: STATUSES, looks: LOOKS, crests: CRESTS, letterings: LETTERINGS, lettering: "runes" };
 const GRIM: Kit = Kit {
     frames: imperial::SERVICES,
     icons: imperial::ICONS,
@@ -119,7 +128,8 @@ const GRIM: Kit = Kit {
     statuses: imperial::STATUSES,
     looks: imperial::STYLES,
     crests: imperial::CRESTS,
-    lettering: "military",
+    letterings: GRIM_LETTERINGS,
+    lettering: "imperial",
 };
 
 /// The tables of a mode: "40k" is the Imperial Guard, anything else the fantasy folk.
@@ -148,9 +158,28 @@ fn knob(get: &dyn Fn(&str) -> String, key: &str, own: &'static str, table: &[(&'
     table.iter().find(|t| t.0 == v).map_or(own, |t| t.0)
 }
 
-/// Whether a unit's lettering is cut in runes: as the chart asks, or as its mode writes.
-fn runes(get: &dyn Fn(&str) -> String) -> bool {
-    knob(get, "lettering", kit(&get("mode")).lettering, LETTERINGS) == "runes"
+/// A typeface's letters as `typefaces` outlines them: (letter, the width of its room, outline).
+type Face = &'static [(char, f64, &'static str)];
+
+/// How a lettering draws its letters: with an even pen, cut as wedges in stone, or as the filled
+/// outlines of a typeface, in capitals (true) or as they are written.
+#[derive(Clone, Copy)]
+enum Hand {
+    Pen,
+    Runes,
+    Type(Face, bool),
+}
+
+/// The hand of a unit's labels or, with `title`, of its chart's title, marking and motto: as the chart
+/// asks, or as its mode writes.
+fn hand(get: &dyn Fn(&str) -> String, title: bool) -> Hand {
+    let kit = kit(&get("mode"));
+    match knob(get, "lettering", kit.lettering, kit.letterings) {
+        "military" => Hand::Pen,
+        "runes" => Hand::Runes,
+        _ if title => Hand::Type(VELTHOVEN, false),
+        _ => Hand::Type(BLOCKLETTER, true),
+    }
 }
 
 /// The frame a unit is drawn in, and the place of its standing in the table. A NATO look shapes the
@@ -187,7 +216,7 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
         ("border", imperial::BORDERS.to_vec()),
         ("crest", kit.crests.iter().map(|c| (c.0, c.1)).collect()),
         ("seal", imperial::SEALS.to_vec()),
-        ("lettering", LETTERINGS.to_vec()),
+        ("lettering", kit.letterings.to_vec()),
     ];
     // the fantasy folk keep their own frames in every look
     if mode == "40k" {
@@ -217,30 +246,42 @@ pub fn describe(get: &dyn Fn(&str) -> String) -> String {
     if parts.is_empty() { "Unit mark".into() } else { parts.join(", ") }
 }
 
-/// The characters a label is drawn with: capitals only, the curly quotes and long dashes that
+/// The characters a label is drawn with: in capitals if `caps`, the curly quotes and long dashes that
 /// phones type as their plain forms, and never more than `MAX_TEXT` of them.
-fn letters(t: &str) -> Vec<char> {
-    t.trim()
-        .chars()
+fn letters(t: &str, caps: bool) -> Vec<char> {
+    let t = if caps { t.trim().to_uppercase() } else { t.trim().to_string() };
+    t.chars()
         .map(|c| match c {
             '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{2032}' | '`' | '\u{b4}' => '\'',
             '\u{201c}' | '\u{201d}' | '\u{201e}' | '\u{2033}' => '"',
             '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
             c => c,
         })
-        .flat_map(char::to_uppercase)
         .map(|c| PLAIN.iter().find(|p| p.0.contains(c)).map_or(c, |p| p.1))
         .take(MAX_TEXT)
         .collect()
 }
 
-/// The letters of `t` in the set's stroke font, or in runes, each with where it starts along the line,
-/// and the length of the line, all in font grid units. Every letter takes its own width, so that an I
-/// does not stand in a gap. Runes stand further apart: their wedges are twice the pen's width.
-fn set(t: &str, runes: bool) -> (Vec<(&'static str, f64)>, f64) {
-    let (font, gap) = if runes { (RUNES, 2.1) } else { (FONT, 1.5) };
+/// The letters of `t` in `hand`, each with where it starts along the line, and the length of the line,
+/// all in font grid units. A typeface gives each letter the room it was cut for. The pen and the chisel
+/// give every letter its own width, so that an I does not stand in a gap, and the runes stand further
+/// apart: their wedges are twice the pen's width.
+fn set(t: &str, hand: Hand) -> (Vec<(&'static str, f64)>, f64) {
     let (mut run, mut x) = (vec![], 0.0);
-    for ch in letters(t) {
+    if let Hand::Type(face, caps) = hand {
+        for ch in letters(t, caps) {
+            let ch = if ch.is_whitespace() { ' ' } else { ch };
+            // a letter the typeface has not is the box, in a room as wide as the pen's
+            let (room, glyph) = face.iter().find(|g| g.0 == ch).map_or((4.0, UNKNOWN), |g| (g.1, g.2));
+            if !glyph.is_empty() {
+                run.push((glyph, x));
+            }
+            x += room;
+        }
+        return (run, x);
+    }
+    let (font, gap) = if let Hand::Runes = hand { (RUNES, 2.1) } else { (FONT, 1.5) };
+    for ch in letters(t, true) {
         if ch.is_whitespace() {
             x += 2.5;
             continue;
@@ -356,8 +397,8 @@ struct Canvas {
     /// Bounding box of everything drawn so far: left, top, right, bottom.
     bb: [f64; 4],
     ink: &'static str,
-    /// Whether its lettering is cut in runes, rather than drawn with an even pen.
-    runes: bool,
+    /// How its lettering is drawn.
+    hand: Hand,
 }
 
 impl Canvas {
@@ -404,16 +445,20 @@ impl Canvas {
         }
     }
 
-    /// Lettering in the set's own stroke font, or in runes, capitals `cap` tall with their middle at `y`.
+    /// Lettering in the canvas's hand, capitals `cap` tall with their middle at `y`.
     /// `anchor` -1 ends the text at `x`, 0 centres it on `x`, 1 starts it at `x`.
     fn text(&mut self, t: &str, x: f64, y: f64, cap: f64, anchor: f64) {
-        let (run, length) = set(t, self.runes);
+        let (run, length) = set(t, self.hand);
         let u = cap / 6.0;
         let left = x - length * u * (1.0 - anchor) / 2.0;
         let mut d = String::new();
         for (glyph, at) in run {
-            // a wedge is all paint, out to its own corners; a pen's stroke reaches half its width past its line
-            let (glyph, pad) = if self.runes { (cut(glyph), 0.0) } else { (glyph.to_string(), 0.4 * u) };
+            // a wedge or a typeface's letter is all paint, out to its own corners; a pen's stroke reaches half its width past its line
+            let (glyph, pad) = match self.hand {
+                Hand::Pen => (glyph.to_string(), 0.4 * u),
+                Hand::Runes => (cut(glyph), 0.0),
+                Hand::Type(..) => (glyph.to_string(), 0.0),
+            };
             d += &self.place(&glyph, u, left + at * u, y - cap / 2.0, pad);
             d.push(' ');
         }
@@ -421,11 +466,11 @@ impl Canvas {
         if d.is_empty() {
             return;
         }
-        if self.runes {
-            let _ = write!(self.out, "<path d=\"{d}\" fill=\"{}\"/>", self.ink);
-        } else {
+        if let Hand::Pen = self.hand {
             // bevelled, so that the sharp corners of an N or a W are cut off flat and not drawn out into spikes
             let _ = write!(self.out, "<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"bevel\"/>", self.ink, round(0.8 * u));
+        } else {
+            let _ = write!(self.out, "<path d=\"{d}\" fill=\"{}\"/>", self.ink);
         }
     }
 }
@@ -462,7 +507,7 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     }
     let (cx, cy) = (100.0, 100.0 + frame.dy);
     let status = get("status");
-    let mut c = Canvas { out: String::new(), bb: [fx0, fy0, fx1, fy1], ink, runes: runes(get) };
+    let mut c = Canvas { out: String::new(), bb: [fx0, fy0, fx1, fy1], ink, hand: hand(get, false) };
 
     // The frame, with any stacked copies stepping away behind it.
     let stack = get("stack").parse::<usize>().unwrap_or(1).clamp(1, 4);
@@ -484,7 +529,7 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
 
     // Inside the frame: an inscription takes the place of the icon.
     let inscription = get("inscription");
-    let (run, length) = set(&inscription, c.runes);
+    let (run, length) = set(&inscription, c.hand);
     if !run.is_empty() {
         // as tall as fits a line 66 wide, and no taller than 26
         c.text(&inscription, cx, cy, (6.0 * 66.0 / length).min(26.0), 0.0);
@@ -738,8 +783,8 @@ fn wire(d: &str, colour: &str, pattern: &str, paper: &str) -> String {
 /// it all: a little outside a border, a margin where there is none.
 fn decorate(c: &mut Canvas, get: &dyn Fn(&str) -> String, s: &Style) -> f64 {
     let mid = (c.bb[0] + c.bb[2]) / 2.0;
-    let (mut top, mut low, ink, runes) = (c.bb[1], c.bb[3], c.ink, c.runes);
-    let written = |key: &str| Some(get(key)).filter(|t| !set(t, runes).0.is_empty());
+    let (mut top, mut low, ink, hand) = (c.bb[1], c.bb[3], c.ink, c.hand);
+    let written = |key: &str| Some(get(key)).filter(|t| !set(t, hand).0.is_empty());
     if let Some(title) = written("title") {
         c.text(&title, mid, top - 45.0, 30.0, 0.0);
         top -= 60.0;
@@ -861,7 +906,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let left = spots.iter().filter_map(|s| s.2).fold(f64::MAX, |m, s| m.min(s - 6.0));
     let (x0, y0) = boxes.iter().fold((left, f64::MAX), |m, b| (m.0.min(b[0]), m.1.min(b[1])));
     let (x1, y1) = boxes.iter().fold((f64::MIN, f64::MIN), |m, b| (m.0.max(b[0] + b[2]), m.1.max(b[1] + b[3])));
-    let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.ink, runes: runes(top) };
+    let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.ink, hand: hand(top, true) };
     let m = decorate(&mut c, top, look);
     let [x0, y0, x1, y1] = [c.bb[0] - m, c.bb[1] - m, c.bb[2] + m, c.bb[3] + m];
     let (w, h, k) = (x1 - x0, y1 - y0, scale(top));
@@ -1116,7 +1161,8 @@ mod tests {
     fn every_choice_renders() {
         let frames = [FRAMES, imperial::SERVICES, imperial::APP6].into_iter().flatten().map(|f| f.d);
         let arts = [ICONS, MOD1, MOD2, imperial::ICONS, imperial::MOD1, imperial::MOD2].into_iter().flatten().flat_map(|a| [a.span, a.stroke, a.fill]);
-        let drawn = frames.chain(arts).chain(FONT.iter().chain(RUNES).map(|g| g.1)).chain([DOT, RING, WAX]);
+        let faces = [VELTHOVEN, BLOCKLETTER].into_iter().flatten().map(|g| g.2);
+        let drawn = frames.chain(arts).chain(FONT.iter().chain(RUNES).map(|g| g.1)).chain(faces).chain([DOT, RING, WAX]);
         for d in drawn.filter(|d| !d.is_empty()) {
             for tok in d.split(' ') {
                 let ok = tok == "Z" || (tok.starts_with(['M', 'L']) && tok[1..].split_once(',').is_some_and(|(x, y)| x.parse::<f64>().is_ok() && y.parse::<f64>().is_ok()));
@@ -1158,25 +1204,37 @@ mod tests {
         assert_eq!(drawn("Thorek\u{2019}s \u{2013} Own"), drawn("Thorek's - Own"));
         assert_eq!(drawn("Khaz\u{e2}d-d\u{fb}m"), drawn("KHAZAD-DUM"));
         // the marks the renderer writes itself, and the plain forms it turns typed characters into, all have glyphs,
-        // and the runes have a glyph for every letter of the pen, so no label can be written in one lettering only
+        // and the runes and both typefaces have a glyph for every letter of the pen, the blackletter for every small
+        // letter too, so no label can be written in one lettering only
         for ch in ADJUST.iter().flat_map(|a| a.2.chars()).chain("\"'-".chars()) {
             assert!(FONT.iter().any(|g| g.0 == ch), "the font has no {ch}");
         }
         assert_eq!(FONT.iter().map(|g| g.0).collect::<String>(), RUNES.iter().map(|g| g.0).collect::<String>());
+        let has = |face: Face, ch: char| face.iter().any(|g| g.0 == ch && (ch == ' ' || !g.2.is_empty()));
+        for ch in FONT.iter().map(|g| g.0).chain([' ']) {
+            assert!(has(VELTHOVEN, ch) && has(BLOCKLETTER, ch), "a typeface has no {ch}");
+        }
+        assert!(('a'..='z').all(|ch| has(VELTHOVEN, ch)));
         // narrow letters take less room than wide ones, and a space takes some
-        for runes in [false, true] {
-            let length = |t| set(t, runes).1;
+        for hand in [Hand::Pen, Hand::Runes, Hand::Type(VELTHOVEN, false), Hand::Type(BLOCKLETTER, true)] {
+            let length = |t| set(t, hand).1;
             assert!(length("III") < length("MMM") && length("M M") > length("MM"));
         }
-        // the fantasy folk write in runes and the Imperial Guard with the pen, unless the chart says otherwise
-        let lettering = |more: &[(&str, &str)]| {
-            let svg = mark(&[&[("labels", "1"), ("name", "Ironguard")], more].concat());
-            // the name is the last thing drawn: cut as filled wedges, or drawn with the bevelled pen
-            let attrs = paths(&svg).last().unwrap().0;
-            if attrs.contains("bevel") { "military" } else if attrs.contains("stroke") { "?" } else { "runes" }
-        };
-        assert_eq!([lettering(&[]), lettering(&[("lettering", "military")])], ["runes", "military"]);
-        assert_eq!([lettering(&[("mode", "40k")]), lettering(&[("mode", "40k"), ("lettering", "runes")])], ["military", "runes"]);
+        // the blackletter keeps a title's small letters, the block capitals make every label capitals
+        let set_as = |t, face, caps| set(t, Hand::Type(face, caps)).0;
+        assert!(set_as("Cadia", VELTHOVEN, false) != set_as("CADIA", VELTHOVEN, false) && set_as("Cadia", BLOCKLETTER, true) == set_as("CADIA", BLOCKLETTER, true));
+        assert_eq!(set_as("Caf\u{e9}", VELTHOVEN, false), set_as("Cafe", VELTHOVEN, false));
+        // the fantasy folk write in runes and the Imperial Guard in its typefaces, unless the chart says otherwise,
+        // and a mode has no other's own lettering: the Imperial Guard's is no choice for the fantasy folk
+        let named = |more: &[(&str, &str)]| mark(&[&[("labels", "1"), ("name", "Ironguard")], more].concat());
+        assert_eq!([named(&[]), named(&[("lettering", "imperial")])], [named(&[("lettering", "runes")]), named(&[("lettering", "runes")])]);
+        assert_eq!(named(&[("mode", "40k")]), named(&[("mode", "40k"), ("lettering", "imperial")]));
+        let grim = ["imperial", "military", "runes"].map(|l| named(&[("mode", "40k"), ("lettering", l)]));
+        assert!(grim[0] != grim[1] && grim[1] != grim[2] && grim[0] != grim[2]);
+        // the name is the last thing drawn: with the bevelled pen, or filled in, as wedges or as a typeface's letters
+        let pen = |svg: &str| paths(svg).last().unwrap().0.contains("bevel");
+        assert_eq!(grim.each_ref().map(|svg| pen(svg)), [false, true, false]);
+        assert!(choices("").into_iter().any(|c| c == ("lettering", LETTERINGS.to_vec())));
         // an inscription names the mark in place of the icon it covers
         assert!(mark(&[("folk", "dwarf"), ("icon", "foot"), ("inscription", "Iron")]).contains("<title>Dwarf, Iron</title>"));
     }
@@ -1486,8 +1544,10 @@ mod tests {
             html += &format!("<hr style='flex-basis:100%'><p style='flex-basis:100%;margin:0;font:14px sans-serif;color:#fff'>{}</p>", look.label);
             html += &grim_chart(&format!("mode=40k&style={}&title=Taros Campaign&marking=Vermillion&footer=Only in death does duty end&scale=40", look.id), &ARMY).3;
         }
-        html += "<hr style='flex-basis:100%'><p style='flex-basis:100%;margin:0;font:14px sans-serif;color:#fff'>The first look again, in the other lettering</p>";
-        html += &grim_chart("mode=40k&lettering=runes&title=Taros Campaign&marking=Vermillion&footer=Only in death does duty end&scale=40", &ARMY).3;
+        for other in ["military", "runes"] {
+            html += &format!("<hr style='flex-basis:100%'><p style='flex-basis:100%;margin:0;font:14px sans-serif;color:#fff'>The first look again, in the {other} lettering</p>");
+            html += &grim_chart(&format!("mode=40k&lettering={other}&title=Taros Campaign&marking=Vermillion&footer=Only in death does duty end&scale=40"), &ARMY).3;
+        }
         std::fs::write("target/gallery40k.html", html).unwrap();
     }
 }

@@ -30,6 +30,10 @@ web-sys = { version = "0.3", features = [
     "Window",
 ] }
 
+# only for outlining the fonts: `cargo run --example outline_fonts`
+[dev-dependencies]
+ttf-parser = "0.25"
+
 [profile.release]
 opt-level = "z"
 lto = true
