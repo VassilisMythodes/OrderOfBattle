@@ -62,15 +62,16 @@ each one's JSON link saves it as a chart JSON file. The fantasy mode has three, 
 look: a Dwarf throng in a grudge ledger, an Orc and Goblin horde on the map of the Dwarf rangers who
 saw it, and an alliance of every friendly folk, illuminated. The Imperial Guard mode has five, each
 in another look: a Cadian regiment on Munitorum parchment, a
-Death Korps siege regiment on a trench map, an armoured corps in NATO APP-6 colours with hostile,
-neutral and unknown forces, an Inquisition task force as a dossier, and a Space Marine Chapter in
+Death Korps siege regiment on a trench map, an armoured regiment of Leman Russ and Rogal Dorn tanks
+in NATO APP-6 colours, an Inquisition task force as a dossier, and a Space Marine Chapter in
 gold and crimson: Chapter Command with the Librarius, Reclusiam and Apothecarion under it, the
-veteran, battle, reserve and scout companies, the Armoury and the fleet. The two regiments are laid
+veteran, battle, reserve and scout companies, the Armoury and the fleet. The three regiments are laid
 out as regimental charts: the headquarters with the staff under it, battalions under Majors,
-companies under Captains, platoons under Lieutenants, and specialist companies, such as repair and
-recovery or siege engineers, under the regiment itself. Those two have about forty units each, the
-Chapter about fifty and the others about twenty, and they fill in most of the form, commanders and
-notes included, so their files show nearly every field's name and values.
+companies under Captains, platoons or tank squadrons under Lieutenants, and specialist companies,
+such as repair and recovery, siege engineers or the tanks' support company, under the regiment
+itself. Those three have about forty units each, the Chapter about fifty and the others about
+twenty, and they fill in most of the form, commanders included, so their files show nearly every
+field's name and values.
 
 Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
 the file is named after. `cargo test` opens every one: a key the form has no field for, an id its
