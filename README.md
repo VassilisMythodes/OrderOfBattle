@@ -41,9 +41,9 @@ and units alike in folk, type and wargear that wear different marks in their fra
 
 The Display choice shows a chart as a situation, as it has always been drawn, or as an
 organisational chart, an order of battle as it is printed, without each unit's direction of
-movement, location and time. A key, on by default, shows every symbol the chart uses and the
-strength of every formation; it stands in the clear ground at the chart's foot where it leaves the
-chart least tall. A stack of units that hangs far below the rest of the chart is wrapped into more
+movement, location and time. A key, on by default, shows every symbol the chart uses, in a grid
+read down each column with the echelons largest first, and the strength of every formation; it
+stands in the clear ground at the chart's foot where it leaves the chart least tall. A stack of units that hangs far below the rest of the chart is wrapped into more
 columns.
 
 On the page the chart has the whole width of the window, and is drawn at half size where there is

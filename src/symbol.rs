@@ -1091,6 +1091,18 @@ fn wrap(t: &str, width: &dyn Fn(&str) -> f64, room: f64) -> Vec<String> {
     lines
 }
 
+/// Text on one line if `width` finds it no wider than `room`, else in two, broken at the space that leaves
+/// them most even: the words of a key's picture, never more than two lines to a row.
+fn halve(t: &str, width: &dyn Fn(&str) -> f64, room: f64) -> Vec<String> {
+    let words: Vec<&str> = t.split_whitespace().collect();
+    let two = |k: usize| [words[..k].join(" "), words[k..].join(" ")];
+    let wider = |k: usize| two(k).iter().map(|l| width(l)).fold(0.0, f64::max);
+    match (1..words.len()).min_by(|&a, &b| wider(a).total_cmp(&wider(b))) {
+        Some(k) if width(t) > room => two(k).to_vec(),
+        _ => vec![words.join(" ")],
+    }
+}
+
 /// The height of a row of a chart's key: its pictures are shrunk to fit it.
 const ROW: f64 = 64.0;
 
@@ -1140,9 +1152,9 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
             put(sample(i, "icon", a.id), a.label);
         }
     }
-    // the echelons, in words without the marks their labels start with: "II Battalion" is a battalion
-    for (i, u) in units.iter().enumerate() {
-        if let Some(s) = kit.sizes.iter().find(|s| s.0 == u.1("size")) {
+    // the echelons, largest first, in words without the marks their labels start with: "II Battalion" is a battalion
+    for s in kit.sizes.iter().rev() {
+        if let Some(i) = units.iter().position(|u| u.1("size") == s.0) {
             let words = s.1.split_once(' ').filter(|w| !w.0.chars().any(char::is_lowercase)).map_or(s.1, |w| w.1);
             put(sample(i, "size", s.0), words);
         }
@@ -1160,11 +1172,14 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
             put(sample(i, key, value), kit.marks[n]);
         }
     }
-    for (i, u) in units.iter().enumerate() {
-        if let Some(s) = kit.statuses.iter().skip(1).find(|s| s.0 == u.1("status")) {
+    // the statuses, then reinforced and reduced together, each in the order of its table
+    for s in kit.statuses.iter().skip(1) {
+        if let Some(i) = units.iter().position(|u| u.1("status") == s.0) {
             put(sample(i, "status", s.0), s.1);
         }
-        if let Some(a) = ADJUST.iter().find(|a| a.0 == u.1("adjust")) {
+    }
+    for a in ADJUST {
+        if let Some(i) = units.iter().position(|u| u.1("adjust") == a.0) {
             put(sample(i, "adjust", a.0), a.1);
         }
     }
@@ -1204,27 +1219,38 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, items: &[Item], wide: f6
             at += set(&run, hand).1 * 20.0 / 6.0 + space;
         }
     };
-    // the pictures and their words in rows, each row ROW high
+    // The pictures and their words in a grid read down each column, each row ROW high: every picture centred
+    // in a slot as wide as the widest, so that all the words start alike, every column as wide as its
+    // widest, and as few rows as leave the grid no wider than `wide`.
     c.text("Key", 0.0, 12.0, 24.0, 1.0);
-    let (mut x, mut y, mut right) = (0.0_f64, 48.0, 0.0_f64);
-    for (picture, vb, k, words) in items {
-        let lines = wrap(words, &width, 560.0);
-        let (pw, ph) = (vb[2] * k, vb[3] * k);
-        let tx = if pw > 0.0 { pw + 14.0 } else { 0.0 };
-        let w = tx + lines.iter().map(|l| width(l)).fold(0.0, f64::max);
-        if x > 0.0 && x + w > wide {
-            (x, y) = (0.0, y + ROW + 16.0);
+    let slot = items.iter().map(|i| i.1[2] * i.2).fold(0.0, f64::max);
+    let cells: Vec<(Vec<String>, f64)> = items
+        .iter()
+        .map(|i| {
+            let lines = halve(&i.3, &width, 340.0);
+            let w = slot + 14.0 + lines.iter().map(|l| width(l)).fold(0.0, f64::max);
+            (lines, w)
+        })
+        .collect();
+    let columns = |rows: usize| cells.chunks(rows).map(|col| col.iter().map(|c| c.1).fold(0.0, f64::max)).collect::<Vec<f64>>();
+    let fits = |cols: &[f64]| cols.iter().sum::<f64>() + 48.0 * cols.len().saturating_sub(1) as f64 <= wide;
+    let rows = (1..cells.len()).find(|&r| fits(&columns(r))).unwrap_or(cells.len()).max(1);
+    let (mut x, mut right, mut bottom) = (0.0_f64, 0.0_f64, 48.0 + ROW);
+    for ((column, texts), cw) in items.chunks(rows).zip(cells.chunks(rows)).zip(columns(rows)) {
+        for (r, ((picture, vb, k, _), (lines, _))) in column.iter().zip(texts).enumerate() {
+            let y = 48.0 + r as f64 * (ROW + 16.0);
+            let (pw, ph) = (vb[2] * k, vb[3] * k);
+            if !picture.is_empty() {
+                let _ = write!(c.out, "<g transform=\"translate({},{}) scale({k})\">{picture}</g>", round(x + (slot - pw) / 2.0 - vb[0] * k), round(y + (ROW - ph) / 2.0 - vb[1] * k));
+            }
+            for (m, line) in lines.iter().enumerate() {
+                write(&mut c, line, x + slot + 14.0, y + ROW / 2.0 + (m as f64 - (lines.len() - 1) as f64 / 2.0) * 26.0, 1.0);
+            }
+            bottom = bottom.max(y + ROW);
         }
-        if !picture.is_empty() {
-            let _ = write!(c.out, "<g transform=\"translate({},{}) scale({k})\">{picture}</g>", round(x - vb[0] * k), round(y + (ROW - ph) / 2.0 - vb[1] * k));
-        }
-        for (m, line) in lines.iter().enumerate() {
-            write(&mut c, line, x + tx, y + ROW / 2.0 + (m as f64 - (lines.len() - 1) as f64 / 2.0) * 26.0, 1.0);
-        }
-        right = right.max(x + w);
-        x += w + 48.0;
+        right = x + cw;
+        x += cw + 48.0;
     }
-    let mut bottom = y + ROW;
 
     // the strength of every formation, those under it indented under it
     let rows: Vec<usize> = (0..units.len()).filter(|&i| leads(units, i)).collect();
@@ -1257,7 +1283,7 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, items: &[Item], wide: f6
         let end = at[3] + cols[3];
         // the strength stands to the right of its column, as figures do
         let place = |k: usize| if k == 1 { (at[1] + cols[1], -1.0) } else { (at[k], 1.0) };
-        y = bottom + 60.0;
+        let mut y = bottom + 60.0;
         c.text("Strength", 0.0, y, 24.0, 1.0);
         y += 44.0;
         for (k, head) in kit.heads.iter().enumerate() {
@@ -2086,6 +2112,16 @@ mod tests {
             assert_eq!(mark(&[("mode", mode), ("labels", "1"), ("count", "1,075")]), mark(&[("mode", mode), ("labels", "1"), ("count", format!("1,075 {word}").as_str())]));
         }
         assert_eq!(strength(&|k| if k == "count" { "4 tanks".into() } else { String::new() }), "4 tanks");
+    }
+
+    /// The words of a key's picture stay on one line where they fit, and else take two, as even as the
+    /// spaces allow, however long: a row of the key has room for no more.
+    #[test]
+    fn key_words_take_two_lines_at_most() {
+        let w = |t: &str| t.len() as f64;
+        assert_eq!(halve("Battalion", &w, 10.0), ["Battalion"]);
+        assert_eq!(halve("Workshops, maintenance, recovery (Atlas)", &w, 10.0), ["Workshops, maintenance,", "recovery (Atlas)"]);
+        assert_eq!(halve("Unbreakable", &w, 10.0), ["Unbreakable"]);
     }
 
     /// A stack far longer than the rest of its chart is wrapped into columns, its marks still apart and
