@@ -193,7 +193,18 @@ fn main() {
                     grid.shift = shift;
                     face.outline_glyph(g, &mut grid);
                 }
-                (grid.rings, round(f64::from(face.glyph_hor_advance(first).unwrap()) * scale))
+                let room = round(f64::from(face.glyph_hor_advance(first).unwrap()) * scale);
+                match (name, ch) {
+                    // Blockletter's 1 is its I, a bare bar, so "111" reads as an echelon and "1ST" as "IST": it
+                    // gets a beak to the left of its top, as deep as the bar is wide and half as long
+                    ("BLOCKLETTER", '1') => {
+                        let (x0, x1) = grid.rings[0].iter().fold((f64::MAX, f64::MIN), |r, p| (r.0.min(p.0), r.1.max(p.0)));
+                        let (bar, beak) = (x1 - x0, round((x1 - x0) / 2.0 + 0.04));
+                        let ring = vec![(x0, 0.0), (x1 + beak, 0.0), (x1 + beak, 6.0), (x0 + beak, 6.0), (x0 + beak, bar), (x0, bar)];
+                        (vec![ring], round(room + beak))
+                    }
+                    _ => (grid.rings, room),
+                }
             } else {
                 // one the font has not drawn is the pen's
                 broad(ch).unwrap_or_else(|| panic!("fonts/{file} has no {ch:?}"))

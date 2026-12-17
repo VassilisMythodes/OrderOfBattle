@@ -59,7 +59,9 @@ fn main() {
     PAGE.with(|page| {
         // A link carries the whole chart in its fragment, the look first. Every unit of it passes through the
         // form once, the top unit last: the chart then shows each as the form reads it, and the top unit is the one to edit.
-        fill(&page.look, &page.units.borrow()[0].1);
+        // A fresh chart's link names its mode and nothing else, and its look keeps every default, the key's box ticked.
+        let head = page.units.borrow()[0].1.clone();
+        fill(&page.look, if head.split('&').all(|f| f.is_empty() || f.starts_with("mode=")) { "" } else { &head });
         // the rest of the head is the top unit's own, and nothing at all in a fresh chart's link: its form keeps its defaults
         let own = UrlSearchParams::new_with_str(&page.units.borrow()[0].1).unwrap();
         for field in query(&page.look).split('&') {
@@ -158,10 +160,14 @@ fn fields(object: &JsValue, form: &HtmlFormElement) -> String {
     if object.is_object() {
         for key in Object::keys(object.unchecked_ref::<Object>()).iter() {
             let name = key.as_string().unwrap_or_default();
+            let value = Reflect::get(object, &key).unwrap_or_default();
+            // a file from before units stood in relations to the unit above ticked a box for an attached one
+            if name == "attached" && value.as_bool() == Some(true) {
+                fields.append("relation", "attached");
+            }
             if name == "mode" || controls.named_item(&name).is_none() {
                 continue;
             }
-            let value = Reflect::get(object, &key).unwrap_or_default();
             let value = match (value.as_string(), value.as_f64(), value.as_bool()) {
                 (Some(text), ..) => text,
                 (_, Some(number), _) => number.to_string(),
@@ -386,6 +392,10 @@ impl Page {
         tree.set_inner_html(&(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)));
         // the stylesheet sizes the chart on the page, from its width at half size and its shape
         tree.set_attribute("style", &format!("--half:{}px;--ratio:{};background:{}", w / 2.0, w / h, symbol::paper(list[0].1))).unwrap();
+        // what does not add up is listed under the chart, and a chart that adds up lists nothing
+        let problems: String = symbol::checks(&list).iter().map(|p| format!("<li>{}</li>", symbol::esc(p))).collect();
+        let heading = "<p>What does not add up, as the fields state it:</p>";
+        self.doc.get_element_by_id("checks").unwrap().set_inner_html(&if problems.is_empty() { String::new() } else { format!("{heading}<ul>{problems}</ul>") });
         *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(&list)));
         self.able();
     }
@@ -458,8 +468,8 @@ impl Page {
     /// holding the units under it as its subordinates.
     fn json(&self) -> String {
         let units = self.units.borrow();
-        let boxes = boxes(&self.form);
-        let objects: Vec<Object> = units.iter().map(|u| object(&u.1, &boxes)).collect();
+        let ticks = boxes(&self.form);
+        let objects: Vec<Object> = units.iter().map(|u| object(&u.1, &ticks)).collect();
         for i in 1..units.len() {
             let up = &objects[symbol::over(&units, i).unwrap_or(0)];
             let mut under = Reflect::get(up, &UNDER.into()).unwrap();
@@ -471,7 +481,7 @@ impl Page {
         }
         let file = Object::new();
         Reflect::set(&file, &"mode".into(), &(if self.grim { "40k" } else { "fantasy" }).into()).unwrap();
-        Reflect::set(&file, &"look".into(), &object(&query(&self.look), &[])).unwrap();
+        Reflect::set(&file, &"look".into(), &object(&query(&self.look), &boxes(&self.look))).unwrap();
         Reflect::set(&file, &"unit".into(), &objects[0]).unwrap();
         JSON::stringify_with_replacer_and_space(&file, &JsValue::NULL, &2.into()).map(String::from).unwrap_or_default()
     }

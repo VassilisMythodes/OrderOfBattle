@@ -2,59 +2,59 @@
   "mode": "fantasy",
   "look": { "style": "illuminated", "title": "The Alliance of the West", "marking": "Sworn at Duragrim Hold", "footer": "One oath, many banners" },
   "unit": {
-    "folk": "other", "icon": "lord", "inscription": "OATH", "size": "alliance", "command": true, "warband": true,
+    "folk": "other", "icon": "lord", "inscription": "OATH", "mod1": "standard", "size": "alliance", "command": true, "warband": true,
     "name": "Alliance of the West", "throng": "The free folk", "commander": "Council of Three", "wargear": "Three banners", "notes": "Sworn at Duragrim",
-    "count": "11,500", "location": "Westmark", "sighted": "Midsummer", "direction": 90,
+    "hqcount": "12", "location": "Westmark", "sighted": "Midsummer", "direction": 90,
     "subordinates": [
       { "folk": "dwarf", "icon": "lord", "mod1": "runic", "mod2": "veteran", "size": "army", "command": true, "fill": "custom", "colour": "#c9a227",
         "name": "Duragrim Throng", "throng": "Duragrim Hold", "commander": "High Thane Brokk", "wargear": "Rune axes", "notes": "Holds the centre",
-        "location": "Centre", "sighted": "Dawn", "count": "4,800",
+        "location": "Centre", "sighted": "Dawn", "hqcount": "40",
         "subordinates": [
           { "folk": "dwarf", "icon": "foot", "mod1": "shields", "mod2": "heavy", "size": "cohort", "stack": 3, "fill": "custom", "colour": "#c9a227",
-            "name": "Ironwall", "commander": "Dain", "wargear": "Hammers", "notes": "Front", "location": "Centre", "sighted": "Dawn", "count": "1,200" },
+            "name": "Ironwall", "commander": "Dain", "wargear": "Shields", "notes": "Front", "location": "Centre", "sighted": "Dawn", "count": "1,200" },
           { "folk": "dwarf", "icon": "boltthrower", "mod1": "missiles", "mod2": "veteran", "size": "file", "stack": 2, "fill": "custom", "colour": "#c9a227",
-            "name": "Boltcrews", "commander": "Hrolf", "wargear": "Bolts", "notes": "Ranging", "location": "Hill", "sighted": "Dawn", "count": "24" },
-          { "folk": "dwarf", "icon": "scouts", "mod1": "missiles", "mod2": "light", "size": "band", "fill": "custom", "colour": "#c9a227",
+            "name": "Boltcrews", "commander": "Hrolf", "wargear": "2 bolt throwers", "notes": "Ranging", "location": "Hill", "sighted": "Dawn", "count": "24" },
+          { "folk": "dwarf", "icon": "scouts", "mod1": "bow", "mod2": "light", "size": "band", "fill": "custom", "colour": "#c9a227",
             "name": "Ravenwatch", "commander": "Ylva", "wargear": "Short bows", "notes": "Watching", "location": "Pass", "sighted": "Night", "count": "30", "direction": 315 },
-          { "folk": "dwarf", "icon": "priest", "mod1": "runic", "mod2": "veteran", "size": "lone", "attached": true, "fill": "custom", "colour": "#c9a227",
+          { "folk": "dwarf", "icon": "priest", "mod1": "sacred", "mod2": "veteran", "size": "lone", "relation": "attached", "fill": "custom", "colour": "#c9a227",
             "name": "Elder", "commander": "Rana", "wargear": "Tomes", "notes": "Prayer", "location": "Centre", "sighted": "Dawn", "count": "1" }
         ] },
       { "folk": "manling", "icon": "lord", "mod1": "polearms", "mod2": "heavy", "size": "army", "command": true, "fill": "medium",
         "name": "Westmark Host", "throng": "Westmark", "commander": "Margravine Elsa", "wargear": "Lances, pikes", "notes": "Holds the right",
-        "location": "Right", "sighted": "Noon", "count": "5,200",
+        "location": "Right", "sighted": "Noon", "hqcount": "50",
         "subordinates": [
-          { "folk": "manling", "icon": "cavalry", "mod1": "polearms", "mod2": "heavy", "size": "regiment", "stack": 2, "fill": "medium",
+          { "folk": "manling", "icon": "cavalry", "mod1": "polearms", "mod2": "mounted", "size": "regiment", "stack": 2, "fill": "medium",
             "name": "Knights", "commander": "Sir Otto", "wargear": "Lances", "notes": "Charge", "location": "Right", "sighted": "Noon", "count": "600", "direction": 90 },
           { "folk": "manling", "icon": "spears", "mod1": "polearms", "mod2": "levy", "size": "regiment", "stack": 3, "fill": "medium",
             "name": "Pikes", "commander": "Capt. Ivo", "wargear": "Halberds", "notes": "Steady", "location": "Right", "sighted": "Noon", "count": "3,000" },
-          { "folk": "manling", "icon": "crossbows", "mod1": "missiles", "mod2": "levy", "size": "regiment", "fill": "medium",
+          { "folk": "manling", "icon": "crossbows", "mod1": "crossbow", "mod2": "levy", "size": "regiment", "fill": "medium",
             "name": "Marksmen", "commander": "Capt. Brin", "wargear": "Crossbows", "notes": "Behind", "location": "Right", "sighted": "Noon", "count": "800" },
           { "folk": "manling", "icon": "warengine", "mod1": "blackpowder", "mod2": "heavy", "size": "band", "fill": "medium",
-            "name": "War wagon", "commander": "Ott", "wargear": "Guns", "notes": "Slow", "location": "Road", "sighted": "Noon", "count": "16", "direction": 90 }
+            "name": "War wagon", "commander": "Ott", "wargear": "1 wagon, guns", "notes": "Slow", "location": "Road", "sighted": "Noon", "count": "16", "direction": 90 }
         ] },
-      { "folk": "elf", "icon": "hero", "mod1": "missiles", "mod2": "elite", "size": "battle", "command": true, "fill": "none",
+      { "folk": "elf", "icon": "hero", "mod1": "bow", "mod2": "elite", "size": "battle", "command": true, "fill": "none",
         "name": "Wardens of Elmwood", "throng": "Elmwood", "commander": "Lady Ithrin", "wargear": "Longbows", "notes": "Holds the left",
-        "location": "Elmwood", "sighted": "Dusk", "count": "1,400",
+        "location": "Elmwood", "sighted": "Dusk", "hqcount": "20",
         "subordinates": [
-          { "folk": "elf", "icon": "bows", "mod1": "missiles", "mod2": "elite", "size": "company", "stack": 2, "fill": "none",
+          { "folk": "elf", "icon": "bows", "mod1": "bow", "mod2": "elite", "size": "company", "stack": 2, "fill": "none",
             "name": "Longbows", "commander": "Tirel", "wargear": "Yew bows", "notes": "Volleys", "location": "Trees", "sighted": "Dusk", "count": "400" },
-          { "folk": "elf", "icon": "cavalry", "mod1": "polearms", "mod2": "light", "size": "company", "fill": "none",
+          { "folk": "elf", "icon": "cavalry", "mod1": "polearms", "mod2": "mounted", "size": "company", "fill": "none",
             "name": "Glade riders", "commander": "Aerin", "wargear": "Spears", "notes": "Swift", "location": "Glades", "sighted": "Dusk", "count": "200", "direction": 315 },
           { "folk": "elf", "icon": "flyers", "mod2": "flying", "size": "band", "stack": 2, "fill": "none",
             "name": "Eagles", "commander": "Keer", "wargear": "Talons", "notes": "Aloft", "location": "Sky", "sighted": "Noon", "count": "12", "direction": 45 },
-          { "folk": "elf", "icon": "wizard", "mod1": "runic", "mod2": "elite", "size": "lone", "attached": true, "fill": "none",
-            "name": "Starseer", "commander": "Ilmare", "wargear": "Staff", "notes": "Storms", "location": "Trees", "sighted": "Dusk", "count": "1" }
+          { "folk": "elf", "icon": "wizard", "mod1": "runic", "mod2": "elite", "size": "lone", "relation": "attached", "fill": "none",
+            "name": "Starseer", "commander": "Ilmare", "wargear": "Storm staff", "notes": "Storms", "location": "Trees", "sighted": "Dusk", "count": "1" }
         ] },
       { "folk": "manling", "icon": "ship", "mod2": "heavy", "size": "regiment", "stack": 3, "fill": "dark",
-        "name": "River fleet", "commander": "Adm. Pell", "wargear": "Barges, galleys", "notes": "Supply", "location": "River", "sighted": "Dusk", "count": "300", "direction": 90,
+        "name": "River fleet", "commander": "Adm. Pell", "wargear": "Barges, galleys", "notes": "Supply", "location": "River", "sighted": "Dusk", "hqcount": "10", "direction": 90,
         "subordinates": [
           { "folk": "manling", "icon": "ship", "mod2": "levy", "size": "company", "stack": 2, "fill": "dark",
-            "name": "Barges", "commander": "Tam", "wargear": "Poles", "notes": "Grain", "location": "River", "sighted": "Dusk", "count": "200" },
+            "name": "Barges", "commander": "Tam", "wargear": "10 barges", "notes": "Grain", "location": "River", "sighted": "Dusk", "count": "200" },
           { "folk": "manling", "icon": "ship", "mod1": "blackpowder", "mod2": "heavy", "size": "company", "fill": "dark",
-            "name": "Warboat", "commander": "Bryn", "wargear": "Swivel guns", "notes": "Escort", "location": "River", "sighted": "Dusk", "count": "100", "direction": 180 }
+            "name": "Warboat", "commander": "Bryn", "wargear": "1 galley, guns", "notes": "Escort", "location": "River", "sighted": "Dusk", "count": "100", "direction": 180 }
         ] },
-      { "folk": "other", "icon": "spears", "standing": "neutral", "mod1": "polearms", "mod2": "levy", "size": "company", "status": "expected", "attached": true,
-        "name": "Hill clans", "throng": "Unsworn", "commander": "Rua", "wargear": "Spears", "notes": "Promised", "location": "Hills", "sighted": "Day 2", "count": "800?" }
+      { "folk": "other", "icon": "spears", "standing": "neutral", "mod1": "polearms", "mod2": "levy", "size": "company", "status": "expected", "relation": "support",
+        "name": "Hill clans", "throng": "Unsworn", "commander": "Rua", "wargear": "Spears", "notes": "Promised", "location": "Hills", "sighted": "Day 2", "count": "800" }
     ]
   }
 }

@@ -174,7 +174,7 @@ pub const SIZES: &[(&str, &str, char, usize)] = &[
 pub const STATUSES: &[(&str, &str)] = &[
     ("present", "Present"),
     ("expected", "Planned or anticipated (dashed)"),
-    ("bloodied", "Under strength, mauled (one slash)"),
+    ("bloodied", "Understrength: losses (one slash)"),
     ("destroyed", "Destroyed, struck from the rolls (crossed out)"),
 ];
 

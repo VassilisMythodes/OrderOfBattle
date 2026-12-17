@@ -14,8 +14,7 @@ and more) and the Space Marines' own (battleline, close support and fire support
 Terminators, Dreadnoughts, Librarians, Chaplains, Apothecaries, Techmarines and their vehicles),
 frames by service for the Imperial looks, and fourteen looks of its own, from a NATO
 field manual and a 1940s typescript to Munitorum parchment and a green-phosphor dataslate. In either
-mode a look can carry a title, a crest, a marking, a motto, a border and a wax seal, and a unit
-attached to another, rather than its own, hangs from a dashed line. The fantasy mode letters every
+mode a look can carry a title, a crest, a marking, a motto, a border and a wax seal. The fantasy mode letters every
 label and title in roughly carved Dwarf capitals, and the figures and marks the carving lacks with
 the pen's, drawn with a broad nib. The Imperial Guard sets a chart's title,
 marking and motto in blackletter, as they are written, and the labels of its units in block capitals.
@@ -30,6 +29,23 @@ than the top one, has units of its own, they stand in a column hung from a line 
 chart grows downward instead of wider.
 The address bar holds the whole chart, so its link reopens it.
 
+Each unit stands to the unit above it as one of its own (organic), attached to it (from elsewhere,
+under its command), in support of it (under its own command) or detached from it (its own, serving
+elsewhere), each with a line of its own. Units attached to a unit mark it reinforced (+), units
+detached from it reduced (-); losses are a status of their own, understrength. A strength is drawn
+with what it counts, "531 PERS" or "1,250 STRONG", and a formation whose strength is left blank shows
+it added up: what its own command holds, in two fields of its own, and all that the units under its
+command hold, its own and attached ones of its standing. Equipment written with numbers, "3 Leman
+Russ", adds up the same way. Under the chart the page lists every given figure that does not add up,
+and units alike in folk, type and wargear that wear different marks in their frames.
+
+The Display choice shows a chart as a situation, as it has always been drawn, or as an
+organisational chart, an order of battle as it is printed, without each unit's direction of
+movement, location and time. A key, on by default, shows every symbol the chart uses and the
+strength of every formation; it stands in the clear ground at the chart's foot where it leaves the
+chart least tall. A stack of units that hangs far below the rest of the chart is wrapped into more
+columns.
+
 On the page the chart has the whole width of the window, and is drawn at half size where there is
 room. Max width and Max height, in pixels, hold it to less: the chart is drawn smaller to fit, down
 to a quarter size, and past that its sheet scrolls. The browser keeps those two limits for the next
@@ -39,7 +55,8 @@ Save chart JSON writes the chart as a file to edit by hand and share, and Open c
 in the mode the file names. Each unit lists the units under it as its `subordinates`. Its other
 fields are the form's own: export a chart to see their names and values. A field left out takes the
 form's default, `true` and `false` tick and clear a box, numbers may be written bare, and a key the
-form has no field for is ignored.
+form has no field for is ignored. A file from before relations, with `"attached": true`, opens with
+that unit attached.
 
 ```json
 {
@@ -49,7 +66,7 @@ form has no field for is ignored.
     "folk": "guard", "icon": "aquila", "size": "army", "labels": true, "name": "4621st Army",
     "subordinates": [
       { "folk": "guard", "icon": "infantry", "size": "regiment", "labels": true, "name": "Tallarn 22nd" },
-      { "folk": "mechanicus", "icon": "enginseer", "size": "squad", "attached": true }
+      { "folk": "mechanicus", "icon": "enginseer", "size": "squad", "relation": "support" }
     ]
   }
 }
@@ -69,14 +86,18 @@ veteran, battle, reserve and scout companies, the Armoury and the fleet. The thr
 out as regimental charts: the headquarters with the staff under it, battalions under Majors,
 companies under Captains, platoons or tank squadrons under Lieutenants, and specialist companies,
 such as repair and recovery, siege engineers or the tanks' support company, under the regiment
-itself. Those three have about forty units each, the Chapter about fifty and the others about
+itself. Only each headquarters wears the staff, with the echelon of the formation it commands, and
+the officers' own tanks and Chimeras are held by their battalions' and companies' HQs, so every
+formation's strength adds up from them. The Cadian and the armoured regiment are organisational
+charts; the siege regiment keeps its situation, with the times and places of its units. Those three have about forty units each, the Chapter about fifty and the others about
 twenty, and they fill in most of the form, commanders included, so their files show nearly every
 field's name and values.
 
 Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
 the file is named after. `cargo test` opens every one: a key the form has no field for, an id its
-mode does not have, a label too long for its field or with a letter the letterings cannot draw, or
-a chart too wide to fit a window some 1220 pixels wide without scrolling fails the test.
+mode does not have, a label too long for its field or with a letter the letterings cannot draw, a
+figure that does not add up, units alike that wear different marks, or a chart too wide to fit a
+window some 1220 pixels wide without scrolling fails the test.
 
 ## Run it
 
@@ -85,7 +106,7 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked trunk
 trunk serve     # http://localhost:8080
 cargo test      # checks the renderer
-cargo test gallery -- --ignored   # writes target/gallery.html and target/gallery40k.html: the artwork, and a chart in every look
+cargo test gallery -- --ignored   # writes target/gallery.html and target/gallery40k.html (the artwork, and a chart in every look) and every example to target/examples/
 cargo run --example outline_fonts  # outlines the fonts in fonts/ into src/typefaces.rs, after changing one
 ```
 

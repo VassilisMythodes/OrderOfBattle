@@ -17,7 +17,7 @@ pub const PRESETS: &[(&str, &str, &str)] = &[
 mod tests {
     use super::PRESETS;
     use crate::art::FONT;
-    use crate::symbol::{chart, choices, slug, Unit, MAX_UNITS};
+    use crate::symbol::{chart, checks, choices, dress, slug, Unit, MAX_UNITS};
     use std::collections::HashMap;
     use std::iter::Peekable;
     use std::str::Chars;
@@ -207,8 +207,31 @@ mod tests {
     /// sheet's own edge taken off (17, 40 and 32). In a narrower window the sheet scrolls.
     const ROOM: f64 = 1128.0;
 
+    /// Reads an example as the page does, its file whole and in the mode it is listed under, and hands its
+    /// units to `with`, each reading the look where it has no field of its own.
+    fn open<T>(mode: &str, name: &str, text: &str, with: impl FnOnce(&[Unit]) -> T) -> T {
+        let Json::Obj(file) = parse(text) else { panic!("{name}: the file is not an object") };
+        let get = |key: &str| file.iter().find(|(k, _)| k == key).map(|(_, v)| v);
+        assert!(file.iter().all(|(k, _)| ["mode", "look", "unit"].contains(&k.as_str())), "{name}: a key the page does not read");
+        let named = if mode == "40k" { "40k" } else { "fantasy" };
+        assert!(matches!(get("mode"), Some(Json::Str(m)) if m == named), "{name}: not a {named} chart");
+        let look = match get("look") {
+            Some(Json::Obj(look)) => fields(look, &form("look"), mode, &format!("{name}, look")),
+            None => HashMap::new(),
+            Some(v) => panic!("{name}: a look the page does not read: {v:?}"),
+        };
+        let mut units = vec![];
+        flatten(get("unit").expect("a unit"), 0, &form("mark"), mode, &mut units);
+        assert!(units.len() <= MAX_UNITS);
+        let look = &look;
+        let gets: Vec<_> = units.iter().map(|u| move |k: &str| u.1.get(k).or_else(|| look.get(k)).cloned().unwrap_or_else(|| if k == "mode" { mode.to_string() } else { String::new() })).collect();
+        let list: Vec<Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
+        with(&list)
+    }
+
     /// Every example opens as the chart it is meant to be: its file is one the page reads whole, in the
-    /// mode it is listed under, and it draws a chart that fits that room at a quarter of its size.
+    /// mode it is listed under, and it draws a chart that fits that room at a quarter of its size, whose
+    /// figures add up and whose units alike wear alike.
     #[test]
     fn examples_open_whole() {
         // every file of the folder is an example, and each is saved from the page under its own file's name
@@ -217,37 +240,35 @@ mod tests {
         files.sort();
         named.sort();
         assert_eq!(files, named);
-        let (unit_form, look_form) = (form("mark"), form("look"));
-        let mut wide = vec![];
+        let (mut wide, mut wrong) = (vec![], vec![]);
         for (mode, name, text) in PRESETS {
             assert_eq!(std::fs::read_to_string(format!("presets/{}.json", slug(name))).unwrap(), *text, "{name} is not its own file");
-            let Json::Obj(file) = parse(text) else { panic!("{name}: the file is not an object") };
-            let get = |key: &str| file.iter().find(|(k, _)| k == key).map(|(_, v)| v);
-            assert!(file.iter().all(|(k, _)| ["mode", "look", "unit"].contains(&k.as_str())), "{name}: a key the page does not read");
-            let named = if *mode == "40k" { "40k" } else { "fantasy" };
-            assert!(matches!(get("mode"), Some(Json::Str(m)) if m == named), "{name}: not a {named} chart");
-            let look = match get("look") {
-                Some(Json::Obj(look)) => fields(look, &look_form, mode, &format!("{name}, look")),
-                None => HashMap::new(),
-                Some(v) => panic!("{name}: a look the page does not read: {v:?}"),
-            };
-            let mut units = vec![];
-            flatten(get("unit").expect("a unit"), 0, &unit_form, mode, &mut units);
-            assert!(units.len() <= MAX_UNITS);
-
-            // drawn as the page draws it: each unit reads the look where it has no field of its own
-            let look = &look;
-            let gets: Vec<_> = units.iter().map(|u| move |k: &str| u.1.get(k).or_else(|| look.get(k)).cloned().unwrap_or_else(|| if k == "mode" { mode.to_string() } else { String::new() })).collect();
-            let list: Vec<Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
-            let (svg, [w, h], boxes) = chart(&list);
-            // the numbers drawn are all numbers: the titles may well say "infantry"
-            let drawn = svg.split(['"', '(']).filter(|v| v.starts_with(|c: char| c == 'M' || c == '-' || c.is_ascii_digit()));
-            assert!(w.is_finite() && h.is_finite() && boxes.len() == units.len() && drawn.clone().count() > units.len(), "{name}");
-            assert!(drawn.into_iter().all(|v| !v.contains("NaN") && !v.contains("inf")), "{name}: a number that is none");
-            if w / 4.0 > ROOM {
-                wide.push(format!("{name} is {w:.0} wide"));
-            }
+            open(mode, name, text, |list| {
+                let (svg, [w, h], boxes) = chart(list);
+                // the numbers drawn are all numbers: the titles may well say "infantry"
+                let drawn = svg.split(['"', '(']).filter(|v| v.starts_with(|c: char| c == 'M' || c == '-' || c.is_ascii_digit()));
+                assert!(w.is_finite() && h.is_finite() && boxes.len() == list.len() && drawn.clone().count() > list.len(), "{name}");
+                assert!(drawn.into_iter().all(|v| !v.contains("NaN") && !v.contains("inf")), "{name}: a number that is none");
+                if w / 4.0 > ROOM {
+                    wide.push(format!("{name} is {w:.0} wide"));
+                }
+                // every formation's figures add up, and units alike wear alike
+                wrong.extend(checks(list).into_iter().map(|c| format!("{name}: {c}")));
+            });
         }
         assert!(wide.is_empty(), "the sheet would have to scroll: {wide:?}");
+        assert!(wrong.is_empty(), "examples that do not add up:\n{}", wrong.join("\n"));
+    }
+
+    /// `cargo test gallery -- --ignored` also writes every example, as Save chart SVG would, to
+    /// target/examples/, to look over after changing the layout, the key or an example.
+    #[test]
+    #[ignore]
+    fn examples_gallery() {
+        std::fs::create_dir_all("target/examples").unwrap();
+        for (mode, name, text) in PRESETS {
+            let svg = open(mode, name, text, |list| dress(&chart(list).0, list[0].1));
+            std::fs::write(format!("target/examples/{}.svg", slug(name)), svg).unwrap();
+        }
     }
 }
