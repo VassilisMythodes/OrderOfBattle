@@ -30,6 +30,11 @@ than the top one, has units of its own, they stand in a column hung from a line 
 chart grows downward instead of wider.
 The address bar holds the whole chart, so its link reopens it.
 
+On the page the chart has the whole width of the window, and is drawn at half size where there is
+room. Max width and Max height, in pixels, hold it to less: the chart is drawn smaller to fit, down
+to a quarter size, and past that its sheet scrolls. The browser keeps those two limits for the next
+visit; they are no part of a chart, so no link or saved file carries them.
+
 Save chart JSON writes the chart as a file to edit by hand and share, and Open chart JSON opens one,
 in the mode the file names. Each unit lists the units under it as its `subordinates`. Its other
 fields are the form's own: export a chart to see their names and values. A field left out takes the
@@ -70,7 +75,7 @@ notes included, so their files show nearly every field's name and values.
 Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
 the file is named after. `cargo test` opens every one: a key the form has no field for, an id its
 mode does not have, a label too long for its field or with a letter the letterings cannot draw, or
-a chart too wide to fit the page without scrolling fails the test.
+a chart too wide to fit a window some 1220 pixels wide without scrolling fails the test.
 
 ## Run it
 

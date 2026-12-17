@@ -202,8 +202,13 @@ mod tests {
         }
     }
 
+    /// The room, in pixels, that every example is to fit at a quarter of its size, the smallest the page
+    /// draws a chart: what a window some 1220 wide leaves it, the page's scrollbar and margins and the
+    /// sheet's own edge taken off (17, 40 and 32). In a narrower window the sheet scrolls.
+    const ROOM: f64 = 1128.0;
+
     /// Every example opens as the chart it is meant to be: its file is one the page reads whole, in the
-    /// mode it is listed under, and it draws a chart that fits the page's sheet at a quarter of its size.
+    /// mode it is listed under, and it draws a chart that fits that room at a quarter of its size.
     #[test]
     fn examples_open_whole() {
         // every file of the folder is an example, and each is saved from the page under its own file's name
@@ -239,8 +244,7 @@ mod tests {
             let drawn = svg.split(['"', '(']).filter(|v| v.starts_with(|c: char| c == 'M' || c == '-' || c.is_ascii_digit()));
             assert!(w.is_finite() && h.is_finite() && boxes.len() == units.len() && drawn.clone().count() > units.len(), "{name}");
             assert!(drawn.into_iter().all(|v| !v.contains("NaN") && !v.contains("inf")), "{name}: a number that is none");
-            // the sheet is 1128 wide on a desktop, and shows a chart at a quarter size at the least
-            if w / 4.0 > 1128.0 {
+            if w / 4.0 > ROOM {
                 wide.push(format!("{name} is {w:.0} wide"));
             }
         }

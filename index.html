@@ -11,7 +11,7 @@
 :root { color-scheme: dark; --bg: #0f0f0f; --fg: #e4e4e4; --dim: #8c8c8c; --line: #262626; --edge: #636363; --field: #161616; --paper: #e8e8e5; --ink: #141414; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
-header, #chart, main, footer { width: min(1160px, 100% - 40px); margin-left: auto; margin-right: auto; }
+header, #chart > *, main, footer { width: min(1160px, 100% - 40px); margin-left: auto; margin-right: auto; }
 header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 20px 0; }
 h1 { margin: 0; font-size: 15px; }
 header p { flex-basis: 100%; margin: 0; color: var(--dim); }
@@ -40,10 +40,14 @@ header p { flex-basis: 100%; margin: 0; color: var(--dim); }
 #preview svg { width: 100%; height: 100%; }
 /* the mark, the chart and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
 #preview, .sheet, .tiles label { forced-color-adjust: none; }
-.sheet { margin-top: 12px; padding: 16px; overflow-x: auto; }
-/* the chart: its picture lies over the targets that pick a unit, and lets a click through to them */
-#tree { position: relative; max-width: 100%; margin: 0 auto; }
-#tree svg { position: relative; display: block; width: 100%; height: auto; pointer-events: none; }
+/* the sheet alone leaves the page's column: it lies close round the chart, with the whole window to grow into, so a wide chart has room. Max width and Max height (--wide and --tall) hold the chart to less, and the sheet scrolls where the chart cannot be drawn that small */
+#chart > .sheet { width: fit-content; max-width: min(var(--wide, 100%) + 32px, 100% - 40px); max-height: calc(var(--tall) + 32px); margin-top: 12px; padding: 16px; overflow: auto; }
+/* held to a Max height, the sheet may come to scroll downward, and keeps the room for that scrollbar from the start: Firefox would take it from the chart, and scroll sideways as well */
+#chart > .sheet[style*="--tall"] { scrollbar-gutter: stable; }
+/* the chart: its picture lies over the targets that pick a unit, and lets a click through to them. It is drawn at half size (--half is its width at that) where the sheet has room and Max height allows (a million pixels stand for no Max height), and never under a quarter, so that a unit stays easy to hit */
+#tree { position: relative; width: min(var(--half), var(--tall, 1000000px) * var(--ratio)); min-width: calc(var(--half) / 2); max-width: 100%; margin: 0 auto; }
+/* the picture's own width and height are whole pixels: at the chart's true shape it comes out as tall as Max height to a hair, and the sheet has nothing to scroll */
+#tree svg { position: relative; display: block; width: 100%; height: auto; aspect-ratio: var(--ratio); pointer-events: none; }
 #tree label { position: absolute; cursor: pointer; }
 /* every look lays its own paper under the chart, so the sheet around it stays dark; the picked unit shows by a veil and a mid-grey rule */
 #tree label:hover { background: rgb(128 128 128 / .25); }
@@ -122,6 +126,9 @@ html:not(.grim) .grim-only { display: none; }
     <label>Title <input type="text" name="title" maxlength="48" placeholder="e.g. The March to Hollow Pass" data-g="e.g. Taros Campaign"></label>
     <label><span data-g="Classification marking">Marking, head and foot</span> <input type="text" name="marking" maxlength="48" placeholder="e.g. For the High Thane's eyes" data-g="e.g. Vermillion level, or SECRET"></label>
     <label>Motto under the chart <input type="text" name="footer" maxlength="48" placeholder="e.g. Stone remembers" data-g="e.g. Only in death does duty end"></label>
+    <!-- no names: these two belong to the screen, not to the chart, so no link or file carries them -->
+    <label>Max width on the page, px <input type="number" id="wide" min="200" step="50" placeholder="no limit"></label>
+    <label>Max height on the page, px <input type="number" id="tall" min="200" step="50" placeholder="no limit"></label>
   </form>
   <div class="export" role="group" aria-label="Chart">
     <button type="button" id="add">Add subordinate</button>
@@ -141,6 +148,7 @@ html:not(.grim) .grim-only { display: none; }
   <details class="hint">
     <summary>How the chart works</summary>
     <p>Pick a unit in the chart to edit it below. A new subordinate or sibling starts as a copy of the picked unit, placed under it or beside it. A unit is removed or moved with all that is under it; the top unit stays and has no siblings. The chart is saved at the top unit's export size. A large size slows editing, and if Save chart PNG stays dim, the picture is too large for the browser: a smaller size, or a smaller chart, helps with both. A chart holds 500 units at most.</p>
+    <p>On the page the chart has the whole width of the window, and is drawn at half size where there is room. Max width and Max height, in pixels, hold it to less: it is drawn smaller to fit, down to a quarter size, and past that it scrolls. A limit takes hold when Enter is pressed or its field is left. This browser keeps the two limits; they are no part of the chart, of its link or of a saved file.</p>
     <p>Save chart JSON writes the whole chart, its look included, as a file to edit and to share. Each unit lists the units under it as its subordinates, and its other fields carry the names and values the form uses. Open chart JSON opens such a file in the mode it names, in place of the chart here; Back in the browser brings the chart before it back. The examples at the top of the page open the same way, and each one's JSON link saves it as such a file.</p>
     <p class="grim-only">The look dresses the whole chart. NATO looks shape each frame by standing (friend, hostile, neutral, unknown), as on a real staff map; the Imperial looks shape it by service. Mark a unit as attached when it serves the unit above without belonging to it, as Commissars, Enginseers, priests and Navy liaisons do: its line is dashed.</p>
     <p class="grim-only">On a regimental chart an officer leads every formation: under the Colonel stand the headquarters, its staff hung beneath it, and battalions under Majors, with companies under Captains and platoons under Lieutenants. A specialist company, such as repair and recovery, may answer to the regiment itself. Squads, led by Sergeants, lie below such a chart. Where casualties leave one officer in two posts, name the officer at both, as the Cadian example does.</p>

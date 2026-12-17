@@ -23,6 +23,10 @@ const BUTTONS: [&str; 5] = ["add", "sibling", "cut", "left", "right"];
 /// What a unit of a chart saved as JSON lists the units under it as.
 const UNDER: &str = "subordinates";
 
+/// The two limits on the chart's size on the page, Max width and Max height: each the id of its field,
+/// and what the sheet's style calls it.
+const LIMITS: [&str; 2] = ["wide", "tall"];
+
 /// What the page keeps between events.
 struct Page {
     win: Window,
@@ -66,6 +70,7 @@ fn main() {
         for i in (0..units).rev() {
             page.pick(i);
         }
+        page.fit(true);
         page.draw();
         page.keep();
         page.show();
@@ -80,6 +85,10 @@ fn main() {
         page.draw();
         page.later();
     });
+    // a limit is taken once it is whole, not at every digit of it: half a number would squeeze the chart flat
+    for limit in LIMITS {
+        on(limit, "change", |page| page.fit(false));
+    }
     // the chart is not drawn again for this: it has not changed, and its targets keep the keyboard's place
     on("tree", "change", |page| {
         let picked: Option<usize> = page.doc.query_selector("#tree :checked").unwrap().and_then(|unit| unit.get_attribute("value")?.parse().ok());
@@ -375,8 +384,8 @@ impl Page {
         }
         let tree = self.doc.get_element_by_id("tree").unwrap();
         tree.set_inner_html(&(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)));
-        // half size where there is room, and never so small that a unit is hard to hit: the sheet scrolls instead
-        tree.set_attribute("style", &format!("width:{}px;min-width:{}px;background:{}", w / 2.0, w / 4.0, symbol::paper(list[0].1))).unwrap();
+        // the stylesheet sizes the chart on the page, from its width at half size and its shape
+        tree.set_attribute("style", &format!("--half:{}px;--ratio:{};background:{}", w / 2.0, w / h, symbol::paper(list[0].1))).unwrap();
         *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(&list)));
         self.able();
     }
@@ -397,14 +406,43 @@ impl Page {
         }
     }
 
-    /// Brings the picked unit into sight when the chart is wider than the sheet it lies on. Only the
-    /// sheet is moved, never the page.
+    /// Brings the picked unit into sight when the chart is wider or taller than the sheet it lies on.
+    /// Only the sheet is moved, never the page.
     fn show(&self) {
         let (Ok(Some(unit)), Ok(Some(sheet))) = (self.doc.query_selector("#tree :checked"), self.doc.query_selector(".sheet")) else { return };
         let (u, s) = (unit.get_bounding_client_rect(), sheet.get_bounding_client_rect());
         if u.left() < s.left() || u.right() > s.right() {
             sheet.set_scroll_left(sheet.scroll_left() + ((u.left() + u.right() - s.left() - s.right()) / 2.0) as i32);
         }
+        if u.top() < s.top() || u.bottom() > s.bottom() {
+            sheet.set_scroll_top(sheet.scroll_top() + ((u.top() + u.bottom() - s.top() - s.bottom()) / 2.0) as i32);
+        }
+    }
+
+    /// Holds the chart on the page to the limits in the Max width and Max height fields: the sheet takes
+    /// each as a length of its style, and the stylesheet sizes the sheet and the chart by them. The limits
+    /// belong to this screen and not to the chart, so the browser keeps them and no link or file does:
+    /// `kept` fills the fields with them as the page opens.
+    fn fit(&self, kept: bool) {
+        let store = self.win.local_storage().ok().flatten();
+        let mut limits = String::new();
+        for limit in LIMITS {
+            let field: web_sys::HtmlInputElement = self.doc.get_element_by_id(limit).unwrap().unchecked_into();
+            // a browser that keeps nothing for a page still takes the limits, for as long as the page is open
+            if let Some(store) = &store {
+                let key = format!("order-of-battle-{limit}");
+                if kept {
+                    field.set_value(&store.get_item(&key).ok().flatten().unwrap_or_default());
+                } else {
+                    let _ = store.set_item(&key, &field.value());
+                }
+            }
+            // the field gives a number or nothing, and nothing, like nought, is no limit
+            if let Some(px) = field.value().parse::<f64>().ok().filter(|px| *px > 0.0) {
+                let _ = write!(limits, "--{limit}:{px}px;");
+            }
+        }
+        self.doc.query_selector(".sheet").unwrap().unwrap().set_attribute("style", &limits).unwrap();
     }
 
     /// Points the chart's download links at the chart as last drawn.
