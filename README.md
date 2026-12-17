@@ -16,10 +16,11 @@ frames by service for the Imperial looks, and fourteen looks of its own, from a 
 field manual and a 1940s typescript to Munitorum parchment and a green-phosphor dataslate. In either
 mode a look can carry a title, a crest, a marking, a motto, a border and a wax seal, and a unit
 attached to another, rather than its own, hangs from a dashed line. The fantasy mode letters every
-label in Dwarf runes, each stroke cut as a wedge in stone. The Imperial Guard sets a chart's title,
+label and title in roughly carved Dwarf capitals, and the figures and marks the carving lacks with
+the pen's, drawn with a broad nib. The Imperial Guard sets a chart's title,
 marking and motto in blackletter, as they are written, and the labels of its units in block capitals.
 The Lettering choice gives a chart in either mode the even pen of a staff chart instead, and an
-Imperial Guard chart the runes. The tabs at the top switch modes, each to a fresh chart.
+Imperial Guard chart the carved capitals. The tabs at the top switch modes, each to a fresh chart.
 
 Marks can be hung under one another to build an order-of-battle chart: add subordinates under any
 unit, or siblings beside any unit but the top one, pick a unit in the chart to edit it in the same
@@ -89,9 +90,10 @@ deploys it to GitHub Pages (repository Settings, Pages, Source: GitHub Actions).
 
 ## Where things live
 
-- `src/art.rs`: the artwork. Frames, icons, marks, and the pen and the runes, all as straight-line paths.
-- `src/typefaces.rs`: the Imperial Guard's blackletter and block capitals, outlined in straight lines
-  as well, by `examples/outline_fonts.rs` from the fonts in `fonts/`.
+- `src/art.rs`: the artwork. Frames, icons, marks, and the pen, all as straight-line paths.
+- `src/typefaces.rs`: the fantasy mode's carved capitals and the Imperial Guard's blackletter and
+  block capitals, outlined in straight lines as well, by `examples/outline_fonts.rs` from the fonts
+  in `fonts/`.
 - `src/imperial.rs`: the Warhammer 40,000 mode's frames, icons, marks, echelons and chart looks.
 - `src/symbol.rs`: the fantasy mode's standings, sizes and looks; turns a set of choices into an SVG,
   and a tree of them into a chart.
@@ -100,5 +102,5 @@ deploys it to GitHub Pages (repository Settings, Pages, Source: GitHub Actions).
 - `index.html`: the page.
 
 An unofficial fan-made tool with original artwork; not affiliated with or endorsed by Games Workshop.
-The Imperial Guard is lettered in Velthoven Black by Creacy Studio and Blockletter by Sharkshock,
-both free for personal use.
+The fantasy mode is lettered in Dwarven Stonecraft by rzy/SD. The Imperial Guard is lettered in
+Velthoven Black by Creacy Studio and Blockletter by Sharkshock, both free for personal use.
