@@ -2472,4 +2472,106 @@ mod tests {
         }
         std::fs::write("target/gallery40k.html", html).unwrap();
     }
+
+    /// A livery cuts the field where it says, on a frame of one closed ring and on the frames that are
+    /// not (T7), and hatching is cut to the part it lies over.
+    #[test]
+    fn livery_divides_the_field() {
+        let area = |p: &[(f64, f64)]| (0..p.len()).map(|i| p[i].0 * p[(i + 1) % p.len()].1 - p[(i + 1) % p.len()].0 * p[i].1).sum::<f64>().abs() / 2.0;
+        let cut = |d: &str, id: &str, b: [f64; 4]| -> f64 {
+            let field = rings(d);
+            division(id, b).iter().flat_map(|planes| field.iter().map(|r| area(&planes.iter().fold(r.clone(), |r, &(o, n)| clip(&r, o, n))))).sum()
+        };
+        // the friend box is 150 by 100; a bend a third of its height wide runs from corner to corner
+        let friend = [25.0, 50.0, 175.0, 150.0];
+        for (id, want) in [("perpale", 7500.0), ("perfess", 7500.0), ("quarterly", 7500.0), ("pale", 5000.0), ("fess", 5000.0), ("chief", 5000.0), ("nothing", 0.0)] {
+            let got = cut(imperial::APP6[0].d, id, friend);
+            assert!((got - want).abs() < 0.01, "{id}: {got}");
+        }
+        for id in ["bend", "bendsinister"] {
+            let got = cut(imperial::APP6[0].d, id, friend);
+            assert!((3000.0..6000.0).contains(&got), "{id}: {got}");
+        }
+        // upright lines 8 apart across the box, from x 32 to 168, each its full height
+        let lines = hatching(&rings(imperial::APP6[0].d), (0.0, 1.0), 8.0);
+        assert_eq!(lines.matches('M').count(), 18, "{lines}");
+        assert!(lines.contains("M32,50 L32,150 ") && lines.contains("M168,50 L168,150 "), "{lines}");
+        // the spirits' frame is cut through its closed copy, and the coalition's back plate is a ring of its own
+        assert_eq!(rings(FRAMES.iter().find(|f| f.id == "spirit").unwrap().d).len(), 1);
+        assert_eq!(rings(FRAMES.iter().find(|f| f.id == "coalition").unwrap().d).len(), 2);
+        // every livery on every frame of both modes, alone and stacked, marks out a part of the field in the second
+        // colour, and the hatching over it is drawn
+        let mut looks: Vec<(&Frame, Vec<(&str, &str)>)> = FRAMES.iter().map(|f| (f, vec![("folk", f.id)])).collect();
+        looks.extend(imperial::SERVICES.iter().map(|f| (f, vec![("mode", "40k"), ("folk", f.id)])));
+        looks.extend(imperial::APP6.iter().zip(imperial::STANDINGS).map(|(f, s)| (f, vec![("mode", "40k"), ("style", "app6"), ("standing", s.0)])));
+        for (f, look) in &looks {
+            let pts = points(f.d);
+            let b = pts.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
+            for (id, _) in LIVERIES {
+                assert!(cut(f.d, id, b) > 500.0, "{} {id}", f.id);
+                for stack in ["1", "4"] {
+                    let svg = mark(&[&look[..], &[("livery", id), ("colour2", "#123456"), ("hatch", "crossed"), ("stack", stack)]].concat());
+                    check(&svg);
+                    let n = stack.parse::<usize>().unwrap();
+                    assert_eq!(svg.matches("fill=\"#123456\"").count(), n, "{} {id}", f.id);
+                    assert_eq!(svg.matches("stroke-width=\"1.5\"").count(), n, "{} {id}", f.id);
+                }
+            }
+        }
+    }
+
+    /// `cargo test gallery -- --ignored` also writes target/own-colours.html: every livery, rim, charge
+    /// and hatching on a spread of frames of both modes, the spirits' and the coalition's among them,
+    /// alone and stacked four deep, filled and unfilled, in looks of colour, of black and white, of the
+    /// dark, and of outlines alone.
+    #[test]
+    #[ignore]
+    fn gallery_colours() {
+        let mut html = String::from("<body style='margin:8px;background:#777;display:flex;flex-wrap:wrap;gap:10px;align-items:center'>");
+        let head = |words: &str| format!("<p style='flex-basis:100%;margin:8px 0 0;font:14px sans-serif;color:#fff'>{words}</p>");
+        let tile = |pairs: &[(&str, &str)]| {
+            let m: HashMap<&str, &str> = pairs.iter().copied().chain([("scale", "50")]).collect();
+            let get = |k: &str| m.get(k).copied().unwrap_or("").to_string();
+            let svg = render(&get);
+            check(&svg);
+            dress(&svg, &get)
+        };
+        let fantasy = ["dwarf", "goblin", "giant", "spirit", "coalition", "undead"].map(|f| vec![("folk", f), ("icon", "foot"), ("mod1", "shields"), ("mod2", "veteran")]);
+        let grim = [vec![("folk", "guard")], vec![("folk", "astartes")], vec![("folk", "mechanicus")], vec![("style", "app6"), ("standing", "hostile")], vec![("style", "app6"), ("standing", "unknown")], vec![("style", "app6"), ("standing", "neutral")]]
+            .map(|f| [&f[..], &[("mode", "40k"), ("icon", "mechinf"), ("mod1", "vox"), ("mod2", "veteran")]].concat());
+        let frames: Vec<Vec<(&str, &str)>> = fantasy.into_iter().chain(grim).collect();
+        // every livery, on every frame of the spread: alone and filled, then stacked and unfilled
+        for (id, label) in [("", "None")].iter().chain(LIVERIES) {
+            html += &head(&format!("Livery: {label}"));
+            for f in &frames {
+                html += &tile(&[&f[..], &[("livery", id), ("colour2", "#7a1f1f")]].concat());
+                html += &tile(&[&f[..], &[("livery", id), ("colour2", "#7a1f1f"), ("stack", "4"), ("fill", "none")]].concat());
+            }
+        }
+        // every rim with every hatching, the icon and its marks in a colour of their own, on a dark custom field
+        for rim in ["", "heavy", "double"] {
+            for (hatch, label) in [("", "None")].iter().chain(HATCHES) {
+                html += &head(&format!("Rim: {}; hatching: {label}; a charge in its own colour on a custom field, stacked and expected", if rim.is_empty() { "plain" } else { rim }));
+                for f in &frames {
+                    let more = [("rim", rim), ("hatch", hatch), ("charge", "custom"), ("chargecolour", "#f4ecd8"), ("fill", "custom"), ("colour", "#2a3f7e")];
+                    html += &tile(&[&f[..], &more].concat());
+                    html += &tile(&[&f[..], &more, &[("stack", "4"), ("status", "expected"), ("livery", "chief"), ("command", "1")]].concat());
+                }
+            }
+        }
+        // a few looks of each mode, an outline look among them, its custom colour now the mark's ink
+        let looks = [("", "plain"), ("", "mono"), ("", "ranger"), ("", "forge"), ("40k", "app6mono"), ("40k", "overlay"), ("40k", "night"), ("40k", "krieg")];
+        for (mode, style) in looks {
+            html += &head(&format!("Look: {style}"));
+            for (fill, livery, hatch, rim) in [("custom", "quarterly", "", "double"), ("", "bend", "diagonal", "heavy"), ("none", "perpale", "crossed", ""), ("dark", "pale", "upright", "double"), ("custom", "", "", "")] {
+                for f in frames.iter().filter(|f| f.iter().any(|p| p.0 == "mode") == (mode == "40k")).take(3) {
+                    let more = [("style", style), ("fill", fill), ("colour", "#c9a227"), ("livery", livery), ("colour2", "#1f4f2a"), ("hatch", hatch), ("rim", rim), ("charge", "custom"), ("chargecolour", "#7a1f1f")];
+                    // a look's own entry wins over the frame's style, so the NATO frames are drawn in it too
+                    let pairs: Vec<(&str, &str)> = f.iter().copied().filter(|p| p.0 != "style").chain(more).collect();
+                    html += &tile(&pairs);
+                }
+            }
+        }
+        std::fs::write("target/own-colours.html", html).unwrap();
+    }
 }
