@@ -82,6 +82,15 @@ pub const FILLS: &[(&str, &str)] = &[
 /// what copying a look carries from one unit to another. Every field that dresses a unit is listed here.
 pub const APPEARANCE: &[&str] = &["fill", "colour"];
 
+/// A unit's fields, as a link keeps them, dressed in the look of another's: its own fields but those of
+/// `APPEARANCE`, then those of `from`. So `wear("", unit)` is a unit's look alone, and `wear(unit, "")`
+/// all of it but its look.
+pub fn wear(fields: &str, from: &str) -> String {
+    let look = |f: &&str| APPEARANCE.contains(&f.split('=').next().unwrap_or_default());
+    let own = fields.split('&').filter(|f| !f.is_empty() && !look(f));
+    own.chain(from.split('&').filter(look)).collect::<Vec<_>>().join("&")
+}
+
 /// (id, label) of the letterings every label and title of a chart is written in: the even pen strokes
 /// of a staff chart, or Dwarf capitals carved in stone. Each mode has its own, which a chart can change.
 pub const LETTERINGS: &[(&str, &str)] = &[("military", "Military: even pen strokes"), ("stonecraft", "Dwarven Stonecraft: roughly carved")];
@@ -1486,7 +1495,8 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
 }
 
 /// One step of building a chart: "add" puts a copy of unit `at` last under it, "sibling" puts one
-/// beside it, after it and all that is under it, "cut" removes it with all that is under it, "left"
+/// beside it, after it and all that is under it, "twin" puts a copy of it and all under it there, for
+/// building companies alike, "cut" removes it with all that is under it, "left"
 /// and "right" swap it, and all under it, with its neighbour under the same unit. Returns the unit to
 /// edit next. The top unit stays and stands alone, a full chart takes no more, and anything else that
 /// cannot be done is left undone.
@@ -1502,6 +1512,11 @@ pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usi
         }
         "sibling" if at > 0 && units.len() < MAX_UNITS => {
             units.insert(stop, (depth, units[at].1.clone()));
+            stop
+        }
+        "twin" if at > 0 && units.len() + stop - at <= MAX_UNITS => {
+            let copy = units[at..stop].to_vec();
+            units.splice(stop..stop, copy);
             stop
         }
         "cut" if at > 0 => {
@@ -1949,6 +1964,16 @@ mod tests {
         }
     }
 
+    /// A look passes from one unit to another, and nothing else of it does.
+    #[test]
+    fn looks_are_worn() {
+        let (a, b) = ("folk=elf&fill=custom&name=A%26B&colour=%23ff0000&fillet=1", "fill=dark&folk=orc&colour=%2300ff00");
+        assert_eq!(wear("", a), "fill=custom&colour=%23ff0000");
+        assert_eq!(wear(b, a), "folk=orc&fill=custom&colour=%23ff0000");
+        assert_eq!(wear(a, ""), "folk=elf&name=A%26B&fillet=1");
+        assert_eq!(wear(&wear(a, ""), &wear("", a)), wear(a, a));
+    }
+
     /// A chart is built a step at a time, and a link keeps it whole.
     #[test]
     fn chart_is_built_and_kept() {
@@ -1965,6 +1990,10 @@ mod tests {
         let mut more = units.clone();
         assert_eq!((edit(&mut more, 1, "sibling"), said(&more).as_str()), (3, "0a1b2d1b1c"));
         assert_eq!((edit(&mut more, 2, "sibling"), edit(&mut more, 0, "sibling"), said(&more).as_str()), (3, 0, "0a1b2d2d1b1c"));
+        // a twin is a copy of the unit and all under it, beside it; the top unit has none
+        let mut twins = units.clone();
+        assert_eq!((edit(&mut twins, 1, "twin"), said(&twins).as_str()), (3, "0a1b2d1b2d1c"));
+        assert_eq!((edit(&mut twins, 5, "twin"), edit(&mut twins, 0, "twin"), said(&twins).as_str()), (6, 0, "0a1b2d1b2d1c1c"));
         // a unit moves with all that is under it, and only among the units under the same one
         assert_eq!((edit(&mut units, 1, "right"), said(&units).as_str()), (2, "0a1c1b2d"));
         assert_eq!((edit(&mut units, 2, "right"), said(&units).as_str()), (2, "0a1c1b2d"));
@@ -2001,6 +2030,12 @@ mod tests {
         assert_eq!((full.len(), edit(&mut full, 7, "add"), edit(&mut full, 7, "sibling"), full.len()), (MAX_UNITS, 7, 7, MAX_UNITS));
         assert_eq!((edit(&mut full, 7, "cut"), edit(&mut full, 3, "add"), full.len()), (0, 4, MAX_UNITS));
         assert_eq!((edit(&mut full, 7, "cut"), edit(&mut full, 3, "sibling"), full.len()), (0, 5, MAX_UNITS));
+        // a twin that would not fit whole is not made at all
+        let mut nearly = vec![(1, ()); MAX_UNITS];
+        (nearly[0].0, nearly[MAX_UNITS - 1].0) = (0, 2);
+        assert_eq!((edit(&mut nearly, MAX_UNITS - 2, "twin"), nearly.len()), (MAX_UNITS - 2, MAX_UNITS));
+        nearly.truncate(MAX_UNITS - 1);
+        assert_eq!((edit(&mut nearly, MAX_UNITS - 2, "twin"), nearly.len()), (MAX_UNITS - 1, MAX_UNITS));
     }
 
     /// A chart of `tree` (each unit's depth and fields), every unit with the chart-wide fields `look` as well.
