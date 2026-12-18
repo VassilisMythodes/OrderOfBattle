@@ -18,7 +18,15 @@ use web_sys::{CanvasRenderingContext2d, Document, Element, FormData, HtmlCanvasE
 const LINKS: [&str; 2] = ["", "chart-"];
 
 /// The chart's buttons, by their ids: each id is also what the button asks of `symbol::edit`.
-const BUTTONS: [&str; 5] = ["add", "sibling", "cut", "left", "right"];
+const BUTTONS: [&str; 6] = ["add", "sibling", "twin", "cut", "left", "right"];
+
+/// Where the browser keeps the units kept for reuse, and how many it keeps at most: each is drawn as a
+/// tile whenever they change, and a file of a thousand would keep the page busy.
+const KEPT: &str = "order-of-battle-units";
+const KEEPS: u32 = 100;
+
+/// How many states of the chart Undo can go back through.
+const UNDOS: usize = 50;
 
 /// What a unit of a chart saved as JSON lists the units under it as.
 const UNDER: &str = "subordinates";
@@ -49,6 +57,15 @@ struct Page {
     images: [HtmlImageElement; 2],
     timer: Cell<i32>,
     save: Closure<dyn FnMut()>,
+    /// The look last copied, as a unit's fields have it: the page's own, and never the system's clipboard.
+    copied: RefCell<Option<String>>,
+    /// Which button the one file picker is open for: "chart", "branch" or "kept".
+    asked: Cell<&'static str>,
+    /// The units kept for reuse, each a file as Save unit JSON writes it. The browser keeps them where it
+    /// will; where it will not, they last as long as the page.
+    kept: RefCell<Array>,
+    /// The chart as it stood after each of its last changes, as links, and which of them it stands at now.
+    past: RefCell<(Vec<String>, usize)>,
 }
 
 thread_local! {
@@ -77,6 +94,8 @@ fn main() {
         page.keep();
         page.show();
         page.examples();
+        page.record(&page.now());
+        page.shelve(false);
     });
     on("mark", "input", |page| {
         page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
@@ -113,8 +132,84 @@ fn main() {
             page.later();
         });
     }
-    on("open", "click", |page| page.doc.get_element_by_id("file").unwrap().unchecked_into::<web_sys::HtmlElement>().click());
-    let read = Closure::<dyn FnMut(JsValue)>::new(|text: JsValue| PAGE.with(|page| page.open_json(&text.as_string().unwrap_or_default())));
+    on("copy-look", "click", |page| {
+        *page.copied.borrow_mut() = Some(symbol::wear("", &page.units.borrow()[page.at.get()].1));
+        page.able();
+    });
+    on("paste-look", "click", |page| {
+        let copied = page.copied.borrow().clone();
+        if let Some(look) = copied {
+            page.restyle(&look);
+        }
+    });
+    // the form as it starts is every field's default
+    on("clear-look", "click", |page| {
+        page.form.reset();
+        page.restyle(&query(&page.form));
+    });
+    on("dress-under", "click", |page| page.dress());
+    on("undo", "click", |page| page.walk(true));
+    on("redo", "click", |page| page.walk(false));
+    let doc = PAGE.with(|page| page.doc.clone());
+    hear(&doc, "keydown", |page, event| {
+        let Some(key) = event.dyn_ref::<web_sys::KeyboardEvent>() else { return };
+        // in a field of text or numbers the keys undo the typing, as they do anywhere
+        let typing = key.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.matches("input[type=text], input[type=number], textarea").unwrap_or(false));
+        if typing || key.alt_key() || !(key.ctrl_key() || key.meta_key()) {
+            return;
+        }
+        let back = match key.key().to_lowercase().as_str() {
+            "z" => !key.shift_key(),
+            "y" => false,
+            _ => return,
+        };
+        key.prevent_default();
+        page.walk(back);
+    });
+    // Save unit JSON is pointed at the picked unit as it is clicked, before the browser follows it
+    on("unit-json", "click", |page| page.offer_unit());
+    on("keep-unit", "click", |page| {
+        if page.kept.borrow().length() >= KEEPS {
+            let _ = page.win.alert_with_message(&format!("This page keeps {KEEPS} units at most: forget one to keep another."));
+            return;
+        }
+        let file = {
+            let (units, at) = (page.units.borrow(), page.at.get());
+            page.json(&units[at..branch(&units, at)])
+        };
+        page.kept.borrow().push(&file);
+        page.shelve(true);
+    });
+    let kept = PAGE.with(|page| page.doc.get_element_by_id("kept-units").unwrap());
+    hear(&kept, "click", |page, event| {
+        let Some(button) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else { return };
+        let number = |k: &str| button.get_attribute(k).and_then(|i| i.parse::<u32>().ok());
+        if let Some(i) = number("data-add") {
+            let (file, depth) = (page.kept.borrow().get(i), page.units.borrow()[page.at.get()].0 + 1);
+            page.add(page.units_of(&file, depth));
+        } else if let Some(i) = number("data-forget") {
+            let rest: Array = page.kept.borrow().iter().enumerate().filter(|(j, _)| *j as u32 != i).map(|(_, file)| file).collect();
+            *page.kept.borrow_mut() = rest;
+            page.shelve(true);
+        }
+    });
+    // one file picker serves the three buttons that open a file, and its file goes to the one that asked
+    for (button, asked) in [("open", "chart"), ("add-json", "branch"), ("kept-open", "kept")] {
+        on(button, "click", move |page| {
+            page.asked.set(asked);
+            page.doc.get_element_by_id("file").unwrap().unchecked_into::<web_sys::HtmlElement>().click();
+        });
+    }
+    let read = Closure::<dyn FnMut(JsValue)>::new(|text: JsValue| {
+        PAGE.with(|page| {
+            let text = text.as_string().unwrap_or_default();
+            match page.asked.get() {
+                "branch" => page.graft(&text),
+                "kept" => page.take(&text),
+                _ => page.open_json(&text),
+            }
+        })
+    });
     on("file", "change", move |page| {
         let input: web_sys::HtmlInputElement = page.doc.get_element_by_id("file").unwrap().unchecked_into();
         if let Some(file) = input.files().and_then(|files| files.get(0)) {
@@ -219,6 +314,38 @@ fn on(id: &str, event: &str, act: impl Fn(&Page) + 'static) {
     let heard = Closure::<dyn FnMut()>::new(move || PAGE.with(&act));
     PAGE.with(|page| page.doc.get_element_by_id(id).unwrap().add_event_listener_with_callback(event, heard.as_ref().unchecked_ref()).unwrap());
     heard.forget();
+}
+
+/// Runs `act` with the event whenever `event` reaches `target`: for what needs to know the key pressed,
+/// or which of many buttons was clicked.
+fn hear(target: &web_sys::EventTarget, event: &str, act: impl Fn(&Page, web_sys::Event) + 'static) {
+    let heard = Closure::<dyn FnMut(web_sys::Event)>::new(move |e| PAGE.with(|page| act(page, e)));
+    target.add_event_listener_with_callback(event, heard.as_ref().unchecked_ref()).unwrap();
+    heard.forget();
+}
+
+/// Where the branch of unit `at` ends: all under it follows it, up to the next unit that is no deeper.
+fn branch(units: &[(usize, String)], at: usize) -> usize {
+    (at + 1..units.len()).find(|&j| units[j].0 <= units[at].0).unwrap_or(units.len())
+}
+
+/// A unit's fields read as `render` reads them: its own, else the look's.
+fn reader(fields: &str, look: &str) -> impl Fn(&str) -> String {
+    let (own, look) = (UrlSearchParams::new_with_str(fields).ok(), UrlSearchParams::new_with_str(look).ok());
+    move |k: &str| own.as_ref().and_then(|q| q.get(k)).or_else(|| look.as_ref().and_then(|q| q.get(k))).unwrap_or_default()
+}
+
+/// A file's text read as JSON, or why it is not `what` saved as JSON.
+fn parse(text: &str, what: &str) -> Result<JsValue, String> {
+    JSON::parse(text).map_err(|e| {
+        let why = e.dyn_ref::<js_sys::Error>().map_or(String::new(), |e| String::from(e.message()));
+        format!("This file is not {what} saved as JSON. {why}")
+    })
+}
+
+/// JSON as a file has it: laid out to be read and edited.
+fn pretty(value: &JsValue) -> String {
+    JSON::stringify_with_replacer_and_space(value, &JsValue::NULL, &2.into()).map(String::from).unwrap_or_default()
 }
 
 /// The form as a query string: the shape a unit is kept in, and linked to.
@@ -332,7 +459,15 @@ impl Page {
             image
         });
 
+        // what the browser kept is a stranger's to the page as much as any file: anything but a list is none
+        let stored = win.local_storage().ok().flatten().and_then(|s| s.get_item(KEPT).ok().flatten());
+        let kept = stored.and_then(|text| JSON::parse(&text).ok()).filter(Array::is_array).map_or_else(Array::new, JsCast::unchecked_into);
+
         Page {
+            copied: RefCell::default(),
+            asked: Cell::new("chart"),
+            kept: RefCell::new(kept),
+            past: RefCell::default(),
             units: RefCell::new(symbol::from_link(&link)),
             at: Cell::new(0),
             drawn: RefCell::default(),
@@ -427,9 +562,36 @@ impl Page {
     /// Marks each of the chart's buttons that would do nothing for the picked unit: it is dimmed, and a
     /// screen reader calls it unavailable. It still takes the keyboard, so nobody's place is lost.
     fn able(&self) {
-        for what in BUTTONS {
-            self.doc.get_element_by_id(what).unwrap().set_attribute("aria-disabled", if self.idle(what) { "true" } else { "false" }).unwrap();
+        let (units, at, past) = (self.units.borrow(), self.at.get(), self.past.borrow());
+        let others = [("paste-look", self.copied.borrow().is_none()), ("dress-under", branch(&units, at) == at + 1), ("undo", past.1 == 0), ("redo", past.1 + 1 >= past.0.len())];
+        for (what, idle) in BUTTONS.map(|what| (what, self.idle(what))).into_iter().chain(others) {
+            self.doc.get_element_by_id(what).unwrap().set_attribute("aria-disabled", if idle { "true" } else { "false" }).unwrap();
         }
+    }
+
+    /// Dresses the picked unit in a look, as a unit's fields hold it, and draws it so. The form is set by
+    /// the page, which no field hears, so the unit is read back from it and drawn here.
+    fn restyle(&self, look: &str) {
+        let at = self.at.get();
+        let fields = symbol::wear(&self.units.borrow()[at].1, look);
+        self.units.borrow_mut()[at].1 = fields;
+        self.pick(at);
+        self.draw();
+        self.later();
+    }
+
+    /// Dresses every unit under the picked one in its look, once: a change to it later reaches none of them.
+    fn dress(&self) {
+        let at = self.at.get();
+        {
+            let mut units = self.units.borrow_mut();
+            let (look, end) = (symbol::wear("", &units[at].1), branch(&units, at));
+            for unit in &mut units[at + 1..end] {
+                unit.1 = symbol::wear(&unit.1, &look);
+            }
+        }
+        self.draw();
+        self.later();
     }
 
     /// Brings the picked unit into sight when the chart is wider or taller than the sheet it lies on.
@@ -475,19 +637,31 @@ impl Page {
     fn keep(&self) {
         let drawn = self.drawn.borrow();
         self.export(1, &drawn.0, &drawn.1);
-        let link = self.doc.get_element_by_id("chart-json").unwrap();
-        link.set_attribute("href", &format!("data:application/json;charset=utf-8,{}", String::from(js_sys::encode_uri_component(&self.json())))).unwrap();
-        link.set_attribute("download", &format!("{}.json", drawn.1)).unwrap();
+        self.offer("chart-json", &self.json(&self.units.borrow()), &drawn.1);
+        self.offer_unit();
     }
 
-    /// The chart as a JSON file to edit and share: its mode, its look, and the top unit, each unit
-    /// holding the units under it as its subordinates.
-    fn json(&self) -> String {
-        let units = self.units.borrow();
+    /// Points a download link at a JSON file.
+    fn offer(&self, id: &str, file: &JsValue, name: &str) {
+        let link = self.doc.get_element_by_id(id).unwrap();
+        link.set_attribute("href", &format!("data:application/json;charset=utf-8,{}", String::from(js_sys::encode_uri_component(&pretty(file))))).unwrap();
+        link.set_attribute("download", &format!("{name}.json")).unwrap();
+    }
+
+    /// Points Save unit JSON at the picked unit and all under it, a chart's file of its own.
+    fn offer_unit(&self) {
+        let (units, at) = (self.units.borrow(), self.at.get());
+        let name = symbol::slug(&symbol::describe(&reader(&units[at].1, &query(&self.look))));
+        self.offer("unit-json", &self.json(&units[at..branch(&units, at)]), &name);
+    }
+
+    /// Units as a JSON file to edit and share, the whole chart or a branch of it: its mode, its look, and
+    /// the first unit, each unit holding the units under it as its subordinates.
+    fn json(&self, units: &[(usize, String)]) -> Object {
         let ticks = boxes(&self.form);
         let objects: Vec<Object> = units.iter().map(|u| object(&u.1, &ticks)).collect();
         for i in 1..units.len() {
-            let up = &objects[symbol::over(&units, i).unwrap_or(0)];
+            let up = &objects[symbol::over(units, i).unwrap_or(0)];
             let mut under = Reflect::get(up, &UNDER.into()).unwrap();
             if under.is_undefined() {
                 under = Array::new().into();
@@ -499,15 +673,12 @@ impl Page {
         Reflect::set(&file, &"mode".into(), &(if self.grim { "40k" } else { "fantasy" }).into()).unwrap();
         Reflect::set(&file, &"look".into(), &object(&query(&self.look), &boxes(&self.look))).unwrap();
         Reflect::set(&file, &"unit".into(), &objects[0]).unwrap();
-        JSON::stringify_with_replacer_and_space(&file, &JsValue::NULL, &2.into()).map(String::from).unwrap_or_default()
+        file
     }
 
     /// The link of a chart saved as JSON, in the mode the file names, or why the file holds no chart.
     fn link(&self, text: &str) -> Result<String, String> {
-        let file = JSON::parse(text).map_err(|e| {
-            let why = e.dyn_ref::<js_sys::Error>().map_or(String::new(), |e| String::from(e.message()));
-            format!("This file is not a chart saved as JSON. {why}")
-        })?;
+        let file = parse(text, "a chart")?;
         let get = |key: &str| if file.is_object() { Reflect::get(&file, &key.into()).unwrap_or_default() } else { JsValue::UNDEFINED };
         let mut units = vec![];
         flatten(&get("unit"), &self.form, 0, &mut units);
@@ -533,6 +704,170 @@ impl Page {
         if self.win.history().unwrap().push_state_with_url(&JsValue::NULL, "", Some(&url)).is_ok() {
             let _ = self.win.location().reload();
         }
+    }
+
+    /// The units of a file saved as JSON, its unit first at `depth`, or why the file gives this chart none.
+    /// A unit of the other mode would not draw as it was made, and is turned away.
+    fn units_of(&self, file: &JsValue, depth: usize) -> Result<Vec<(usize, String)>, String> {
+        let get = |key: &str| Reflect::get(file, &key.into()).unwrap_or_default();
+        let mut units = vec![];
+        flatten(&get("unit"), &self.form, depth, &mut units);
+        if units.is_empty() {
+            return Err("This file is not a unit saved as JSON: it has no \"unit\" object.".into());
+        }
+        if (get("mode") == "40k") != self.grim {
+            let there = if self.grim { "the fantasy mode" } else { "the Warhammer 40,000 mode" };
+            return Err(format!("This file's units are of the other mode: open {there} to add them to a chart."));
+        }
+        Ok(units)
+    }
+
+    /// Adds a unit and all under it, last under the picked unit, and picks it to edit: each passes through
+    /// the form, as a link's units do. A chart takes none of them if it cannot take them all.
+    fn add(&self, new: Result<Vec<(usize, String)>, String>) {
+        let room = symbol::MAX_UNITS.saturating_sub(self.units.borrow().len());
+        let new = new.and_then(|new| {
+            if new.len() <= room {
+                return Ok(new);
+            }
+            Err(format!("A chart holds {} units at most. This one has room for {room} more, and these are {}.", symbol::MAX_UNITS, new.len()))
+        });
+        let new = match new {
+            Ok(new) => new,
+            Err(why) => {
+                let _ = self.win.alert_with_message(&why);
+                return;
+            }
+        };
+        let (stop, more) = (branch(&self.units.borrow(), self.at.get()), new.len());
+        self.units.borrow_mut().splice(stop..stop, new);
+        for i in (stop..stop + more).rev() {
+            self.pick(i);
+        }
+        self.draw();
+        self.show();
+        self.later();
+    }
+
+    /// Adds the unit of a file saved as JSON, and all under it, under the picked unit.
+    fn graft(&self, text: &str) {
+        let depth = self.units.borrow()[self.at.get()].0 + 1;
+        self.add(parse(text, "a unit").and_then(|file| self.units_of(&file, depth)));
+    }
+
+    /// Keeps the units of a file: one that Save kept units wrote, or one unit's file. What is kept
+    /// already is not kept twice.
+    fn take(&self, text: &str) {
+        let file = match parse(text, "a unit") {
+            Ok(file) => file,
+            Err(why) => {
+                let _ = self.win.alert_with_message(&why);
+                return;
+            }
+        };
+        let files: Array = if Array::is_array(&file) { file.unchecked_into() } else { Array::of1(&file) };
+        let kept = self.kept.borrow();
+        let mut have: Vec<String> = kept.iter().map(|k| pretty(&k)).collect();
+        let before = kept.length();
+        for file in files.iter() {
+            let unit = Reflect::get(&file, &"unit".into()).unwrap_or_default();
+            let text = pretty(&file);
+            if unit.is_object() && !Array::is_array(&unit) && !have.contains(&text) && kept.length() < KEEPS {
+                kept.push(&file);
+                have.push(text);
+            }
+        }
+        if kept.length() == before {
+            let _ = self.win.alert_with_message(&format!("This file holds no unit to keep that is not kept already, or this page keeps {KEEPS} units already."));
+            return;
+        }
+        drop(kept);
+        self.shelve(true);
+    }
+
+    /// Keeps the kept units in the browser, if asked and if it will, and shows them: a tile for each of
+    /// this mode's, drawn as it would be added to the chart now, and the file of them all.
+    fn shelve(&self, store: bool) {
+        let kept = self.kept.borrow();
+        if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
+            // a browser without room for them keeps them only while the page is open, which is worth knowing
+            if storage.set_item(KEPT, &JSON::stringify(&kept).map(String::from).unwrap_or_default()).is_err() {
+                let _ = self.win.alert_with_message("This browser has no room to keep the units: they are kept until the page closes. Save kept units writes them to a file.");
+            }
+        }
+        let look = query(&self.look);
+        let mut html = String::new();
+        for (i, file) in kept.iter().enumerate() {
+            let get = |key: &str| Reflect::get(&file, &key.into()).unwrap_or_default();
+            let unit = get("unit");
+            if (get("mode") == "40k") != self.grim || !unit.is_object() {
+                continue;
+            }
+            let get = reader(&fields(&unit, &self.form), &look);
+            let svg = symbol::render(&get).replacen("<svg ", &format!("<svg aria-hidden=\"true\" style=\"background:{}\" ", symbol::paper(&get)), 1);
+            let name = symbol::esc(&symbol::describe(&get));
+            let _ = write!(
+                html,
+                "<span>{svg}<span>{name}</span><span><button type=\"button\" data-add=\"{i}\" aria-label=\"Add {name} under the picked unit\">Add</button><button type=\"button\" data-forget=\"{i}\" aria-label=\"Forget {name}\">Forget</button></span></span>"
+            );
+        }
+        self.doc.get_element_by_id("kept-units").unwrap().set_inner_html(&html);
+        self.offer("kept-json", &kept, "kept-units");
+    }
+
+    /// The chart as one link: the look's fields and every unit's, as the address keeps it, unpacked.
+    fn now(&self) -> String {
+        format!("{}&{}", query(&self.look), symbol::to_link(&self.units.borrow()))
+    }
+
+    /// Notes the chart as it stands, for Undo to come back to, unless that is how it stood last. A change
+    /// made after an undo leaves nothing to redo.
+    fn record(&self, link: &str) {
+        let mut past = self.past.borrow_mut();
+        let (links, at) = &mut *past;
+        if links.get(*at).map(String::as_str) != Some(link) {
+            links.truncate(*at + 1);
+            links.push(link.into());
+            if links.len() > UNDOS {
+                links.remove(0);
+            }
+            *at = links.len() - 1;
+        }
+    }
+
+    /// Undo, or Redo: brings the chart back as it stood before its last change, or after it.
+    fn walk(&self, back: bool) {
+        // a change still waiting to be noted is noted first, so that it is the one taken back
+        self.win.clear_timeout_with_handle(self.timer.get());
+        self.save();
+        let link = {
+            let mut past = self.past.borrow_mut();
+            let (links, at) = &mut *past;
+            let Some(to) = (if back { at.checked_sub(1) } else { Some(*at + 1).filter(|&to| to < links.len()) }) else { return };
+            *at = to;
+            links[to].clone()
+        };
+        // as a link opens: the head is the look's fields and the top unit's
+        let mut units = symbol::from_link(&link);
+        // the limits on the chart's size share the look's form but belong to the screen, and stay as they are
+        let limits = LIMITS.map(|id| self.doc.get_element_by_id(id).unwrap().unchecked_into::<web_sys::HtmlInputElement>());
+        let values = limits.each_ref().map(|field| field.value());
+        fill(&self.look, &units[0].1);
+        for (field, value) in limits.iter().zip(values) {
+            field.set_value(&value);
+        }
+        if let Ok(own) = UrlSearchParams::new_with_str(&units[0].1) {
+            for field in query(&self.look).split('&') {
+                own.delete(field.split('=').next().unwrap_or_default());
+            }
+            units[0].1 = own.to_string().into();
+        }
+        let at = self.at.get().min(units.len() - 1);
+        *self.units.borrow_mut() = units;
+        self.pick(at);
+        self.draw();
+        self.show();
+        self.address(&self.now());
     }
 
     /// Lists the example charts of this mode at the head of the page: each a link to its chart, which
@@ -576,7 +911,15 @@ impl Page {
     }
 
     fn save(&self) {
-        let url = format!("#{}", symbol::pack(&format!("{}&{}", query(&self.look), symbol::to_link(&self.units.borrow()))));
+        let link = self.now();
+        self.record(&link);
+        self.address(&link);
+        self.able();
+    }
+
+    /// Writes the chart's link to the address bar, and points the chart's downloads at it.
+    fn address(&self, link: &str) {
+        let url = format!("#{}", symbol::pack(link));
         let _ = self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
         self.keep();
     }
