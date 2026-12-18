@@ -335,7 +335,7 @@ Each is tagged **core** (do first), **next**, **later**, or **ask** (only on the
   Read ahead of `lettering` where `render` makes its canvas, and only there: `legend`, `key` and
   `chart` call `hand()` with the top unit's fields for the key and the title, and those stay in the
   chart's lettering. Not named `lettering`: T1.
-- **W6. Long names on two lines** · next. `halve` already breaks text at its most even space. A name
+- **W6. Long names on two lines** · next · look field `wrap` (a tick box, off by default). `halve` already breaks text at its most even space. A name
   over a set width takes two lines, which narrows wide charts; the label fields can then take
   `MAX_TEXT` (48) letters instead of 40. Off by default, or it moves the examples: T9.
 - **W7. Less on the chart** · later. Further choices in `DISPLAYS`: names and strengths only; no
@@ -630,6 +630,18 @@ same digits, and opening a link turns each such reference found there back into 
 not found stays a reference, which draws as nothing: the gap a stranger's link opens with. Units in
 the page's memory, a JSON file and the key hold the picture itself. `tests::check` lets an `<image>`
 through only as `render` writes one.
+
+**The device engine's interface**, as E0 writes it in `src/own.rs` and E1 and E2 use it:
+`MAX_POINTS` (150), `MAX_SUBPATHS` (12) and `MAX_LETTERS` (1200), the caps of H1;
+`parse(d, w, h) -> (String, String)`, a device as a field holds it, read as H1 says and fitted with
+its shape kept into a box `w` by `h` centred on (0, 0), as its closed subpaths, which are solid, and
+its open ones, which are strokes, each a path that `Canvas::place` reads, and both empty when
+nothing could be read (a picture, or a `picture:` reference, reads as nothing);
+`import(d) -> Result<String, String>`, the `d` of an SVG path as other programs write it made a
+device that fits a field, or a sentence saying why not; and
+`trace(rgba, width, height) -> Result<String, String>`, a picture's pixels, four bytes each, row by
+row, dark shapes on a light ground, traced into a device that fits a field, or why not. What
+`import` and `trace` write uses whole numbers from 0 to 99, so that 150 points fit 1200 letters.
 - [ ] Wave 1: A Colours
 - [ ] Wave 1: R Reuse
 - [ ] Wave 1 reviewed; shown to the user
