@@ -608,8 +608,28 @@ Considered and left out, so that nobody proposes them afresh. Each can come back
 
 Tick as each lands, with the commit.
 
-- [ ] Decisions put to the user (section 7), and the answers written here
-- [ ] Foundation F1 to F8
+- [x] Decisions put to the user (section 7), and the answers written here. Asked 2026-12-18:
+  1, pictures too; 2, waves 1 to 3, then wave 4, and lane L is not run; 3, one new small example in
+  each mode, the present ones left as they are; 4, two agents at once. P1 is built in wave 3, its
+  drawing by E1 and its page side by E2, both to the contract below, so that it costs no wave of its
+  own. Examples carry no pictures.
+- [x] Foundation F1 to F8: the commit "Foundation: hosts for every picker, a canvas ink that may
+  borrow, the hex check shared, a fieldset for making a unit one's own". The G2 copies are in the
+  orchestrating session's scratchpad, `baseline/`.
+
+**Pictures (P1), as wave 3 builds them.** A picture is worn where a device is: the fields `emblem`,
+`badge` and the look's `crestown` each hold a device path or a picture. A picture is
+`data:image/png;base64,`, `data:image/jpeg;base64,` or `data:image/webp;base64,` and base64 letters
+(`A-Z a-z 0-9 + /`, then at most two `=`), 65,536 characters at most in all; `symbol::picture` is the
+one check. `render` and `decorate` draw it as one `<image>` with that `href` in the box the device
+would fill, `preserveAspectRatio="xMidYMid meet"`, and anything else that starts with `data:` as
+nothing, as an empty field. The page shrinks a picture on its way in to 160 pixels on its longest
+side or less, and never writes one into the address: `save` writes `picture:` and 16 hex digits of
+a hash in its place and keeps the picture in localStorage under `order-of-battle-picture-` and the
+same digits, and opening a link turns each such reference found there back into its picture. One
+not found stays a reference, which draws as nothing: the gap a stranger's link opens with. Units in
+the page's memory, a JSON file and the key hold the picture itself. `tests::check` lets an `<image>`
+through only as `render` writes one.
 - [ ] Wave 1: A Colours
 - [ ] Wave 1: R Reuse
 - [ ] Wave 1 reviewed; shown to the user

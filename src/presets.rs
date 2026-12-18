@@ -260,6 +260,19 @@ mod tests {
         assert!(wrong.is_empty(), "examples that do not add up:\n{}", wrong.join("\n"));
     }
 
+    /// Every pick-one field of both modes has its control on the page, which fills them all as it opens: a
+    /// list of that name, or a picker of tiles with that id. A table with neither would stop the page dead.
+    #[test]
+    fn every_choice_has_a_host() {
+        let page = [form("mark"), form("look")].concat();
+        for mode in ["", "40k"] {
+            for (name, _) in choices(mode) {
+                let host = page.iter().any(|(n, tag)| *n == name && (tag.starts_with("select") || attr(tag, "class") == Some("tiles")));
+                assert!(host, "{mode:?} {name}: the page has no <select name=\"{name}\"> and no tiles with that id");
+            }
+        }
+    }
+
     /// `cargo test gallery -- --ignored` also writes every example, as Save chart SVG would, to
     /// target/examples/, to look over after changing the layout, the key or an example.
     #[test]

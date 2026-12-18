@@ -338,8 +338,9 @@ impl Page {
         self.at.set(i);
         let mut units = self.units.borrow_mut();
         fill(&self.form, &units[i].1);
-        // the group that holds the unit's own type opens, and the one open before closes
-        if let Ok(Some(group)) = self.form.query_selector("details:has(:checked)") {
+        // the group that holds the unit's own type opens, and the one open before closes; only the unit
+        // types' groups, as anything else that folds up holds ticks and chosen options of its own
+        if let Ok(Some(group)) = self.form.query_selector("#icon details:has(:checked)") {
             group.set_attribute("open", "").unwrap();
         }
         // the form does not take every field just as a link may have it, and its reading is the one that is drawn

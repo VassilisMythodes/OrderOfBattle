@@ -78,6 +78,10 @@ pub const FILLS: &[(&str, &str)] = &[
     ("custom", "Custom colour"),
 ];
 
+/// The fields that are a unit's look, as against what it is, what it is called and where it stands:
+/// what copying a look carries from one unit to another. Every field that dresses a unit is listed here.
+pub const APPEARANCE: &[&str] = &["fill", "colour"];
+
 /// (id, label) of the letterings every label and title of a chart is written in: the even pen strokes
 /// of a staff chart, or Dwarf capitals carved in stone. Each mode has its own, which a chart can change.
 pub const LETTERINGS: &[(&str, &str)] = &[("military", "Military: even pen strokes"), ("stonecraft", "Dwarven Stonecraft: roughly carved")];
@@ -271,6 +275,26 @@ pub fn esc(s: &str) -> String {
     clean.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+/// A colour as a field gives it, if it is one: `#` and six hex digits. Nothing else that a link or a
+/// file puts in a colour field reaches the drawing, where it could break out of its attribute.
+fn hex(c: &str) -> Option<&str> {
+    (c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())).then_some(c)
+}
+
+/// The most a picture a unit wears may take, in characters. The page shrinks every picture to 160
+/// pixels on its longest side, which takes a small part of this.
+pub const MAX_PICTURE: usize = 65_536;
+
+/// A picture as a field gives it, if it is one: a PNG, JPEG or WebP data URL in base64, no longer than
+/// `MAX_PICTURE`. Nothing else reaches an `<image>`, where it could break out of its attribute, or
+/// send the browser off to fetch something from elsewhere whenever the chart is looked at.
+pub fn picture(v: &str) -> Option<&str> {
+    let body = ["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,"].iter().find_map(|p| v.strip_prefix(p))?;
+    let data = body.trim_end_matches('=');
+    let base64 = !data.is_empty() && body.len() - data.len() <= 2 && data.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/');
+    (base64 && v.len() <= MAX_PICTURE).then_some(v)
+}
+
 /// The mark in words, e.g. "Dwarf, Warriors (foot), II Regiment, Ironguard".
 pub fn describe(get: &dyn Fn(&str) -> String) -> String {
     let all = choices(&get("mode"));
@@ -398,16 +422,18 @@ fn tips(pts: &[(f64, f64)], width: f64) -> impl Iterator<Item = (f64, f64)> + '_
     })
 }
 
-struct Canvas {
+/// A drawing under way. Its ink may be a colour a unit's field gives, so it lives no longer than the
+/// fields it was read from.
+struct Canvas<'a> {
     out: String,
     /// Bounding box of everything drawn so far: left, top, right, bottom.
     bb: [f64; 4],
-    ink: &'static str,
+    ink: &'a str,
     /// How its lettering is drawn.
     hand: Hand,
 }
 
-impl Canvas {
+impl Canvas<'_> {
     /// Scales path `d` by `s`, moves it by (tx, ty) and grows the bounding box by `pad` around it.
     fn place(&mut self, d: &str, s: f64, tx: f64, ty: f64, pad: f64) -> String {
         let mut out = String::new();
@@ -525,14 +551,13 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     let tones = look.tones[rank];
     // a look in one colour has nothing to tell the standings apart by, so an unfilled mark keeps its ink
     let (base, mono) = (look.ink, look.tones.iter().all(|t| *t == look.tones[0]));
-    let custom = get("colour");
-    let is_hex = custom.len() == 7 && custom.starts_with('#') && custom[1..].bytes().all(|b| b.is_ascii_hexdigit());
-    let (fill, ink) = match get("fill").as_str() {
+    let colour = get("colour");
+    let (fill, ink) = match (get("fill").as_str(), hex(&colour)) {
         _ if look.outline => ("none", tones[2]),
-        "none" => ("none", if mono { base } else { tones[2] }),
-        "custom" if is_hex => (custom.as_str(), base),
-        "medium" => (tones[1], base),
-        "dark" => (tones[2], base),
+        ("none", _) => ("none", if mono { base } else { tones[2] }),
+        ("custom", Some(custom)) => (custom, base),
+        ("medium", _) => (tones[1], base),
+        ("dark", _) => (tones[2], base),
         _ => (tones[0], base),
     };
 
@@ -853,7 +878,7 @@ fn wire(d: &str, colour: &str, pattern: &str, paper: &str) -> String {
 /// above it, a motto and the marking again below it, a border round all of that, and a seal on the
 /// border's foot. Each is set clear of all that is drawn before it. Returns the paper to leave round
 /// it all: a little outside a border, a margin where there is none.
-fn decorate(c: &mut Canvas, get: &dyn Fn(&str) -> String, s: &Style) -> f64 {
+fn decorate(c: &mut Canvas<'_>, get: &dyn Fn(&str) -> String, s: &Style) -> f64 {
     let mid = (c.bb[0] + c.bb[2]) / 2.0;
     let (mut top, mut low, ink, hand) = (c.bb[1], c.bb[3], c.ink, c.hand);
     let written = |key: &str| Some(get(key)).filter(|t| !set(t, hand).0.is_empty());
@@ -1212,7 +1237,7 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, items: &[Item], wide: f6
     let runs = |t: &str| wrap(t, &|run| run.chars().count() as f64, MAX_TEXT as f64);
     let space = (set("A A", hand).1 - 2.0 * set("A", hand).1) * 20.0 / 6.0;
     let width = |t: &str| runs(t).iter().map(|run| set(run, hand).1 * 20.0 / 6.0 + space).sum::<f64>() - space;
-    let write = |c: &mut Canvas, t: &str, x: f64, y: f64, anchor: f64| {
+    let write = |c: &mut Canvas<'_>, t: &str, x: f64, y: f64, anchor: f64| {
         let mut at = x - width(t) * (1.0 - anchor) / 2.0;
         for run in runs(t) {
             c.text(&run, at, y, 20.0, 1.0);
@@ -1816,6 +1841,12 @@ mod tests {
         assert!(!svg.contains("<script") && svg.contains("&lt;script&gt;"), "{svg}");
         assert!(!svg.chars().any(|c| c.is_control() || c == '\u{fffe}'), "XML cannot carry these: {svg:?}");
         assert!(vb[2] < 2000.0, "text is capped: {vb:?}");
+        // a picture is an image's data URL in base64, and nothing else passes for one
+        assert!(picture("data:image/png;base64,iVBORw0KGgo=").is_some() && picture("data:image/webp;base64,UklGRg").is_some());
+        let long = format!("data:image/png;base64,{}", "A".repeat(MAX_PICTURE));
+        for bad in ["data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,\"/><script>", "https://example.com/a.png", "data:image/png;base64,", "data:image/png;base64,QUJD===", "data:image/png,iVBOR", &long] {
+            assert!(picture(bad).is_none(), "{bad:.60}");
+        }
     }
 
     /// A chart of 15 units over 3 levels, in looks that stretch their marks every way. No mark comes
