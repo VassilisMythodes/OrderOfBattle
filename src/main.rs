@@ -200,6 +200,20 @@ fn flatten(unit: &JsValue, form: &HtmlFormElement, depth: usize, units: &mut Vec
     }
 }
 
+/// Offers the colours of their own that the chart's units wear in every colour well again, as the
+/// swatches of `<datalist id="colours">`, each once. A browser that shows no swatches simply has none.
+fn swatches(doc: &Document, units: &[symbol::Unit]) {
+    let mut seen: Vec<String> = vec![];
+    for colour in units.iter().flat_map(|u| symbol::worn(u.1)) {
+        if !seen.contains(&colour) {
+            seen.push(colour);
+        }
+    }
+    if let Some(list) = doc.get_element_by_id("colours") {
+        list.set_inner_html(&seen.iter().map(|c| format!("<option value=\"{c}\">")).collect::<String>());
+    }
+}
+
 /// Runs `act` whenever `event` reaches the element with this id.
 fn on(id: &str, event: &str, act: impl Fn(&Page) + 'static) {
     let heard = Closure::<dyn FnMut()>::new(move || PAGE.with(&act));
@@ -397,6 +411,7 @@ impl Page {
         let problems: String = symbol::checks(&list).iter().map(|p| format!("<li>{}</li>", symbol::esc(p))).collect();
         let heading = "<p>What does not add up, as the fields state it:</p>";
         self.doc.get_element_by_id("checks").unwrap().set_inner_html(&if problems.is_empty() { String::new() } else { format!("{heading}<ul>{problems}</ul>") });
+        swatches(&self.doc, &list);
         *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(&list)));
         self.able();
     }

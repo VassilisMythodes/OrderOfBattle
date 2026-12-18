@@ -74,6 +74,10 @@ input[type=color] { padding: 2px; }
 ::placeholder { color: var(--dim); opacity: 1; }
 /* the colour well only matters, and only shows, while Colour is set to Custom colour */
 form:not(:has(select[name=fill] option[value=custom]:checked)) .custom { display: none; }
+/* so do the charge's colour while the icon has a colour of its own, and the second colour while a livery is picked */
+form:not(:has(select[name=charge] option[value=custom]:checked)) .charge { display: none; }
+form:not(:has(#livery input:not([value=""]):checked)) .livery { display: none; }
+#own-colours > * + * { margin-top: 14px; }
 .checks { display: flex; flex-wrap: wrap; gap: 10px 24px; }
 .checks label { display: flex; align-items: center; gap: 8px; }
 input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--fg); }
@@ -230,12 +234,27 @@ html:not(.grim) .grim-only { display: none; }
     </fieldset>
 
     <label>Colour <select name="fill"></select></label>
-    <label class="custom">Custom colour <input type="color" name="colour" value="#c9a227"></label>
+    <label class="custom">Custom colour <input type="color" name="colour" value="#c9a227" list="colours"></label>
     <label>Export size, percent <input type="number" name="scale" value="100" min="10" max="800" step="10"></label>
 
     <fieldset>
       <legend>Make it your own</legend>
-      <details id="own-colours"><summary>Colours: livery, charge and rim</summary></details>
+      <details id="own-colours"><summary>Colours: livery, charge and rim</summary>
+        <div class="grid">
+          <label><span data-g="Icon and markings drawn in">Icon and marks drawn in</span> <select name="charge"><option value="">The mark's own ink</option></select></label>
+          <label class="charge">Their colour <input type="color" name="chargecolour" value="#f4ecd8" list="colours"></label>
+          <label>Rim <select name="rim"><option value="">Plain line</option></select></label>
+          <label>Hatching <select name="hatch"><option value="">None</option></select></label>
+          <label class="livery">Second colour <input type="color" name="colour2" value="#7a1f1f" list="colours"></label>
+          <label>What its colours stand for <input type="text" name="colourname" maxlength="24" placeholder="e.g. Clan Ironhand" data-g="e.g. 2nd Company"></label>
+        </div>
+        <fieldset>
+          <legend>Livery: the field divided, the part marked out in the second colour</legend>
+          <div id="livery" class="tiles"><label><input type="radio" name="livery" value="" checked><span class="none" aria-hidden="true">&mdash;</span><span>None</span></label></div>
+        </fieldset>
+        <!-- the colours the chart already wears, offered again by every colour well: the page fills it at each draw -->
+        <datalist id="colours"></datalist>
+      </details>
       <details id="own-words"><summary>Words: its own number, echelon, motto and lettering</summary></details>
       <details id="own-heraldry"><summary>Heraldry: its own icon, badge and honours</summary></details>
       <details id="own-pad"><summary>Drawing pad: cut a mark of your own</summary></details>

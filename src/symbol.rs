@@ -80,7 +80,31 @@ pub const FILLS: &[(&str, &str)] = &[
 
 /// The fields that are a unit's look, as against what it is, what it is called and where it stands:
 /// what copying a look carries from one unit to another. Every field that dresses a unit is listed here.
-pub const APPEARANCE: &[&str] = &["fill", "colour"];
+pub const APPEARANCE: &[&str] = &["fill", "colour", "charge", "chargecolour", "livery", "colour2", "rim", "hatch", "colourname"];
+
+/// (id, label) of what the icon, the marks inside the frame and the inscription are drawn in; the page
+/// lists the first, the mark's own ink, itself, with no id.
+pub const CHARGES: &[(&str, &str)] = &[("custom", "A colour of its own")];
+
+/// (id, label) of the ways a unit's field is divided, the part each marks out in its second colour: the
+/// livery of a Space Marine Chapter or a Dwarf clan. The page shows a None tile of its own ahead of them.
+pub const LIVERIES: &[(&str, &str)] = &[
+    ("perpale", "Halved, left and right"),
+    ("perfess", "Halved, top and bottom"),
+    ("quarterly", "Quartered"),
+    ("bend", "A bend"),
+    ("bendsinister", "A bend the other way"),
+    ("pale", "A stripe down the middle"),
+    ("fess", "A bar across"),
+    ("chief", "The top third"),
+];
+
+/// (id, label) of the weights of a frame's outline; the page lists the first, the plain line, itself.
+pub const RIMS: &[(&str, &str)] = &[("heavy", "Heavy"), ("double", "Double")];
+
+/// (id, label) of the hatchings laid over a field, or over the part a livery marks out: for the looks in
+/// black and white, where colour tells nothing apart. The page lists the first, none, itself.
+pub const HATCHES: &[(&str, &str)] = &[("diagonal", "Diagonal"), ("crossed", "Crossed"), ("upright", "Upright")];
 
 /// (id, label) of the letterings every label and title of a chart is written in: the even pen strokes
 /// of a staff chart, or Dwarf capitals carved in stone. Each mode has its own, which a chart can change.
@@ -250,6 +274,10 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
         ("lettering", kit.letterings.to_vec()),
         ("relation", RELATIONS.to_vec()),
         ("display", DISPLAYS.to_vec()),
+        ("charge", CHARGES.to_vec()),
+        ("livery", LIVERIES.to_vec()),
+        ("rim", RIMS.to_vec()),
+        ("hatch", HATCHES.to_vec()),
     ];
     // the fantasy folk keep their own frames in every look
     if mode == "40k" {
@@ -279,6 +307,13 @@ pub fn esc(s: &str) -> String {
 /// file puts in a colour field reaches the drawing, where it could break out of its attribute.
 fn hex(c: &str) -> Option<&str> {
     (c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())).then_some(c)
+}
+
+/// The colours of its own a unit wears, in lower case, each only while the choice that calls for it is
+/// made: a colour well always sends a colour, so that one is set says nothing.
+pub fn worn(get: &dyn Fn(&str) -> String) -> Vec<String> {
+    let on = [get("fill") == "custom", LIVERIES.iter().any(|l| l.0 == get("livery")), get("charge") == "custom"];
+    ["colour", "colour2", "chargecolour"].into_iter().zip(on).filter(|w| w.1).filter_map(|w| hex(&get(w.0)).map(str::to_lowercase)).collect()
 }
 
 /// The most a picture a unit wears may take, in characters. The page shrinks every picture to 160
@@ -422,6 +457,87 @@ fn tips(pts: &[(f64, f64)], width: f64) -> impl Iterator<Item = (f64, f64)> + '_
     })
 }
 
+/// The closed outlines a frame is filled through: each of its subpaths, an open one as closed as a fill
+/// closes it, or for a frame cut with gaps, as the spirits' is, the whole of it closed across them.
+fn rings(d: &str) -> Vec<Vec<(f64, f64)>> {
+    if d.contains('Z') {
+        d.split('M').filter(|s| !s.trim().is_empty()).map(|s| points(&format!("M{s}"))).collect()
+    } else {
+        vec![points(d)]
+    }
+}
+
+/// The part of the closed outline `ring` on the side of the line through `o` that `n` points to. A
+/// concave outline may come back with bridges of no width along the cut, which paint nothing.
+fn clip(ring: &[(f64, f64)], o: (f64, f64), n: (f64, f64)) -> Vec<(f64, f64)> {
+    let side = |p: (f64, f64)| (p.0 - o.0) * n.0 + (p.1 - o.1) * n.1;
+    let mut out = vec![];
+    for (i, &a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        let (sa, sb) = (side(a), side(b));
+        if sa >= 0.0 {
+            out.push(a);
+        }
+        if (sa >= 0.0) != (sb >= 0.0) {
+            let t = sa / (sa - sb);
+            out.push((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t));
+        }
+    }
+    out
+}
+
+/// The parts of a field that livery `id` gives its second colour, each as the half-planes it is cut to
+/// (a point on the cut, and the way into the part), laid on the frame's box `b`: left, top, right, bottom.
+fn division(id: &str, b: [f64; 4]) -> Vec<Vec<((f64, f64), (f64, f64))>> {
+    let (w, h, m) = (b[2] - b[0], b[3] - b[1], ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0));
+    // the part within `t` of the middle, across the way `n`
+    let band = |n: (f64, f64), t: f64| vec![((m.0 + n.0 * t, m.1 + n.1 * t), (-n.0, -n.1)), ((m.0 - n.0 * t, m.1 - n.1 * t), n)];
+    let long = w.hypot(h);
+    match id {
+        "perpale" => vec![vec![(m, (1.0, 0.0))]],
+        "perfess" => vec![vec![(m, (0.0, 1.0))]],
+        "quarterly" => vec![vec![(m, (1.0, 0.0)), (m, (0.0, -1.0))], vec![(m, (-1.0, 0.0)), (m, (0.0, 1.0))]],
+        // a band from corner to corner of the box, a third of its shorter side wide
+        "bend" => vec![band((-h / long, w / long), w.min(h) / 6.0)],
+        "bendsinister" => vec![band((h / long, w / long), w.min(h) / 6.0)],
+        "pale" => vec![band((1.0, 0.0), w / 6.0)],
+        "fess" => vec![band((0.0, 1.0), h / 6.0)],
+        "chief" => vec![vec![((m.0, b[1] + h / 3.0), (0.0, -1.0))]],
+        _ => vec![],
+    }
+}
+
+/// Lines `gap` apart that run the way `dir` (of length 1), cut to the closed outlines `rings`, as a path.
+fn hatching(rings: &[Vec<(f64, f64)>], dir: (f64, f64), gap: f64) -> String {
+    let across = (-dir.1, dir.0);
+    let dot = |p: (f64, f64), a: (f64, f64)| p.0 * a.0 + p.1 * a.1;
+    let (lo, hi) = rings.iter().flatten().fold((f64::MAX, f64::MIN), |r, &p| (r.0.min(dot(p, across)), r.1.max(dot(p, across))));
+    let mut d = String::new();
+    let mut t = (lo / gap).ceil() * gap;
+    while t <= hi {
+        for ring in rings {
+            // where the line crosses the outline, in order along it: inside between each pair
+            let mut cuts = vec![];
+            for (i, &a) in ring.iter().enumerate() {
+                let b = ring[(i + 1) % ring.len()];
+                let (sa, sb) = (dot(a, across) - t, dot(b, across) - t);
+                if (sa < 0.0) != (sb < 0.0) {
+                    let k = sa / (sa - sb);
+                    cuts.push(dot((a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k), dir));
+                }
+            }
+            cuts.sort_by(f64::total_cmp);
+            for pair in cuts.chunks_exact(2) {
+                let at = |s: f64| (round(across.0 * t + dir.0 * s), round(across.1 * t + dir.1 * s));
+                let ((x0, y0), (x1, y1)) = (at(pair[0]), at(pair[1]));
+                let _ = write!(d, "M{x0},{y0} L{x1},{y1} ");
+            }
+        }
+        t += gap;
+    }
+    d
+}
+
 /// A drawing under way. Its ink may be a colour a unit's field gives, so it lives no longer than the
 /// fields it was read from.
 struct Canvas<'a> {
@@ -551,8 +667,10 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     let tones = look.tones[rank];
     // a look in one colour has nothing to tell the standings apart by, so an unfilled mark keeps its ink
     let (base, mono) = (look.ink, look.tones.iter().all(|t| *t == look.tones[0]));
-    let colour = get("colour");
+    let (colour, colour2, chargecolour) = (get("colour"), get("colour2"), get("chargecolour"));
     let (fill, ink) = match (get("fill").as_str(), hex(&colour)) {
+        // an outline look fills nothing, so a custom colour is what the mark is drawn in
+        ("custom", Some(custom)) if look.outline => ("none", custom),
         _ if look.outline => ("none", tones[2]),
         ("none", _) => ("none", if mono { base } else { tones[2] }),
         ("custom", Some(custom)) => (custom, base),
@@ -579,6 +697,31 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
         let k = around / (around / 19.0).round().max(1.0) / 19.0;
         dash = format!(" stroke-dasharray=\"{} {}\"", round(12.0 * k), round(7.0 * k));
     }
+    // Its livery: the part of the field a division marks out in the second colour, the standing's dark
+    // tone where none is given, and hatching over that part, or over the whole field where there is no
+    // division. With either, the fill and the outline are drawn apart, the livery between them.
+    let (wide, cut) = match get("rim").as_str() {
+        "heavy" => (8.0, 0.0),
+        // as a double line between units is drawn: wide, then cut down its middle in the fill's colour
+        "double" => (11.0, 4.0),
+        _ => (5.0, 0.0),
+    };
+    let field = rings(frame.d);
+    let parts: Vec<Vec<(f64, f64)>> = division(&get("livery"), [fx0, fy0, fx1, fy1])
+        .iter()
+        .flat_map(|planes| field.iter().map(move |r| planes.iter().fold(r.clone(), |r, &(o, n)| clip(&r, o, n))))
+        .filter(|p| p.len() > 2)
+        .collect();
+    let slant = std::f64::consts::FRAC_1_SQRT_2;
+    let ways: &[(f64, f64)] = match get("hatch").as_str() {
+        "diagonal" => &[(slant, slant)],
+        "crossed" => &[(slant, slant), (slant, -slant)],
+        "upright" => &[(0.0, 1.0)],
+        _ => &[],
+    };
+    let hatch: String = ways.iter().map(|&way| hatching(if parts.is_empty() { &field } else { &parts }, way, 8.0)).collect();
+    let parted: String = parts.iter().map(|p| p.iter().enumerate().map(|(i, q)| format!("{}{},{} ", if i == 0 { 'M' } else { 'L' }, round(q.0), round(q.1))).collect::<String>() + "Z ").collect();
+    let second = hex(&colour2).unwrap_or(tones[2]);
     for k in (0..stack).rev() {
         let at = k as f64 * 9.0;
         // a frame cut with gaps, as the spirits' is, has no closed outline to fill, so it is filled across them
@@ -586,15 +729,37 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
             let whole = c.place(&format!("{} Z", frame.d.replace(" M", " L")), 1.0, at, at, 0.0);
             let _ = write!(c.out, "<path d=\"{whole}\" fill=\"{fill}\"/>");
         }
-        let d = c.place(frame.d, 1.0, at, at, 2.5);
-        let _ = write!(c.out, "<path d=\"{d}\" fill=\"{fill}\" stroke=\"{ink}\" stroke-width=\"5\"{dash}/>");
+        let d = c.place(frame.d, 1.0, at, at, wide / 2.0);
+        if parted.is_empty() && hatch.is_empty() {
+            let _ = write!(c.out, "<path d=\"{d}\" fill=\"{fill}\" stroke=\"{ink}\" stroke-width=\"{}\"{dash}/>", round(wide));
+        } else {
+            if frame.d.contains('Z') {
+                let _ = write!(c.out, "<path d=\"{d}\" fill=\"{fill}\"/>");
+            }
+            let parted = c.place(&parted, 1.0, at, at, 0.0);
+            if !parted.is_empty() {
+                let _ = write!(c.out, "<path d=\"{parted}\" fill=\"{second}\"/>");
+            }
+            let hatch = c.place(&hatch, 1.0, at, at, 0.0);
+            if !hatch.is_empty() {
+                let _ = write!(c.out, "<path d=\"{hatch}\" fill=\"none\" stroke=\"{ink}\" stroke-width=\"1.5\"/>");
+            }
+            let _ = write!(c.out, "<path d=\"{d}\" fill=\"none\" stroke=\"{ink}\" stroke-width=\"{}\"{dash}/>", round(wide));
+        }
+        if cut > 0.0 {
+            let inner = if fill == "none" { look.paper } else { fill };
+            let _ = write!(c.out, "<path d=\"{d}\" fill=\"none\" stroke=\"{inner}\" stroke-width=\"{cut}\"{dash}/>");
+        }
     }
     let far = (stack - 1) as f64 * 9.0;
-    for (x, y) in tips(&pts, 5.0) {
+    for (x, y) in tips(&pts, wide) {
         c.bb = [c.bb[0].min(x), c.bb[1].min(y), c.bb[2].max(x + far), c.bb[3].max(y + far)];
     }
 
-    // Inside the frame: an inscription takes the place of the icon.
+    // Inside the frame, in the charge's own colour if it has one: an inscription takes the place of the
+    // icon. All that stands on the paper keeps the mark's ink, or a light charge on a dark field would
+    // vanish from white paper around it.
+    c.ink = hex(&chargecolour).filter(|_| get("charge") == "custom").unwrap_or(ink);
     let inscription = get("inscription");
     let (run, length) = set(&inscription, c.hand);
     if !run.is_empty() {
@@ -609,6 +774,7 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     if let Some(a) = find(kit.mod2, "mod2") {
         c.art(a, 1.0, cx, cy + 34.0, 3.5, (0.0, 0.0));
     }
+    c.ink = ink;
 
     // Above the frame, each thing stacking on the last: size marks, warband bracket, feint chevron, head count.
     let mut top = fy0;
@@ -1150,7 +1316,7 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
         let base = units[i].1;
         let svg = render(&|k: &str| match k {
             _ if k == key => value.to_string(),
-            "mode" | "style" | "frames" | "lettering" | "folk" | "standing" | "fill" | "colour" => base(k),
+            "mode" | "style" | "frames" | "lettering" | "folk" | "standing" | "fill" | "colour" | "charge" | "chargecolour" | "livery" | "colour2" | "rim" | "hatch" => base(k),
             _ => String::new(),
         });
         let (at, vb) = (svg.find("</title>").map_or(0, |at| at + "</title>".len()), viewbox(&svg));
@@ -1682,6 +1848,8 @@ mod tests {
         // the sizes of both modes: a mode draws nothing for the other's
         extras.extend(["lone", "troop", "cohort", "alliance", "team", "platoon", "theatre"].map(|s| vec![("size", s)]));
         extras.extend(["0", "30", "90", "180", "225", "330"].map(|d| vec![("direction", d)]));
+        // the rims, which reach further out than the plain line, and a livery drawn between a frame's fill and its rim
+        extras.extend([vec![("rim", "heavy")], vec![("rim", "double")], vec![("livery", "quarterly"), ("hatch", "crossed"), ("rim", "double"), ("colour2", "#123456")]]);
         // every frame: the fantasy folk, the 40k services, and the NATO frames a look shapes by standing
         let mut looks: Vec<(&str, Vec<(&str, &str)>)> = FRAMES.iter().map(|f| (f.id, vec![("folk", f.id), ("icon", "foot")])).collect();
         looks.extend(imperial::SERVICES.iter().map(|f| (f.id, vec![("mode", "40k"), ("folk", f.id), ("icon", "infantry")])));
@@ -1694,8 +1862,11 @@ mod tests {
                 let frames: Vec<&Vec<(f64, f64)>> = plain.iter().take(stack.parse().unwrap()).map(|p| &p.1[0].0).collect();
                 for extra in &extras {
                     let svg = mark(&[&base[..], extra].concat());
+                    // a livery or a rim draws each frame in several paths: as many as a bare frame wearing it has
+                    let own = extra.iter().any(|e| ["rim", "livery", "hatch"].contains(&e.0));
+                    let drawn = if own { stack.parse::<usize>().unwrap() * paths(&mark(&[&look[..], extra, &[("icon", "")]].concat())).len() } else { frames.len() };
                     // the frames are drawn first, and theirs are the corners the picture is cut to fit
-                    let (vb, tight, reach) = (check(&svg), painted(&svg, frames.len()), painted(&svg, usize::MAX));
+                    let (vb, tight, reach) = (check(&svg), painted(&svg, drawn), painted(&svg, usize::MAX));
                     let what = format!("{id} stack {stack} command {command:?} with {extra:?}");
                     // exactly 4 clear of the strokes and of the frame's corners on every side, and no other mitred corner pokes out of the picture
                     for (i, sign) in [(0, -1.0), (1, -1.0), (2, 1.0), (3, 1.0)] {
@@ -1706,7 +1877,7 @@ mod tests {
                     if extra[0].0 == "warband" {
                         continue; // its legs stand on the outline by design
                     }
-                    for (attrs, subs) in paths(&svg).into_iter().filter(|p| !plain.contains(p)) {
+                    for (attrs, subs) in paths(&svg).into_iter().skip(drawn).filter(|p| !plain.contains(p)) {
                         for (pts, closed) in subs {
                             // a stroke may start on the outline, as the stem of the arrow does, so its first point is let off
                             let pts = &pts[usize::from(attrs.contains("stroke=") && !closed)..];
@@ -1841,6 +2012,22 @@ mod tests {
         assert!(!svg.contains("<script") && svg.contains("&lt;script&gt;"), "{svg}");
         assert!(!svg.chars().any(|c| c.is_control() || c == '\u{fffe}'), "XML cannot carry these: {svg:?}");
         assert!(vb[2] < 2000.0, "text is capped: {vb:?}");
+        // a livery's colours and choices: a colour that is none is the mark's own, a choice that is none draws
+        // nothing, and what its colours stand for, which no mark draws, reaches no mark
+        let bad = "\"/><script>\u{1}1e999NaN";
+        for key in ["chargecolour", "colour2", "colour", "colourname", "livery", "rim", "hatch", "charge"] {
+            for value in [bad, &bad.repeat(300)] {
+                let svg = mark(&[("charge", "custom"), ("livery", "perpale"), ("hatch", "upright"), ("fill", "custom"), (key, value)]);
+                check(&svg);
+                assert!(!svg.contains("<script") && !svg.contains("1e999") && !svg.chars().any(char::is_control), "{key}: {svg}");
+            }
+        }
+        // a unit wears a colour of its own only while its choice is made: the wells always send one
+        let worn_by = |pairs: &[(&str, &str)]| worn(&|k| pairs.iter().find(|p| p.0 == k).map_or(String::new(), |p| p.1.into()));
+        let wells = [("colour", "#C9A227"), ("colour2", "#123456"), ("chargecolour", "#ffffff")];
+        assert!(worn_by(&wells).is_empty());
+        assert_eq!(worn_by(&[&wells[..], &[("fill", "custom"), ("livery", "bend"), ("charge", "custom")]].concat()), ["#c9a227", "#123456", "#ffffff"]);
+        assert!(worn_by(&[&[("livery", "\"><script>"), ("fill", "custom"), ("colour", bad)], &wells[..]].concat()).is_empty());
         // a picture is an image's data URL in base64, and nothing else passes for one
         assert!(picture("data:image/png;base64,iVBORw0KGgo=").is_some() && picture("data:image/webp;base64,UklGRg").is_some());
         let long = format!("data:image/png;base64,{}", "A".repeat(MAX_PICTURE));
