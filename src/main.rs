@@ -1279,10 +1279,10 @@ impl Page {
         let mut why = vec![];
         if other > 0 {
             let there = if self.grim { "the fantasy mode" } else { "the Warhammer 40,000 mode" };
-            why.push(format!("{other} of its units belong to {there}. Switch modes to import them."));
+            why.push(format!("Some units in this file belong to {there} ({other}). Switch modes to import them."));
         }
         if over > 0 {
-            why.push(format!("{over} of its units weren't added. The library is full ({KEEPS} units)."));
+            why.push(format!("Some units in this file weren't added ({over}). The library is full ({KEEPS} units)."));
         }
         if !taken && why.is_empty() {
             why.push("This file has no new units for the library.".into());
