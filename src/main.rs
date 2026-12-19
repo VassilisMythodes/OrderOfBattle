@@ -15,8 +15,9 @@ use std::fmt::Write;
 use wasm_bindgen::prelude::*;
 use web_sys::{CanvasRenderingContext2d, Document, Element, FormData, HtmlCanvasElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
 
-/// The pad's grid: the icon's box, 72 by 48, with a point every `STEP` of it.
+/// The pad's grid: the icon's box, 72 by 48.
 const PAD: [i32; 2] = [72, 48];
+/// How far apart the points of the pad's grid stand, in the units of `PAD`: a click takes the nearest.
 const STEP: i32 = 4;
 
 /// What the browser keeps each picture under, ahead of the 16 hex digits of its hash.
@@ -26,9 +27,10 @@ const PICTURES: &str = "order-of-battle-picture-";
 /// The longest side a picture is shrunk to on its way in, in pixels.
 const SHRINK: f64 = 160.0;
 
-/// Where the browser keeps the marks kept for reuse, and how many it keeps at most: a picture among
-/// them may take 64 KB, and the browser's storage holds some 5 MB in all.
+/// Where the browser keeps the marks kept for reuse.
 const MARKS: &str = "order-of-battle-marks";
+/// How many marks it keeps at most: a picture among them may take 64 KB, and the browser's storage
+/// holds some 5 MB in all.
 const MARKS_KEPT: usize = 40;
 
 /// What the ids of the two pairs of download links start with: the mark's, then the chart's.
@@ -124,12 +126,15 @@ fn main() {
         page.shelve(false);
         page.ruled();
     });
+    // the pad's own controls lie inside the mark's form, so a change to where it goes is heard here too
     on("mark", "input", |page| {
         page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
         page.draw();
         page.later();
+        page.take_up();
     });
     on("look", "input", |page| {
+        page.take_up();
         page.draw();
         // the kept units are drawn as they would join the chart, in its look
         page.shelve(false);
@@ -369,6 +374,30 @@ fn kept_marks(win: &Window) -> Vec<String> {
 /// the engine reads something from.
 fn wearable(mark: &str) -> bool {
     symbol::picture(mark).is_some() || (mark.len() <= own::MAX_LETTERS && own::parse(mark, f64::from(PAD[0]), f64::from(PAD[1])) != Default::default())
+}
+
+/// A device as the pad's shapes, if the pad could have drawn it: every point on its grid, no more of
+/// them than a mark holds, written just as `device` writes them. None for anything else.
+fn drawn(d: &str) -> Option<Vec<(Vec<[i32; 2]>, bool)>> {
+    let mut pad: Vec<(Vec<[i32; 2]>, bool)> = vec![];
+    for token in d.split(' ').filter(|t| !t.is_empty()) {
+        if token == "Z" {
+            pad.last_mut().filter(|s| !s.1)?.1 = true;
+            continue;
+        }
+        let (x, y) = token.get(1..)?.split_once(',')?;
+        let p = [x.parse::<i32>().ok()?, y.parse::<i32>().ok()?];
+        if (0..2).any(|i| p[i] < 0 || p[i] > PAD[i] || p[i] % STEP != 0) {
+            return None;
+        }
+        match token.as_bytes().first() {
+            Some(b'M') if pad.len() < own::MAX_SUBPATHS => pad.push((vec![p], false)),
+            Some(b'L') => pad.last_mut().filter(|s| !s.1)?.0.push(p),
+            _ => return None,
+        }
+    }
+    // the same letters back, or it was not the pad's: `+4`, `04`, two spaces
+    (pad.iter().map(|s| s.0.len()).sum::<usize>() <= own::MAX_POINTS && device(&pad) == d).then_some(pad)
 }
 
 /// The pad's shapes as a device, as a field holds it: `Mx,y Lx,y ...`, and `Z` after each that closes.
@@ -716,6 +745,8 @@ impl Page {
         }
         // the form does not take every field just as a link may have it, and its reading is the one that is drawn
         units[i].1 = query(&self.form);
+        drop(units);
+        self.take_up();
     }
 
     fn draw(&self) {
@@ -894,6 +925,21 @@ impl Page {
             self.draw();
         }
         self.later();
+        // what the pad did not draw it does not hold, so that its next step cannot write over it
+        self.take_up();
+    }
+
+    /// Takes up on the pad what the field its choice names holds, if that is a device the pad could
+    /// have drawn, and else leaves the pad empty: so a step on the pad never writes over a picture, a
+    /// pasted path or another unit's mark. What the pad itself wrote it holds already, and keeps its pen.
+    fn take_up(&self) {
+        let held = self.aim().and_then(|(field, _)| Reflect::get(&field, &"value".into()).ok()?.as_string()).unwrap_or_default();
+        let shapes = drawn(&held).unwrap_or_default();
+        if *self.pad.borrow() != shapes {
+            *self.pad.borrow_mut() = shapes;
+            self.pen.set(false);
+            self.ruled();
+        }
     }
 
     /// Adds a point to the pad: to the shape being drawn, closing it on its first point and ending it on
@@ -1363,5 +1409,23 @@ impl Page {
         let url = format!("#{}", symbol::pack(&self.stow(link)));
         let _ = self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
         self.keep();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pad takes up only what it could have drawn, and gives it back letter for letter.
+    #[test]
+    fn pad_takes_up_its_own() {
+        for d in ["", "M0,0", "M0,0 L72,48", "M4,4 L20,4 L20,40 Z M40,8 L60,8", "M0,0 L8,0 L8,8 Z M0,40 L8,48 Z"] {
+            assert_eq!(drawn(d).map(|p| device(&p)).as_deref(), Some(d), "{d}");
+        }
+        let many = format!("M0,0{}", " L4,4".repeat(own::MAX_POINTS));
+        for d in ["M1,0", "M0,0 L76,0", "M-4,0", "M+4,0", "M04,0", "M0,0  L4,4", "L4,4", "M0,0 Z Z", "M0,0 Z L4,4", "Z", "M0,0 L4,4 C8,8", "M1e999,0", "MNaN,0", "M0,0,4", "<svg>", "data:image/png;base64,AAAA", "picture:0123456789abcdef", &many] {
+            assert_eq!(drawn(d), None, "{d}");
+        }
+        assert_eq!(drawn(&"M0,0 ".repeat(own::MAX_SUBPATHS + 1).trim_end().to_string()), None, "more shapes than a mark holds");
     }
 }
