@@ -275,6 +275,65 @@ mod tests {
         }
     }
 
+    /// Every element the page's code looks up is in index.html, in the form the code expects (improvement.md
+    /// 3.1). The code unwraps each lookup and the build aborts on a panic, so one missing hook is a blank page
+    /// with nothing on screen.
+    #[test]
+    fn every_hook_is_on_the_page() {
+        let html = include_str!("../index.html");
+        let tags: Vec<&str> = html.split('<').filter_map(|t| t.split('>').next()).collect();
+        let tag = |id: &str| {
+            let found: Vec<&str> = tags.iter().copied().filter(|t| attr(t, "id") == Some(id)).collect();
+            assert_eq!(found.len(), 1, "{} elements with id {id:?}, not one", found.len());
+            found[0]
+        };
+        for id in ["mark", "look"] {
+            assert!(html.contains(&format!("<form id=\"{id}\"")) && tag(id).contains(" autocomplete=\"off\""), "no <form id=\"{id}\" autocomplete=\"off\">");
+        }
+        assert!(form("look").iter().any(|(n, t)| *n == "mode" && attr(t, "type") == Some("hidden")), "no hidden mode field in the look form");
+        let modes = tags.iter().position(|t| attr(t, "class").is_some_and(|c| c.split(' ').any(|c| c == "modes"))).expect("no element with class modes");
+        for mode in ["", "40k"] {
+            let links: Vec<usize> = tags.iter().enumerate().filter(|(_, t)| attr(t, "data-mode") == Some(mode)).map(|(i, _)| i).collect();
+            assert!(links.len() == 1 && links[0] > modes && tags[links[0]].starts_with("a "), "the link to mode {mode:?} is not one <a> inside .modes");
+        }
+        for id in ["folk", "icon", "livery"] {
+            assert_eq!(attr(tag(id), "class"), Some("tiles"), "#{id} is not class=\"tiles\" alone");
+        }
+        let sheet = html.find("class=\"sheet").expect("no .sheet");
+        let tree = html.find(" id=\"tree\"").expect("no #tree");
+        assert!(sheet < tree && !html[sheet..tree].contains("</"), "#tree is not inside .sheet");
+        for id in ["tree", "preview", "checks", "examples", "colours", "kept-units", "own-pad-grid", "own-pad-marks"] {
+            tag(id);
+        }
+        for id in ["wide", "tall"] {
+            assert!(tag(id).starts_with("input ") && attr(tag(id), "name").is_none(), "#{id} is not an <input> without a name");
+        }
+        for id in ["add", "sibling", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "png", "chart-png"] {
+            assert!(tag(id).starts_with("button "), "#{id} is not a <button>");
+        }
+        for id in ["svg", "chart-svg", "chart-json", "unit-json", "kept-json", "reset"] {
+            assert!(tag(id).starts_with("a "), "#{id} is not an <a>: the page sets its href");
+        }
+        for id in ["file", "own-pad-file"] {
+            assert!(tag(id).starts_with("input ") && attr(tag(id), "type") == Some("file") && tag(id).contains(" hidden"), "#{id} is not a hidden file input");
+        }
+        // the pad's controls belong to no form, so no chart, link or file carries them
+        for id in ["own-pad-to", "own-pad-paste", "own-pad-file", "own-pad-undo", "own-pad-clear", "own-pad-picture", "own-pad-trace", "own-pad-keep", "own-pad-import"] {
+            assert_eq!(attr(tag(id), "form"), Some("own-pad"), "#{id} has no form=\"own-pad\"");
+        }
+        assert!(tag("own-pad-paste").starts_with("textarea "), "#own-pad-paste is not a <textarea>");
+        let to = html.split(" id=\"own-pad-to\"").nth(1).unwrap().split("</select>").next().unwrap();
+        assert!(tag("own-pad-to").starts_with("select ") && ["emblem", "badge", "crestown"].iter().all(|v| to.contains(&format!("value=\"{v}\""))), "#own-pad-to is not a <select> of emblem, badge and crestown");
+        // a button without type="button" would submit its form and reload the page
+        for t in tags.iter().filter(|t| t.starts_with("button")) {
+            assert_eq!(attr(t, "type"), Some("button"), "<{t}> has no type=\"button\"");
+        }
+        // the address's fragment is the chart: a link to a fragment would replace it with nothing
+        for t in tags.iter().filter(|t| t.starts_with("a ")) {
+            assert!(attr(t, "href").is_none_or(|h| !h.starts_with('#') || h == "#mode=40k"), "<{t}> links to a fragment");
+        }
+    }
+
     /// `cargo test gallery -- --ignored` also writes every example, as Save chart SVG would, to
     /// target/examples/, to look over after changing the layout, the key or an example.
     #[test]
