@@ -1930,6 +1930,13 @@ mod tests {
         extras.extend(["0", "30", "90", "180", "225", "330"].map(|d| vec![("direction", d)]));
         // the rims, which reach further out than the plain line, and a livery drawn between a frame's fill and its rim
         extras.extend([vec![("rim", "heavy")], vec![("rim", "double")], vec![("livery", "quarterly"), ("hatch", "crossed"), ("rim", "double"), ("colour2", "#123456")]]);
+        // a unit's own words: an echelon written out, alone and under a chevron and a strength, the motto and the
+        // deeds under the labels on two lines, and the labels in the letterings that are no mode's own
+        let words = [&labels[..], &[("motto", "Stone remembers all"), ("deeds", "Hollow Pass, the Black Ford")]].concat();
+        let long = [("wrap", "1"), ("name", "Ironguard of the Eastern Gate"), ("wargear", "Great axes and crossbows"), ("commander", "Thane Borri Stonefist"), ("throng", "3rd Throng of the Hold"), ("notes", "Oath-sworn to the High King")];
+        let wrapped = [&words[..], &long[..]].concat();
+        extras.extend([vec![("sizetext", "REGT")], vec![("sizetext", "WWWWWW"), ("feint", "1"), ("labels", "1"), ("count", "1,250")], wrapped.clone()]);
+        extras.extend(["military", "stonecraft"].map(|h| [&labels[..], &[("hand", h)]].concat()));
         // every frame: the fantasy folk, the 40k services, and the NATO frames a look shapes by standing
         let mut looks: Vec<(&str, Vec<(&str, &str)>)> = FRAMES.iter().map(|f| (f.id, vec![("folk", f.id), ("icon", "foot")])).collect();
         looks.extend(imperial::SERVICES.iter().map(|f| (f.id, vec![("mode", "40k"), ("folk", f.id), ("icon", "infantry")])));
@@ -1940,6 +1947,8 @@ mod tests {
                 let plain = mark(&base);
                 let plain = paths(&plain);
                 let frames: Vec<&Vec<(f64, f64)>> = plain.iter().take(stack.parse().unwrap()).map(|p| &p.1[0].0).collect();
+                // how far each reaches, so that a point well clear of it is not asked whether it lies inside
+                let spans: Vec<[f64; 4]> = frames.iter().map(|f| f.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |e, p| [e[0].min(p.0), e[1].min(p.1), e[2].max(p.0), e[3].max(p.1)])).collect();
                 for extra in &extras {
                     let svg = mark(&[&base[..], extra].concat());
                     // a livery or a rim draws each frame in several paths: as many as a bare frame wearing it has
@@ -1965,7 +1974,55 @@ mod tests {
                                 let b = pts[(i + 1).min(pts.len() - 1)];
                                 for t in 0..8 {
                                     let p = (a.0 + (b.0 - a.0) * t as f64 / 8.0, a.1 + (b.1 - a.1) * t as f64 / 8.0);
-                                    assert!(!frames.iter().any(|f| inside(f, p)), "{what}: {p:?} is inside a frame");
+                                    assert!(!frames.iter().zip(&spans).any(|(f, e)| p.0 > e[0] && p.0 < e[2] && p.1 > e[1] && p.1 < e[3] && inside(f, p)), "{what}: {p:?} is inside a frame");
+                                }
+                            }
+                        }
+                    }
+                }
+                // Every line of words, the motto and the deeds among them, wrapped or not, stands clear of all else
+                // drawn around the frame: the stacked copies, the pole, and the arrow at every bearing. The words do
+                // not move with the arrow, so their boxes are found once, as all that labels add to a bare mark.
+                let bare: Vec<(&str, &str)> = look.iter().copied().filter(|p| p.0 != "icon").chain([("stack", stack), ("command", command)]).collect();
+                let half = |attrs: &str| attrs.split("stroke-width=\"").nth(1).map_or(0.0, |w| w.split('"').next().unwrap().parse::<f64>().unwrap() / 2.0);
+                let unworded = mark(&bare);
+                let unworded = paths(&unworded);
+                for more in [&words, &wrapped] {
+                    let svg = mark(&[&bare[..], more].concat());
+                    let lines: Vec<[f64; 4]> = paths(&svg)
+                        .into_iter()
+                        .filter(|p| !unworded.contains(p))
+                        .map(|(attrs, subs)| {
+                            let r = half(attrs);
+                            subs.iter().flat_map(|s| &s.0).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |e, p| [e[0].min(p.0 - r), e[1].min(p.1 - r), e[2].max(p.0 + r), e[3].max(p.1 + r)])
+                        })
+                        .collect();
+                    assert!(lines.len() >= 9, "{id}: {lines:?}");
+                    for deg in (0..360).step_by(5).map(|d| d.to_string()) {
+                        let ground = mark(&[&bare[..], &[("direction", deg.as_str())]].concat());
+                        let ground = paths(&ground);
+                        for (attrs, subs) in &ground {
+                            let r = half(attrs);
+                            for (pts, closed) in subs {
+                                let ends = pts.iter().zip(pts.iter().skip(1).chain(if *closed { &pts[..1] } else { &[] }));
+                                for (a, b) in ends {
+                                    // where the segment runs through each line's box grown by half its stroke, if it does
+                                    let meets = |e: &&[f64; 4]| {
+                                        let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+                                        for (p, d, lo, hi) in [(a.0, b.0 - a.0, e[0] - r, e[2] + r), (a.1, b.1 - a.1, e[1] - r, e[3] + r)] {
+                                            if d.abs() < 1e-9 {
+                                                if p <= lo || p >= hi {
+                                                    return false;
+                                                }
+                                            } else {
+                                                let (u, v) = ((lo - p) / d, (hi - p) / d);
+                                                (t0, t1) = (t0.max(u.min(v)), t1.min(u.max(v)));
+                                            }
+                                        }
+                                        t0 < t1
+                                    };
+                                    let hit = lines.iter().find(meets);
+                                    assert!(hit.is_none(), "{id} stack {stack} command {command:?} at {deg}, wrapped {}: {a:?} to {b:?} meets the words in {hit:?}", more.len() > words.len());
                                 }
                             }
                         }
@@ -2100,6 +2157,28 @@ mod tests {
                 let svg = mark(&[("charge", "custom"), ("livery", "perpale"), ("hatch", "upright"), ("fill", "custom"), (key, value)]);
                 check(&svg);
                 assert!(!svg.contains("<script") && !svg.contains("1e999") && !svg.chars().any(char::is_control), "{key}: {svg}");
+            }
+        }
+        // a unit's own words, its lettering and the chart's names for its echelons, wrapped or not, in every
+        // display: drawn as outlines, capped in length, and named in the title only through `esc`
+        for key in ["tag1", "tag2", "sizetext", "motto", "deeds", "sizenames", "hand", "wrap", "display"] {
+            for value in [bad, &bad.repeat(300), &format!("company={bad}, {bad}=x, =, company")] {
+                let get = |k: &str| match k {
+                    _ if k == key => value.to_string(),
+                    "labels" | "wrap" | "legend" => "1".into(),
+                    "size" => "company".into(),
+                    "motto" | "deeds" | "name" => "Long enough to wrap onto a second line".into(),
+                    _ => String::new(),
+                };
+                let svg = render(&get);
+                let vb = check(&svg);
+                assert!(vb[2] < 2000.0 && vb[3] < 1000.0, "{key}: text is capped: {vb:?}");
+                let (chart, ..) = chart(&[(0, &get as &dyn Fn(&str) -> String)]);
+                for svg in [svg, chart] {
+                    // all but the titles, where text is written as text, escaped
+                    let drawing: String = svg.split("<title>").map(|part| part.split_once("</title>").map_or(part, |t| t.1)).collect();
+                    assert!(!svg.contains("<script") && !drawing.contains("1e999") && !drawing.contains("NaN") && !svg.chars().any(char::is_control), "{key}: {svg}");
+                }
             }
         }
         // a unit wears a colour of its own only while its choice is made: the wells always send one
@@ -2434,6 +2513,73 @@ mod tests {
 
     /// The words of a key's picture stay on one line where they fit, and else take two, as even as the
     /// spaces allow, however long: a row of the key has room for no more.
+    /// A unit's own words: text in a slot where no mark is, an echelon written out in place of its marks,
+    /// the motto and the deeds under the labels, its own lettering on its mark alone, its chart's names for
+    /// the echelons, long labels on two lines when the chart asks, and the displays that show less.
+    #[test]
+    fn words_are_its_own() {
+        let drawn = |svg: &str| paths(svg).len();
+        let foot = [("icon", "foot")];
+        // slot text where no mark is picked, in the charge's colour, and nothing where a mark is
+        assert_eq!(drawn(&mark(&[&foot[..], &[("tag1", "IX"), ("tag2", "3")]].concat())), drawn(&mark(&foot)) + 2);
+        assert_eq!(mark(&[("mod1", "shields"), ("tag1", "IX")]), mark(&[("mod1", "shields")]));
+        let charged = mark(&[("tag2", "IX"), ("charge", "custom"), ("chargecolour", "#123456")]);
+        assert!(paths(&charged).last().unwrap().0.contains("#123456"), "{charged}");
+        // a slot's text keeps to the mark's box, 32 by 14, however long
+        // and inside the frame, on every frame of both modes, in each lettering
+        let mut frames: Vec<(&Frame, Vec<(&str, &str)>)> = FRAMES.iter().map(|f| (f, vec![("folk", f.id)])).collect();
+        frames.extend(imperial::SERVICES.iter().map(|f| (f, vec![("mode", "40k"), ("folk", f.id)])));
+        frames.extend(imperial::APP6.iter().zip(imperial::STANDINGS).map(|(f, s)| (f, vec![("mode", "40k"), ("style", "app6"), ("standing", s.0)])));
+        for (f, look) in &frames {
+            for (tag, hand, t) in [("tag1", "", "WWWW"), ("tag2", "", "MMMMMMMMMMMMMMMM"), ("tag1", "military", "I"), ("tag2", "stonecraft", "IX")] {
+                let svg = mark(&[&look[..], &[(tag, t), ("hand", hand)]].concat());
+                let e = painted(&format!("<path d=\"{}", svg.rsplit("<path d=\"").next().unwrap()), 0);
+                assert!(e[2] - e[0] < 34.0 && ((e[0] + e[2]) / 2.0 - 100.0).abs() < 1.0, "{} {tag} {t}: {e:?}", f.id);
+                for p in [(e[0], e[1]), (e[2], e[1]), (e[0], e[3]), (e[2], e[3])] {
+                    assert!(rings(f.d).iter().any(|r| inside(r, p)), "{} {tag} {t}: {e:?}", f.id);
+                }
+            }
+        }
+        // an echelon written out takes the place of its marks, and what stacks on them stacks on it
+        assert_eq!(mark(&[("size", "army"), ("sizetext", "CLAN")]), mark(&[("sizetext", "CLAN")]));
+        let over = |more: &[(&str, &str)]| check(&mark(&[&[("warband", "1"), ("feint", "1"), ("labels", "1"), ("count", "40")], more].concat()))[1];
+        assert!(over(&[("sizetext", "CLAN")]) < over(&[]) - 5.0);
+        let wide = check(&mark(&[("sizetext", &"W".repeat(300))]));
+        assert!(wide[2] < check(&mark(&[]))[2] + 1.0, "no wider than the frame: {wide:?}");
+        // the motto and the deeds stand under the right-hand labels, one row each, and only with the labels
+        let words = [("labels", "1"), ("motto", "Stone remembers"), ("deeds", "Hollow Pass")];
+        let rows: Vec<f64> = paths(&mark(&words)).iter().rev().take(2).map(|p| p.1.iter().flat_map(|s| &s.0).map(|q| q.1).sum::<f64>() / p.1.iter().map(|s| s.0.len()).sum::<usize>() as f64).collect();
+        assert!(rows[0] - rows[1] > 20.0 && rows[0] - rows[1] < 36.0, "{rows:?}");
+        assert_eq!(mark(&words[1..]), mark(&[]));
+        // its own lettering, on its mark only: the chart's key and title keep the chart's
+        let pen = |svg: &str| svg.contains("bevel");
+        assert_eq!(mark(&[("labels", "1"), ("name", "Ironguard"), ("hand", "military")]), mark(&[("labels", "1"), ("name", "Ironguard"), ("lettering", "military")]));
+        assert_eq!(mark(&[("labels", "1"), ("name", "Ironguard"), ("hand", "imperial")]), mark(&[("labels", "1"), ("name", "Ironguard")]));
+        let (svg, ..) = grim_chart("legend=1&title=Duragrim&size=army&labels=1&name=Ironguard&hand=military&adjust=both", &[(0, "")]);
+        let first = svg.find("<g transform").unwrap();
+        let key = svg.rfind("<g transform").unwrap();
+        assert!(!pen(&svg[..first]) && pen(&svg[first..key]) && !pen(&svg[key..]), "{svg}");
+        // the chart's names for its echelons, read forgivingly, in the title and in the key
+        let names = "Company = Clan, nonsense, =Hold, regiment=, Army=Great throng";
+        let named = |size: &str| describe(&|k| match k { "size" => size.into(), "sizenames" => names.into(), _ => String::new() });
+        assert_eq!([named("company"), named("regiment"), named("army")], ["Clan", "II Regiment", "Great throng"]);
+        let tree = [(0, "size=army&sizenames=army=Great throng"), (1, "size=company&sizenames=army=Great throng"), (1, "size=regiment&sizetext=GRT&sizenames=army=Great throng")];
+        let maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| u.1.split('&').filter_map(|p| p.split_once('=')).collect()).collect();
+        let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
+        let units: Vec<Unit> = tree.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
+        let words: Vec<String> = legend(&units, &LOOKS[0]).into_iter().map(|i| i.3).collect();
+        assert!(words.contains(&"Great throng".to_string()) && words.contains(&"Company".to_string()), "{words:?}");
+        // long labels on two lines, narrower, when the chart asks; short ones stay as they are
+        let long = [("labels", "1"), ("name", "Ironguard of the Eastern Gate")];
+        assert_eq!(drawn(&mark(&[&long[..], &[("wrap", "1")]].concat())), drawn(&mark(&long)) + 1);
+        assert!(check(&mark(&[&long[..], &[("wrap", "1")]].concat()))[2] < check(&mark(&long))[2] - 150.0);
+        assert_eq!(mark(&[("labels", "1"), ("name", "Ironguard"), ("wrap", "1")]), mark(&[("labels", "1"), ("name", "Ironguard")]));
+        // the displays that show less: the names and strengths alone, or all but the notes
+        let busy = [("labels", "1"), ("name", "Ironguard"), ("count", "40"), ("notes", "Oath-sworn"), ("commander", "Borri"), ("wargear", "Axes"), ("motto", "Stone remembers"), ("location", "East gate")];
+        assert_eq!(mark(&[&busy[..], &[("display", "names")]].concat()), mark(&[("labels", "1"), ("name", "Ironguard"), ("count", "40")]));
+        assert_eq!(mark(&[&busy[..], &[("display", "nonotes")]].concat()), mark(&busy.iter().copied().filter(|p| p.0 != "notes").collect::<Vec<_>>()));
+    }
+
     #[test]
     fn key_words_take_two_lines_at_most() {
         let w = |t: &str| t.len() as f64;
@@ -2674,4 +2820,59 @@ mod tests {
         }
         std::fs::write("target/own-colours.html", html).unwrap();
     }
+
+    /// `cargo test gallery -- --ignored` also writes target/own-words.html: slot text, an echelon written
+    /// out, the motto and the deeds on a spread of frames of both modes, alone and stacked four deep, with
+    /// and without the pole and the arrow, in each lettering; long labels on two lines; and a chart of each
+    /// mode whose own names for its echelons its key and its title use.
+    #[test]
+    #[ignore]
+    fn gallery_words() {
+        let mut html = String::from("<body style='margin:8px;background:#777;display:flex;flex-wrap:wrap;gap:10px;align-items:center'>");
+        let head = |words: &str| format!("<p style='flex-basis:100%;margin:8px 0 0;font:14px sans-serif;color:#fff'>{words}</p>");
+        let tile = |pairs: &[(&str, &str)]| {
+            let m: HashMap<&str, &str> = pairs.iter().copied().chain([("scale", "50")]).collect();
+            let get = |k: &str| m.get(k).copied().unwrap_or("").to_string();
+            let svg = render(&get);
+            check(&svg);
+            dress(&svg, &get)
+        };
+        let fantasy = ["dwarf", "goblin", "giant", "spirit", "coalition", "undead"].map(|f| vec![("folk", f), ("icon", "foot")]);
+        let grim = [vec![("folk", "guard")], vec![("folk", "astartes")], vec![("style", "app6"), ("standing", "hostile")], vec![("style", "app6"), ("standing", "neutral")]].map(|f| [&f[..], &[("mode", "40k"), ("icon", "infantry")]].concat());
+        let frames: Vec<Vec<(&str, &str)>> = fantasy.into_iter().chain(grim).collect();
+        let words = [("tag1", "IX"), ("tag2", "3"), ("sizetext", "CLAN"), ("labels", "1"), ("name", "Ironguard"), ("commander", "Thane Borri"), ("notes", "Oath-sworn"), ("throng", "3rd Throng"), ("motto", "Stone remembers"), ("deeds", "Hollow Pass, the Black Ford")];
+        for (stack, command, direction) in [("1", "", ""), ("1", "1", "270"), ("4", "", "135"), ("4", "1", "315")] {
+            html += &head(&format!("Slot text, an echelon written out, the motto and the deeds: stack {stack}, pole {command:?}, arrow {direction:?}"));
+            for f in &frames {
+                html += &tile(&[&f[..], &words, &[("stack", stack), ("command", command), ("direction", direction), ("charge", "custom"), ("chargecolour", "#7a1f1f")]].concat());
+            }
+        }
+        for hand in ["military", "stonecraft", "imperial"] {
+            html += &head(&format!("Its own lettering: {hand}, an arms mark above in place of the slot's text, and a long echelon fitted to the frame"));
+            for f in &frames {
+                let arms = if f.contains(&("mode", "40k")) { "vox" } else { "shields" };
+                html += &tile(&[&f[..], &words, &[("hand", hand), ("mod1", arms), ("sizetext", "WWWWWW"), ("warband", "1")]].concat());
+            }
+        }
+        html += &head("Long labels on two lines, with the pole and an arrow pointing west; and the same unwrapped");
+        let long = [("name", "Ironguard of the Eastern Gate"), ("wargear", "Great axes and crossbows"), ("location", "Under the Hollow Pass"), ("sighted", "Three nights past"), ("commander", "Thane Borri Stonefist"), ("notes", "Oath-sworn to the High King"), ("throng", "3rd Throng of the Hold"), ("count", "1,250")];
+        for f in &frames {
+            html += &tile(&[&f[..], &words, &long, &[("wrap", "1"), ("command", "1"), ("direction", "270")]].concat());
+        }
+        for f in frames.iter().take(2) {
+            html += &tile(&[&f[..], &words, &long].concat());
+        }
+        html += &head("The displays that show less: names and strengths only, and all but the notes");
+        for display in ["names", "nonotes"] {
+            for f in frames.iter().take(3) {
+                html += &tile(&[&f[..], &words, &long, &[("display", display)]].concat());
+            }
+        }
+        html += &head("A chart whose own names for its echelons its key uses");
+        html += &grim_chart("title=The Throng of Duragrim&sizenames=army=Great throng, regiment=Hearth, company=Clan, band=Kin-band, battle=Wing&scale=40&legend=1", &THRONG).3;
+        html += &head("And one of the 40k mode");
+        html += &grim_chart("mode=40k&title=Taros Campaign&sizenames=army=Host, regiment=Chapter, company=Company, squad=Kill team, division=Crusade&scale=40&legend=1", &ARMY).3;
+        std::fs::write("target/own-words.html", html).unwrap();
+    }
+
 }
