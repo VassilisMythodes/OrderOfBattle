@@ -1,0 +1,52 @@
+{
+  "mode": "40k",
+  "look": { "style": "typescript", "crest": "own", "crestown": "M30,0 L70,0 L70,34 L50,62 L30,34 Z M42,8 L45,8 L45,12 L48,12 L48,8 L52,8 L52,12 L55,12 L55,8 L58,8 L58,18 L56,18 L56,38 L44,38 L44,18 L42,18 Z M26,4 L1,0 L7,10 L3,14 L11,22 L7,26 L17,32 L26,30 Z M74,4 L99,0 L93,10 L97,14 L89,22 L93,26 L83,32 L74,30 Z",
+    "title": "Halvardine 61st Rifles", "marking": "Munitorum copy, restricted", "footer": "Hold the line, then hold it again" },
+  "unit": {
+    "folk": "guard", "icon": "infantry", "size": "regiment", "pips": 3, "pip": "skull",
+    "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+    "motto": "Unbowed beneath the guns", "deeds": "Kessel Heights, the Ninefold Bridge",
+    "name": "Halvardine 61st Rifles", "throng": "Ninth Army of Halvar", "commander": "Colonel Edda Voss", "wargear": "Lasguns, flak armour", "notes": "Holding the Ninefold line",
+    "location": "Ninefold Bridge", "sighted": "0600, day 12",
+    "subordinates": [
+      { "folk": "guard", "icon": "infantry", "mod1": "vox", "size": "regiment", "command": true, "rim": "double", "hand": "military",
+        "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+        "name": "Regimental HQ", "commander": "Colonel Edda Voss", "wargear": "Command vox", "notes": "In the old customs house", "location": "South bank", "sighted": "0600, day 12",
+        "hqcount": "45", "hqkit": "3 Chimeras",
+        "subordinates": [
+          { "folk": "prefectus", "icon": "commissar", "size": "team", "relation": "attached",
+            "name": "Commissar", "commander": "Commissar Brannoch", "wargear": "Bolt pistol", "notes": "Watching the bridge", "location": "South bank", "sighted": "0600, day 12", "count": "1" },
+          { "folk": "mechanicus", "icon": "enginseer", "size": "team", "relation": "support",
+            "name": "Enginseer", "commander": "Enginseer Tal-9", "wargear": "Servo-arm", "notes": "Keeps the Chimeras going", "location": "South bank", "sighted": "0600, day 12", "count": "1" }
+        ] },
+      { "folk": "guard", "icon": "infantry", "size": "company", "tag2": "A", "livery": "chief", "hatch": "diagonal",
+        "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+        "name": "A Company", "commander": "Captain Merrow", "wargear": "Lasguns", "notes": "Holds the bridgehead", "location": "North bank", "sighted": "0600, day 12", "hqcount": "12",
+        "subordinates": [
+          { "folk": "guard", "icon": "infantry", "size": "platoon", "tag2": "1", "livery": "chief", "hatch": "diagonal",
+            "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+            "name": "1st Platoon", "commander": "Lieutenant Ash", "wargear": "Lasguns", "notes": "Dug in at the arches", "location": "North bank", "sighted": "0600, day 12", "count": "42" },
+          { "folk": "guard", "icon": "infantry", "size": "platoon", "tag2": "2", "livery": "chief", "hatch": "diagonal", "status": "bloodied",
+            "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+            "name": "2nd Platoon", "commander": "Lieutenant Cray", "wargear": "Lasguns", "notes": "Lost a third at the arches", "location": "North bank", "sighted": "0530, day 12", "count": "27" }
+        ] },
+      { "folk": "guard", "icon": "infantry", "size": "company", "tag2": "B", "livery": "chief", "hatch": "crossed",
+        "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+        "name": "B Company", "commander": "Captain Ilse Dorn", "wargear": "Lasguns", "notes": "Moving up to relieve A", "location": "South bank", "sighted": "0600, day 12", "hqcount": "12", "direction": 0,
+        "subordinates": [
+          { "folk": "guard", "icon": "infantry", "size": "platoon", "tag2": "3", "livery": "chief", "hatch": "crossed",
+            "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+            "name": "3rd Platoon", "commander": "Lieutenant Fenn", "wargear": "Lasguns", "notes": "Leading the relief", "location": "Bridge ramp", "sighted": "0600, day 12", "count": "40", "direction": 0 },
+          { "folk": "guard", "icon": "infantry", "size": "platoon", "tag2": "4", "livery": "chief", "hatch": "crossed",
+            "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+            "name": "4th Platoon", "commander": "Sergeant Orla Pike", "wargear": "Lasguns", "notes": "Its lieutenant fell on day 9", "location": "South bank", "sighted": "0600, day 12", "count": "38" }
+        ] },
+      { "folk": "guard", "icon": "roughriders", "mod2": "mounted", "size": "company", "sizetext": "SQN", "livery": "chief", "hatch": "upright",
+        "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+        "name": "Rough Rider Squadron", "commander": "Captain Halloran", "wargear": "Hunting lances", "notes": "Screening the fords", "location": "The lower fords", "sighted": "0500, day 12", "count": "60", "direction": 90 },
+      { "folk": "guard", "icon": "mortar", "mod2": "towed", "size": "company",
+        "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
+        "name": "Mortar Battery", "commander": "Captain Sallow", "wargear": "6 heavy mortars", "notes": "Ranged on the far end", "location": "South bank", "sighted": "0600, day 12", "count": "36" }
+    ]
+  }
+}
