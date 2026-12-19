@@ -216,7 +216,7 @@ fn main() {
     on("unit-json", "click", |page| page.offer_unit());
     on("keep-unit", "click", |page| {
         if page.kept.borrow().length() >= KEEPS {
-            let _ = page.win.alert_with_message(&format!("This page keeps {KEEPS} units at most: forget one to keep another."));
+            let _ = page.win.alert_with_message(&format!("The library is full ({KEEPS} units). Delete one to save another."));
             return;
         }
         let file = {
@@ -235,7 +235,7 @@ fn main() {
             page.add(page.units_of(&file, depth));
         } else if let Some(i) = number("data-forget") {
             // nothing brings a forgotten unit back, and Forget stands beside Add
-            if !page.win.confirm_with_message("Forget this kept unit? Nothing brings it back, unless it was saved to a file.").unwrap_or(false) {
+            if !page.win.confirm_with_message("Delete this unit from the library? This can't be undone.").unwrap_or(false) {
                 return;
             }
             let rest: Array = page.kept.borrow().iter().enumerate().filter(|(j, _)| *j as u32 != i).map(|(_, file)| file).collect();
@@ -319,7 +319,7 @@ fn main() {
         let input: web_sys::HtmlInputElement = page.doc.get_element_by_id("own-pad-file").unwrap().unchecked_into();
         if let Some(file) = input.files().and_then(|files| files.get(0)) {
             if !["image/png", "image/jpeg", "image/webp"].contains(&file.type_().as_str()) {
-                let _ = page.win.alert_with_message("This file is not a PNG, JPEG or WebP picture.");
+                let _ = page.win.alert_with_message("That file isn't a PNG, JPEG or WebP image.");
             } else if let Ok(url) = web_sys::Url::create_object_url_with_blob(&file) {
                 page.picture.set_src(&url);
             }
@@ -330,17 +330,17 @@ fn main() {
     hear(&picture, "load", |page, _| page.took());
     hear(&picture, "error", |page, _| {
         let _ = web_sys::Url::revoke_object_url(&page.picture.src());
-        let _ = page.win.alert_with_message("This browser cannot read that picture.");
+        let _ = page.win.alert_with_message("This image couldn't be read. Try another file.");
     });
     // Your marks: what the pad's choice holds now is kept, to be worn again on any unit
     on("own-pad-keep", "click", |page| {
         let mark = page.aim().and_then(|(field, _)| Reflect::get(&field, &"value".into()).ok()?.as_string()).unwrap_or_default();
         let why = if !wearable(&mark) {
-            "There is no mark there to keep: draw one on the pad, paste one, or choose a picture first.".into()
+            "There's nothing to save yet. Draw something, paste a path or choose an image first.".into()
         } else if page.marks.borrow().contains(&mark) {
-            "This mark is kept already.".into()
+            "This drawing is already in the library.".into()
         } else if page.marks.borrow().len() >= MARKS_KEPT {
-            format!("This page keeps {MARKS_KEPT} marks at most: forget one to keep another.")
+            format!("The library is full ({MARKS_KEPT} drawings). Delete one to save another.")
         } else {
             page.marks.borrow_mut().push(mark);
             page.rack(true);
@@ -359,7 +359,7 @@ fn main() {
             }
         } else if let Some(i) = number("data-forget").filter(|&i| i < page.marks.borrow().len()) {
             // nothing brings a forgotten mark back, and Forget stands beside Add
-            if page.win.confirm_with_message("Forget this kept mark? Nothing brings it back, unless a unit still wears it.").unwrap_or(false) {
+            if page.win.confirm_with_message("Delete this drawing from the library? Units that use it keep it.").unwrap_or(false) {
                 page.marks.borrow_mut().remove(i);
                 page.rack(true);
             }
@@ -592,7 +592,7 @@ fn png(img: HtmlImageElement, k: f64, file: String, button: Element) {
             }
             None if k > 1.0 => return png(img, (k * std::f64::consts::FRAC_1_SQRT_2).max(1.0), file, button),
             None => {
-                let _ = win.alert_with_message("This picture is too large for the browser to paint as a PNG: a smaller export size, or a smaller chart, helps.");
+                let _ = win.alert_with_message("This chart is too large to export as a PNG here. Lower the export size, or export SVG.");
             }
         }
         button.set_attribute("aria-disabled", "false").unwrap();
@@ -619,7 +619,7 @@ fn reader(fields: &str, look: &str) -> impl Fn(&str) -> String {
 fn parse(text: &str, what: &str) -> Result<JsValue, String> {
     JSON::parse(text).map_err(|e| {
         let why = e.dyn_ref::<js_sys::Error>().map_or(String::new(), |e| String::from(e.message()));
-        format!("This file is not {what} saved as JSON. {why}")
+        format!("This isn't {what} file. {why}")
     })
 }
 
@@ -691,7 +691,7 @@ impl Page {
             look.query_selector("[name=mode]").unwrap().unwrap().set_attribute("value", mode).unwrap();
             doc.document_element().unwrap().set_attribute("class", "grim").unwrap();
             doc.get_element_by_id("reset").unwrap().set_attribute("href", "#mode=40k").unwrap();
-            doc.set_title("Order of Battle: Imperial Guard");
+            doc.set_title("Order of Battle: Imperial Guard charts");
             let swaps = doc.query_selector_all("[data-g]").unwrap();
             for i in 0..swaps.length() {
                 let el: Element = swaps.item(i).unwrap().unchecked_into();
@@ -821,7 +821,7 @@ impl Page {
         tree.set_attribute("style", &format!("--half:{}px;--ratio:{};background:{}", w / 2.0, w / h, symbol::paper(list[0].1))).unwrap();
         // what does not add up is listed under the chart, and a chart that adds up lists nothing
         let problems: String = symbol::checks(&list).iter().map(|p| format!("<li>{}</li>", symbol::esc(p))).collect();
-        let heading = "<p>What does not add up, as the fields state it:</p>";
+        let heading = "<p>Check these</p>";
         self.doc.get_element_by_id("checks").unwrap().set_inner_html(&if problems.is_empty() { String::new() } else { format!("{heading}<ul>{problems}</ul>") });
         swatches(&self.doc, &list);
         *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(&list)));
@@ -1004,7 +1004,7 @@ impl Page {
 
     /// Says that the pad holds no more.
     fn full(&self) {
-        let _ = self.win.alert_with_message(&format!("A mark holds {} points in {} shapes at most.", own::MAX_POINTS, own::MAX_SUBPATHS));
+        let _ = self.win.alert_with_message(&format!("A drawing can have up to {} points in {} shapes.", own::MAX_POINTS, own::MAX_SUBPATHS));
     }
 
     /// Ends the line being drawn on the pad, as Enter does: a single point is dropped.
@@ -1066,7 +1066,7 @@ impl Page {
         canvas.set_height(h as u32);
         let Ok(Some(ctx)) = canvas.get_context("2d") else { return };
         let ctx: CanvasRenderingContext2d = ctx.unchecked_into();
-        let unread = || String::from("This browser cannot read that picture.");
+        let unread = || String::from("This image couldn't be read. Try another file.");
         let worn = if ctx.draw_image_with_html_image_element_and_dw_and_dh(img, 0.0, 0.0, w, h).is_err() {
             Err(unread())
         } else if self.asked.get() == "trace" {
@@ -1075,7 +1075,7 @@ impl Page {
             // WebP, which a browser that cannot write it gives as PNG; JPEG where that is too long
             // ponytail: JPEG has no transparency, so a clear ground comes out black; lay white under it if that is met
             let fits = |url: &String| url.len() <= symbol::MAX_PICTURE && symbol::picture(url).is_some();
-            ["image/webp", "image/jpeg"].iter().find_map(|kind| canvas.to_data_url_with_type(kind).ok().filter(fits)).ok_or_else(|| String::from("That picture is too large to wear, even shrunk: a simpler one fits."))
+            ["image/webp", "image/jpeg"].iter().find_map(|kind| canvas.to_data_url_with_type(kind).ok().filter(fits)).ok_or_else(|| String::from("That image is too detailed to embed, even scaled down. Try a simpler one."))
         };
         match worn {
             Ok(worn) => self.put(&worn),
@@ -1092,7 +1092,7 @@ impl Page {
         if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
             let list: Array = marks.iter().map(|m| JsValue::from(m.as_str())).collect();
             if storage.set_item(MARKS, &JSON::stringify(&list).map(String::from).unwrap_or_default()).is_err() {
-                let _ = self.win.alert_with_message("This browser has no room to keep the marks: they are kept until the page closes.");
+                let _ = self.win.alert_with_message("Browser storage is full. Your saved drawings will be lost when this page closes.");
             }
         }
         let look = reader("", &query(&self.look));
@@ -1103,7 +1103,7 @@ impl Page {
             let n = i + 1;
             let _ = write!(
                 html,
-                "<span>{svg}<span><button type=\"button\" form=\"own-pad\" data-add=\"{i}\" aria-label=\"Wear kept mark {n} where the pad's choice says\">Add</button><button type=\"button\" form=\"own-pad\" data-forget=\"{i}\" aria-label=\"Forget kept mark {n}\">Forget</button></span></span>"
+                "<span>{svg}<span><button type=\"button\" form=\"own-pad\" data-add=\"{i}\" aria-label=\"Use saved drawing {n}\">Add</button><button type=\"button\" form=\"own-pad\" data-forget=\"{i}\" aria-label=\"Delete saved drawing {n}\">Delete</button></span></span>"
             );
         }
         if let Some(rack) = self.doc.get_element_by_id("own-pad-marks") {
@@ -1168,7 +1168,7 @@ impl Page {
         let mut units = vec![];
         flatten(&get("unit"), &self.form, 0, &mut units);
         if units.is_empty() {
-            return Err("This file is not a chart saved as JSON: it has no \"unit\" object.".into());
+            return Err("This isn't a chart file. It has no \"unit\" object.".into());
         }
         let mode = if get("mode") == "40k" { "mode=40k&" } else { "" };
         // the page opens a file through its link, and the link holds no picture: they are put away first
@@ -1199,11 +1199,11 @@ impl Page {
         let mut units = vec![];
         flatten(&get("unit"), &self.form, depth, &mut units);
         if units.is_empty() {
-            return Err("This file is not a unit saved as JSON: it has no \"unit\" object.".into());
+            return Err("This isn't a unit file. It has no \"unit\" object.".into());
         }
         if (get("mode") == "40k") != self.grim {
             let there = if self.grim { "the fantasy mode" } else { "the Warhammer 40,000 mode" };
-            return Err(format!("This file's units are of the other mode: open {there} to add them to a chart."));
+            return Err(format!("These units belong to {there}. Switch modes to add them."));
         }
         Ok(units)
     }
@@ -1216,7 +1216,7 @@ impl Page {
             if new.len() <= room {
                 return Ok(new);
             }
-            Err(format!("A chart holds {} units at most. This one has room for {room} more, and these are {}.", symbol::MAX_UNITS, new.len()))
+            Err(format!("A chart can hold {} units. There's room for {room} more, and this would add {}.", symbol::MAX_UNITS, new.len()))
         });
         let new = match new {
             Ok(new) => new,
@@ -1279,13 +1279,13 @@ impl Page {
         let mut why = vec![];
         if other > 0 {
             let there = if self.grim { "the fantasy mode" } else { "the Warhammer 40,000 mode" };
-            why.push(format!("{other} of its units are of the other mode: open {there} to keep them."));
+            why.push(format!("{other} of its units belong to {there}. Switch modes to import them."));
         }
         if over > 0 {
-            why.push(format!("{over} of its units were not kept: this page keeps {KEEPS} at most."));
+            why.push(format!("{over} of its units weren't added. The library is full ({KEEPS} units)."));
         }
         if !taken && why.is_empty() {
-            why.push("This file holds no unit that is not kept already.".into());
+            why.push("This file has no new units for the library.".into());
         }
         if !why.is_empty() {
             let _ = self.win.alert_with_message(&why.join(" "));
@@ -1299,7 +1299,7 @@ impl Page {
         if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
             // a browser without room for them keeps them only while the page is open, which is worth knowing
             if storage.set_item(KEPT, &JSON::stringify(&kept).map(String::from).unwrap_or_default()).is_err() {
-                let _ = self.win.alert_with_message("This browser has no room to keep the units: they are kept until the page closes. Save kept units writes them to a file.");
+                let _ = self.win.alert_with_message("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
             }
         }
         let look = query(&self.look);
@@ -1315,7 +1315,7 @@ impl Page {
             let name = symbol::esc(&symbol::describe(&get));
             let _ = write!(
                 html,
-                "<span>{svg}<span>{name}</span><span><button type=\"button\" data-add=\"{i}\" aria-label=\"Add {name} under the picked unit\">Add</button><button type=\"button\" data-forget=\"{i}\" aria-label=\"Forget {name}\">Forget</button></span></span>"
+                "<span>{svg}<span>{name}</span><span><button type=\"button\" data-add=\"{i}\" aria-label=\"Add {name} under the selected unit\">Add</button><button type=\"button\" data-forget=\"{i}\" aria-label=\"Delete {name} from the library\">Delete</button></span></span>"
             );
         }
         self.doc.get_element_by_id("kept-units").unwrap().set_inner_html(&html);
@@ -1390,7 +1390,7 @@ impl Page {
             let (name, file, data) = (symbol::esc(name), symbol::slug(name), String::from(js_sys::encode_uri_component(text)));
             let _ = write!(
                 html,
-                "<span><a href=\"{}\">{name}</a> <a href=\"data:application/json;charset=utf-8,{data}\" download=\"{file}.json\" aria-label=\"JSON file of {name}\">JSON</a></span>",
+                "<span><a href=\"{}\">{name}</a> <a href=\"data:application/json;charset=utf-8,{data}\" download=\"{file}.json\" aria-label=\"Download {name}\" title=\"Download chart file\"><svg class=\"icon\" aria-hidden=\"true\"><use href=\"#i-download\"/></svg></a></span>",
                 symbol::esc(&link)
             );
         }

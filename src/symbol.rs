@@ -72,7 +72,7 @@ pub const RELATIONS: &[(&str, &str)] = &[("attached", "Attached: under its comma
 /// (id, label) of how a chart is shown; the page lists the first, the situation, itself, with no id. An
 /// organisational chart, an order of battle as it is printed, leaves out each unit's direction of
 /// movement, location and time; the two after it leave out more of the labels, for a chart with less on it.
-pub const DISPLAYS: &[(&str, &str)] = &[("org", "Organisational: no movement, locations or times"), ("names", "Names and strengths only"), ("nonotes", "Situation without notes")];
+pub const DISPLAYS: &[(&str, &str)] = &[("org", "Organisational"), ("names", "Names and strengths only"), ("nonotes", "Situation without notes")];
 
 /// The labels each display leaves out, by its id.
 /// The displays that leave out each unit's direction of movement, and with it the key's arrow.
@@ -97,7 +97,7 @@ pub const APPEARANCE: &[&str] = &["fill", "colour", "charge", "chargecolour", "l
 
 /// (id, label) of what the icon, the marks inside the frame and the inscription are drawn in; the page
 /// lists the first, the mark's own ink, itself, with no id.
-pub const CHARGES: &[(&str, &str)] = &[("custom", "A colour of its own")];
+pub const CHARGES: &[(&str, &str)] = &[("custom", "Custom colour")];
 
 /// (id, label) of the ways a unit's field is divided, the part each marks out in its second colour: the
 /// livery of a Space Marine Chapter or a Dwarf clan. The page shows a None tile of its own ahead of them.
