@@ -16,6 +16,8 @@ const DOT: &str = "M8,0 L6.93,4 L4,6.93 L0,8 L-4,6.93 L-6.93,4 L-8,0 L-6.93,-4 L
 const RING: &str = "M8,0 L6.93,4 L4,6.93 L0,8 L-4,6.93 L-6.93,4 L-8,0 L-6.93,-4 L-4,-6.93 L0,-8 L4,-6.93 L6.93,-4 Z M-11,11 L11,-11";
 /// A blob of sealing wax.
 const WAX: &str = "M0,-22 L6.03,-18.55 L12.93,-17.8 L15.78,-11.46 L20.92,-6.8 L19.5,0 L20.92,6.8 L15.78,11.46 L12.93,17.8 L6.03,18.55 L0,22 L-6.03,18.55 L-12.93,17.8 L-15.78,11.46 L-20.92,6.8 L-19.5,0 L-20.92,-6.8 L-15.78,-11.46 L-12.93,-17.8 L-6.03,-18.55 Z";
+/// The clear ground between a unit's honours and the size marks under them.
+const HONOURS: f64 = 18.0;
 /// The most letters a label is drawn with, however long the field that holds it.
 pub const MAX_TEXT: usize = 48;
 /// Drawn for a character the lettering has no glyph for.
@@ -738,12 +740,6 @@ fn strength(get: &dyn Fn(&str) -> String) -> String {
 /// Draws the mark described by `get` (field name to value, empty when unset) as a standalone SVG document.
 /// An organisational chart's mark leaves out the direction of movement, the location and the time.
 pub fn render(get: &dyn Fn(&str) -> String) -> String {
-    draw(get, false)
-}
-
-/// The mark as `render` draws it, or with `corner` its badge outside the frame's top right corner: the
-/// other place tried for it, which its gallery shows beside the one taken.
-fn draw(get: &dyn Fn(&str) -> String, corner: bool) -> String {
     let kit = kit(&get("mode"));
     let still = STILL.contains(&get("display").as_str());
     let find = |table: &'static [Art], key: &str| {
@@ -915,10 +911,12 @@ fn draw(get: &dyn Fn(&str) -> String, corner: bool) -> String {
         half = ((n - 1) as f64 * step + w) / 2.0;
         top = y - h / 2.0;
     }
-    // its honours, a row of up to ten over the size marks, of the kind it names or its mode's first
+    // its honours, a row of up to ten over the size marks, of the kind it names or its mode's first, set
+    // twice as far off them as they stand off the frame, so that the two read as rows of their own and no
+    // honour joins the bar under it into one sign
     let pips = get("pips").trim().parse::<f64>().ok().filter(|n| n.is_finite()).map_or(0, |n| n.clamp(0.0, 10.0) as usize);
     if let Some(a) = find(kit.pips, "pip").or(kit.pips.first()).filter(|_| pips > 0) {
-        let y = top - 9.0 - 7.0;
+        let y = top - if top < fy0 { HONOURS } else { 9.0 } - 7.0;
         for i in 0..pips {
             c.art(a, 1.0, cx + (i as f64 - (pips - 1) as f64 / 2.0) * 15.0, y, 0.0, (0.0, 0.0), false);
         }
@@ -983,6 +981,8 @@ fn draw(get: &dyn Fn(&str) -> String, corner: bool) -> String {
     let right = fx1 + (stack - 1) as f64 * 9.0 + 12.0;
     let adjust = get("adjust");
     c.text(ADJUST.iter().find(|a| a.0 == adjust).map_or("", |a| a.2), right, row(0), 20.0, 1.0);
+    // the last row drawn on the right, the (+) mark's counted whether it is drawn or not
+    let mut last = 0;
     if labels {
         let display = get("display");
         let hidden = HIDDEN.iter().find(|h| h.0 == display).map_or(&[][..], |h| h.1);
@@ -992,12 +992,15 @@ fn draw(get: &dyn Fn(&str) -> String, corner: bool) -> String {
         }
         for (i, key) in ["commander", "notes", "throng", "motto", "deeds"].iter().enumerate().filter(|k| !hidden.contains(k.1)) {
             c.label(&get(key), right, row(i + 1), 1.0, wrap);
+            if !set(&get(key), c.hand).0.is_empty() {
+                last = i + 1;
+            }
         }
     }
-    // Its badge, the regiment's that all its units wear, on the two rows under the motto and the deeds,
-    // whose ground is as clear as theirs: in the mark's ink, as all that stands on the paper is.
-    let at = if corner { (fx1 + 24.0, fy0 - 24.0, 40.0) } else { (right + 24.0, (row(6) + row(7)) / 2.0, 48.0) };
-    c.device(&get("badge"), at.0, at.1, (at.2, at.2), 3.0, false);
+    // Its badge, the regiment's that all its units wear, on the two rows straight under the last on the right
+    // that is drawn, or under the (+) row, beside the frame's middle, where none is: ground as clear as theirs,
+    // and close to its own frame. In the mark's ink, as all that stands on the paper is.
+    c.device(&get("badge"), right + 24.0, (row(last + 1) + row(last + 2)) / 2.0, (48.0, 48.0), 3.0, false);
 
     let [x0, y0, x1, y1] = c.bb;
     let (w, h, k) = (x1 - x0 + 8.0, y1 - y0 + 8.0, scale(get));
@@ -2073,15 +2076,21 @@ mod tests {
         extras.extend([vec![("rim", "heavy")], vec![("rim", "double")], vec![("livery", "quarterly"), ("hatch", "crossed"), ("rim", "double"), ("colour2", "#123456")]]);
         // a unit's own words: an echelon written out, alone and under a chevron and a strength, the motto and the
         // deeds under the labels on two lines, and the labels in the letterings that are no mode's own
-        // and its badge under them, whose ground is proven with theirs
+        // and its badge under the last of them, whose ground is proven with theirs
         let words = [&labels[..], &[("motto", "Stone remembers all"), ("deeds", "Hollow Pass, the Black Ford"), ("badge", BADGE)]].concat();
         let long = [("wrap", "1"), ("name", "Ironguard of the Eastern Gate"), ("wargear", "Great axes and crossbows"), ("commander", "Thane Borri Stonefist"), ("throng", "3rd Throng of the Hold"), ("notes", "Oath-sworn to the High King"), ("motto", "Stone remembers what the hills forget"), ("deeds", "Hollow Pass, the Black Ford, Karak Varn")];
         let wrapped = [&words[..], &long[..]].concat();
         extras.extend([vec![("sizetext", "REGT")], vec![("sizetext", "WWWWWW"), ("feint", "1"), ("labels", "1"), ("count", "1,250")], wrapped.clone()]);
         extras.extend(["military", "stonecraft"].map(|h| [&labels[..], &[("hand", h)]].concat()));
-        // its badge alone, and ten honours of every kind of both modes alone, or under all that stacks over them (the
-        // bracket first, whose legs stand on the outline)
-        extras.push(vec![("badge", BADGE)]);
+        // its badge in every place it takes: beside the frame's middle with nothing on the right, the (+) mark
+        // drawn or not, then straight under each of the right-hand labels when it is the last drawn, and beside
+        // the middle again in the display that hides them all
+        let right = ["commander", "notes", "throng", "motto"].map(|key| vec![("labels", "1"), (key, "Stone remembers all"), ("badge", BADGE)]);
+        let badges: Vec<Vec<(&str, &str)>> = [vec![("badge", BADGE)], vec![("adjust", "both"), ("badge", BADGE)]].into_iter().chain(right).collect();
+        extras.extend(badges.iter().cloned());
+        extras.push([&words[..], &[("display", "names")]].concat());
+        // and ten honours of every kind of both modes alone, or under all that stacks over them (the bracket first,
+        // whose legs stand on the outline)
         for pip in ["star", "rune", "notch", "skull"] {
             extras.extend([vec![("pips", "10"), ("pip", pip)], vec![("warband", "1"), ("pips", "10"), ("pip", pip), ("size", "alliance"), ("feint", "1"), ("labels", "1"), ("count", "1,250")]]);
         }
@@ -2091,6 +2100,30 @@ mod tests {
         looks.extend(imperial::SERVICES.iter().map(|f| (f.id, vec![("mode", "40k"), ("folk", f.id), ("icon", "infantry")])));
         looks.extend(imperial::STANDINGS.iter().map(|s| (s.0, vec![("mode", "40k"), ("style", "app6"), ("standing", s.0), ("icon", "infantry")])));
         for (id, look) in &looks {
+            // Honours stand a clear gap over every size mark of the mode, one alone among them, so that no honour
+            // joins the mark under it into one sign: an arrow, a wand, a !. Measured paint to paint, a stroke's
+            // half width counted all round its points.
+            let reach = |svg: &str, not: &[Path]| {
+                paths(svg).into_iter().filter(|p| !not.contains(p)).fold((f64::MAX, f64::MIN), |e, (attrs, subs)| {
+                    let r = attrs.split("stroke-width=\"").nth(1).map_or(0.0, |w| w.split('"').next().unwrap().parse::<f64>().unwrap() / 2.0);
+                    subs.iter().flat_map(|s| &s.0).fold(e, |e, p| (e.0.min(p.1 - r), e.1.max(p.1 + r)))
+                })
+            };
+            let pips = if look.contains(&("mode", "40k")) { imperial::PIPS } else { PIPS };
+            let sizes = if look.contains(&("mode", "40k")) { imperial::SIZES } else { SIZES };
+            let bare = mark(look);
+            let bare = paths(&bare);
+            for size in sizes {
+                let sized = mark(&[&look[..], &[("size", size.0)]].concat());
+                let marks = reach(&sized, &bare);
+                let sized = paths(&sized);
+                for pip in pips {
+                    for n in ["1", "10"] {
+                        let honours = reach(&mark(&[&look[..], &[("size", size.0), ("pips", n), ("pip", pip.id)]].concat()), &sized);
+                        assert!(marks.0 - honours.1 >= 14.0, "{id} {} under {n} {}: {honours:?} over {marks:?}", size.0, pip.id);
+                    }
+                }
+            }
             for (stack, command) in [("1", ""), ("1", "1"), ("2", ""), ("4", ""), ("4", "1")] {
                 let base = [&look[..], &[("stack", stack), ("command", command), ("status", "expected")]].concat();
                 let plain = mark(&base);
@@ -2136,20 +2169,27 @@ mod tests {
                 let half = |attrs: &str| attrs.split("stroke-width=\"").nth(1).map_or(0.0, |w| w.split('"').next().unwrap().parse::<f64>().unwrap() / 2.0);
                 let unworded = mark(&bare);
                 let unworded = paths(&unworded);
-                for more in [&words, &wrapped] {
-                    let svg = mark(&[&bare[..], more].concat());
-                    let lines: Vec<[f64; 4]> = paths(&svg)
-                        .into_iter()
-                        .filter(|p| !unworded.contains(p))
-                        .map(|(attrs, subs)| {
-                            let r = half(attrs);
-                            subs.iter().flat_map(|s| &s.0).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |e, p| [e[0].min(p.0 - r), e[1].min(p.1 - r), e[2].max(p.0 + r), e[3].max(p.1 + r)])
-                        })
-                        .collect();
-                    assert!(lines.len() >= 9, "{id}: {lines:?}");
-                    for deg in (0..360).step_by(5).map(|d| d.to_string()) {
-                        let ground = mark(&[&bare[..], &[("direction", deg.as_str())]].concat());
-                        let ground = paths(&ground);
+                let sets: Vec<(&Vec<(&str, &str)>, Vec<[f64; 4]>)> = [&words, &wrapped]
+                    .into_iter()
+                    .chain(&badges)
+                    .map(|more| {
+                        let svg = mark(&[&bare[..], more].concat());
+                        let lines: Vec<[f64; 4]> = paths(&svg)
+                            .into_iter()
+                            .filter(|p| !unworded.contains(p))
+                            .map(|(attrs, subs)| {
+                                let r = half(attrs);
+                                subs.iter().flat_map(|s| &s.0).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |e, p| [e[0].min(p.0 - r), e[1].min(p.1 - r), e[2].max(p.0 + r), e[3].max(p.1 + r)])
+                            })
+                            .collect();
+                        assert!(lines.len() >= if more.len() > 3 { 9 } else { 1 }, "{id}: {lines:?}");
+                        (more, lines)
+                    })
+                    .collect();
+                for deg in (0..360).step_by(5).map(|d| d.to_string()) {
+                    let ground = mark(&[&bare[..], &[("direction", deg.as_str())]].concat());
+                    let ground = paths(&ground);
+                    for (more, lines) in &sets {
                         for (attrs, subs) in &ground {
                             let r = half(attrs);
                             for (pts, closed) in subs {
@@ -2171,7 +2211,7 @@ mod tests {
                                         t0 < t1
                                     };
                                     let hit = lines.iter().find(meets);
-                                    assert!(hit.is_none(), "{id} stack {stack} command {command:?} at {deg}, wrapped {}: {a:?} to {b:?} meets the words in {hit:?}", more.len() > words.len());
+                                    assert!(hit.is_none(), "{id} stack {stack} command {command:?} at {deg}: {a:?} to {b:?} meets the words of {more:?} in {hit:?}");
                                 }
                             }
                         }
@@ -3145,6 +3185,20 @@ mod tests {
         let (vb, image) = (check(&svg), svg.split("<image ").nth(1).unwrap());
         let at = |k: &str| image.split(&format!(" {k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse::<f64>().unwrap();
         assert!(vb[0] + vb[2] >= at("x") + at("width") + 4.0 && vb[1] + vb[3] >= at("y") + at("height") + 4.0, "{vb:?}");
+        // the badge takes the two rows straight under the last drawn on the right, or under the (+) row beside the
+        // frame's middle where none is: the rows of the dwarf's frame are 28 apart, the (+) row's at 58
+        let top = |more: &[(&str, &str)]| {
+            let svg = worn(&[&[("badge", PNG), ("adjust", "both")], more].concat());
+            svg.split(" y=\"").nth(1).unwrap().split('"').next().unwrap().parse::<f64>().unwrap()
+        };
+        let all = [("labels", "1"), ("commander", "Borri"), ("notes", "Sworn"), ("throng", "3rd"), ("motto", "Stone"), ("deeds", "Hollow Pass")];
+        assert_eq!(top(&[]), 76.0);
+        assert_eq!(top(&all[1..]), 76.0, "the labels are off");
+        assert_eq!(top(&all[..2]), 104.0);
+        assert_eq!(top(&[all[0], all[3]]), 160.0, "under the throng, the rows above it empty");
+        assert_eq!(top(&all), 216.0);
+        assert_eq!(top(&[&all[..], &[("display", "names")]].concat()), 76.0, "a display that hides them all");
+        assert_eq!(top(&[&all[..], &[("display", "nonotes"), ("deeds", ""), ("motto", ""), ("throng", "")]].concat()), 104.0);
         // turned: every point of the icon and of the device as it would stand across the middle of the frame
         for more in [vec![], vec![("emblem", device)]] {
             let (plain, turned) = (worn(&more), worn(&[&more[..], &[("mirror", "1")]].concat()));
@@ -3175,18 +3229,18 @@ mod tests {
     }
 
     /// `cargo test gallery -- --ignored` also writes target/own-heraldry.html: devices as the icon, solid,
-    /// in strokes, both, thin and turned, on frames of both modes; the badge in each place tried, on all 45
-    /// frames, alone and stacked, with the pole and the arrow; honours of each kind and count; the chart's
+    /// in strokes, both, thin and turned, on frames of both modes; the badge in each place it takes, on all 45
+    /// frames, alone and stacked, with the pole and the arrow, labels on and off; honours of each kind and count; the chart's
     /// own crest in a chart of each mode; and a picture in each place a device can stand.
     #[test]
     #[ignore]
     fn gallery_heraldry() {
         let mut html = String::from("<body style='margin:8px;background:#777;display:flex;flex-wrap:wrap;gap:10px;align-items:center'>");
         let head = |words: &str| format!("<p style='flex-basis:100%;margin:8px 0 0;font:14px sans-serif;color:#fff'>{words}</p>");
-        let tile = |pairs: &[(&str, &str)], corner: bool| {
+        let tile = |pairs: &[(&str, &str)]| {
             let m: HashMap<&str, &str> = pairs.iter().copied().chain([("scale", "50")]).collect();
             let get = |k: &str| m.get(k).copied().unwrap_or("").to_string();
-            let svg = draw(&get, corner);
+            let svg = render(&get);
             check(&svg);
             dress(&svg, &get)
         };
@@ -3204,50 +3258,53 @@ mod tests {
         for (words, d) in devices {
             html += &head(&format!("Its own icon, {words}; in the charge's colour; and turned"));
             for f in &spread {
-                html += &tile(&[&f[..], &[("emblem", d), ("mod1", "shields"), ("size", "company")]].concat(), false);
+                html += &tile(&[&f[..], &[("emblem", d), ("mod1", "shields"), ("size", "company")]].concat());
             }
             for f in spread.iter().take(2) {
-                html += &tile(&[&f[..], &[("emblem", d), ("charge", "custom"), ("chargecolour", "#e0b83c"), ("fill", "dark")]].concat(), false);
-                html += &tile(&[&f[..], &[("emblem", d), ("mirror", "1")]].concat(), false);
+                html += &tile(&[&f[..], &[("emblem", d), ("charge", "custom"), ("chargecolour", "#e0b83c"), ("fill", "dark")]].concat());
+                html += &tile(&[&f[..], &[("emblem", d), ("mirror", "1")]].concat());
             }
         }
         html += &head("The icons of the tables turned to face the other way, beside themselves");
         for icon in ["cavalry", "beasts", "lord", "monster"] {
-            html += &tile(&[("icon", icon)], false);
-            html += &tile(&[("icon", icon), ("mirror", "1")], false);
+            html += &tile(&[("icon", icon)]);
+            html += &tile(&[("icon", icon), ("mirror", "1")]);
         }
         for icon in ["armour", "recon", "aquila"] {
-            html += &tile(&[("mode", "40k"), ("icon", icon)], false);
-            html += &tile(&[("mode", "40k"), ("icon", icon), ("mirror", "1")], false);
+            html += &tile(&[("mode", "40k"), ("icon", icon)]);
+            html += &tile(&[("mode", "40k"), ("icon", icon), ("mirror", "1")]);
         }
-        // the badge on every frame, in both places tried
+        // the badge on every frame, in each place it takes
         let mut all: Vec<Vec<(&str, &str)>> = FRAMES.iter().map(|f| vec![("folk", f.id), ("icon", "foot")]).collect();
         all.extend(imperial::SERVICES.iter().map(|f| vec![("mode", "40k"), ("folk", f.id), ("icon", "infantry")]));
         all.extend(imperial::STANDINGS.iter().map(|s| vec![("mode", "40k"), ("style", "app6"), ("standing", s.0), ("icon", "infantry")]));
         let words = [("labels", "1"), ("name", "Ironguard"), ("commander", "Thane Borri"), ("throng", "3rd Throng"), ("motto", "Stone remembers"), ("deeds", "Hollow Pass")];
-        for (corner, place) in [(false, "on the two rows under the motto and the deeds (taken)"), (true, "outside the frame's top right corner (tried, not taken)")] {
-            for (stack, command, direction, labelled) in [("1", "", "", false), ("1", "", "", true), ("4", "1", "90", true), ("4", "1", "315", false)] {
-                html += &head(&format!("The badge {place}: stack {stack}, pole {command:?}, arrow {direction:?}, labels {labelled}"));
+        let some = [("labels", "1"), ("name", "Ironguard"), ("commander", "Thane Borri"), ("adjust", "reinforced")];
+        let places: [(&str, &[(&str, &str)]); 3] = [("nothing on the right: beside the frame's middle", &[]), ("under the commander, the last drawn", &some), ("under the deeds", &words)];
+        for (place, labels) in places {
+            for (stack, command, direction) in [("1", "", ""), ("1", "", "90"), ("4", "1", "90"), ("4", "1", "315")] {
+                html += &head(&format!("The badge {place}: stack {stack}, pole {command:?}, arrow {direction:?}"));
                 for f in &all {
                     let more = [("badge", shield), ("stack", stack), ("command", command), ("direction", direction), ("size", "regiment"), ("warband", if stack == "4" { "1" } else { "" })];
-                    html += &tile(&[&f[..], &more, if labelled { &words[..] } else { &[] }].concat(), corner);
+                    html += &tile(&[&f[..], &more, labels].concat());
                 }
             }
         }
-        html += &head("Honours of each kind, 1, 3 and 10 of them, over the size marks, under a bracket and a strength, on a spread of frames");
+        html += &head("Honours of each kind, 1, 2, 3 and 10 of them, over a lone size mark, over others, with none, and under a bracket and a strength, on a spread of frames");
         for (mode, pip) in [("", "star"), ("", "rune"), ("", "notch"), ("40k", "star"), ("40k", "skull"), ("40k", "notch")] {
-            for (n, more) in [("1", vec![("size", "company")]), ("3", vec![("size", "army")]), ("10", vec![("size", "alliance"), ("warband", "1"), ("labels", "1"), ("count", "1,250")])] {
+            let pip1 = if mode.is_empty() { "band" } else { "squad" };
+            for (n, more) in [("1", vec![("size", "company")]), ("2", vec![("size", pip1)]), ("3", vec![("size", "army")]), ("1", vec![]), ("10", vec![("size", "alliance"), ("warband", "1"), ("labels", "1"), ("count", "1,250")])] {
                 for f in spread.iter().filter(|f| f.contains(&("mode", "40k")) == (mode == "40k")).take(2) {
-                    html += &tile(&[&f[..], &more, &[("pips", n), ("pip", pip), ("icon", if mode.is_empty() { "foot" } else { "infantry" })]].concat(), false);
+                    html += &tile(&[&f[..], &more, &[("pips", n), ("pip", pip), ("icon", if mode.is_empty() { "foot" } else { "infantry" })]].concat());
                 }
             }
         }
         html += &head("A picture in each place a device can stand: as the icon, as the badge, and stacked with labels");
         for f in &spread {
-            html += &tile(&[&f[..], &[("emblem", PNG), ("badge", PNG)]].concat(), false);
+            html += &tile(&[&f[..], &[("emblem", PNG), ("badge", PNG)]].concat());
         }
         for f in spread.iter().take(3) {
-            html += &tile(&[&f[..], &[("emblem", PNG), ("badge", PNG), ("stack", "3")], &words[..]].concat(), false);
+            html += &tile(&[&f[..], &[("emblem", PNG), ("badge", PNG), ("stack", "3")], &words[..]].concat());
         }
         html += &head("The chart's own crest: a device in each mode, then a picture in each");
         html += &grim_chart(&format!("crest=own&crestown={shield}&title=The Throng of Duragrim&scale=40"), &THRONG).3;

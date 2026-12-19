@@ -350,12 +350,13 @@ pub const MOD2: &[Art] = &[
 ];
 
 /// The honours a unit has won, drawn in a row over its size marks, each in a box 13 wide and 14 tall.
-/// Solid only: a stroke's mitred corners would reach past the edge of the picture they top.
+/// Solid only: a stroke's mitred corners would reach past the edge of the picture they top. None points up
+/// or down, which over a size mark would read as an arrow or a wand: the notch is a chevron, the rune Dagaz.
 #[rustfmt::skip]
 pub const PIPS: &[Art] = &[
     art("star", "Star", "", "M0,-7 L1.65,-2.27 L6.66,-2.16 L2.66,0.87 L4.11,5.66 L0,2.8 L-4.11,5.66 L-2.66,0.87 L-6.66,-2.16 L-1.65,-2.27 Z"),
-    art("rune", "Rune", "", "M0,-7 L6,-1 L4,1 L1.5,-1.5 L1.5,7 L-1.5,7 L-1.5,-1.5 L-4,1 L-6,-1 Z"),
-    art("notch", "Notch", "", "M-3.5,-7 L3.5,-7 L0,7 Z"),
+    art("rune", "Rune", "", "M-6.5,-7 L-1,0 L-6.5,7 Z M6.5,-7 L1,0 L6.5,7 Z"),
+    art("notch", "Notch", "", "M-6.5,-6 L0,0.5 L6.5,-6 L6.5,-0.5 L0,6 L-6.5,-0.5 Z"),
 ];
 
 /// Letters on a grid 4 wide and 6 tall; y = 0 is the top of a capital. The military lettering,

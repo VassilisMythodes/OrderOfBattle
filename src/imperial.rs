@@ -147,12 +147,12 @@ pub const MOD2: &[Art] = &[
 ];
 
 /// The honours a unit has won, drawn in a row over its echelon marks, each in a box 13 wide and 14 tall:
-/// solid only, as the fantasy folk's are.
+/// solid only, and none pointing, as the fantasy folk's are.
 #[rustfmt::skip]
 pub const PIPS: &[Art] = &[
     a("star", "Star", "", "", "M0,-7 L1.65,-2.27 L6.66,-2.16 L2.66,0.87 L4.11,5.66 L0,2.8 L-4.11,5.66 L-2.66,0.87 L-6.66,-2.16 L-1.65,-2.27 Z"),
     a("skull", "Skull", "", "", "M-4,-7 L4,-7 L6.5,-4 L6.5,0 L4,2.5 L4,7 L-4,7 L-4,2.5 L-6.5,0 L-6.5,-4 Z M-4.5,-3.5 L-1,-3.5 L-1,0 L-4.5,0 Z M1,-3.5 L4.5,-3.5 L4.5,0 L1,0 Z M-0.8,4 L0.8,4 L0.8,7 L-0.8,7 Z"),
-    a("notch", "Notch", "", "", "M-3.5,-7 L3.5,-7 L0,7 Z"),
+    a("notch", "Notch", "", "", "M-6.5,-6 L0,0.5 L6.5,-6 L6.5,-0.5 L0,6 L-6.5,-0.5 Z"),
 ];
 
 /// (id, label). Each look has its own colours for them, in this order: NATO APP-6's are the app6 look's.
