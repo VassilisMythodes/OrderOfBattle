@@ -15,6 +15,22 @@ use std::fmt::Write;
 use wasm_bindgen::prelude::*;
 use web_sys::{CanvasRenderingContext2d, Document, Element, FormData, HtmlCanvasElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
 
+/// The pad's grid: the icon's box, 72 by 48, with a point every `STEP` of it.
+const PAD: [i32; 2] = [72, 48];
+const STEP: i32 = 4;
+
+/// What the browser keeps each picture under, ahead of the 16 hex digits of its hash.
+// ponytail: pictures kept so are never cleared, as the browser cannot tell which links still name one; a "forget pictures" button if storage fills.
+const PICTURES: &str = "order-of-battle-picture-";
+
+/// The longest side a picture is shrunk to on its way in, in pixels.
+const SHRINK: f64 = 160.0;
+
+/// Where the browser keeps the marks kept for reuse, and how many it keeps at most: a picture among
+/// them may take 64 KB, and the browser's storage holds some 5 MB in all.
+const MARKS: &str = "order-of-battle-marks";
+const MARKS_KEPT: usize = 40;
+
 /// What the ids of the two pairs of download links start with: the mark's, then the chart's.
 const LINKS: [&str; 2] = ["", "chart-"];
 
@@ -60,13 +76,22 @@ struct Page {
     save: Closure<dyn FnMut()>,
     /// The look last copied, as a unit's fields have it: the page's own, and never the system's clipboard.
     copied: RefCell<Option<String>>,
-    /// Which button the one file picker is open for: "chart", "branch" or "kept".
+    /// Which button the file picker is open for: "chart", "branch" or "kept", or the pad's picture
+    /// picker's, "picture" or "trace".
     asked: Cell<&'static str>,
     /// The units kept for reuse, each a file as Save unit JSON writes it. The browser keeps them where it
     /// will; where it will not, they last as long as the page.
     kept: RefCell<Array>,
     /// The chart as it stood after each of its last changes, as links, and which of them it stands at now.
     past: RefCell<(Vec<String>, usize)>,
+    /// What is drawn on the pad: each shape's points on its grid, and whether it closes. While `pen` is
+    /// down, the last shape takes the next point.
+    pad: RefCell<Vec<(Vec<[i32; 2]>, bool)>>,
+    pen: Cell<bool>,
+    /// The marks kept for reuse, each a device or a picture as a field holds it.
+    marks: RefCell<Vec<String>>,
+    /// The picture chosen on the pad is loaded into this, and its load handler wears it or traces it.
+    picture: HtmlImageElement,
 }
 
 thread_local! {
@@ -97,6 +122,7 @@ fn main() {
         page.examples();
         page.record(&page.now());
         page.shelve(false);
+        page.ruled();
     });
     on("mark", "input", |page| {
         page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
@@ -109,10 +135,11 @@ fn main() {
         page.shelve(false);
         page.later();
     });
-    // another tab of this page has kept or forgotten a unit: this one takes it up, or would write over it
+    // another tab of this page has kept or forgotten a unit or a mark: this one takes it up, or would write over it
     let win = PAGE.with(|page| page.win.clone());
     hear(&win, "storage", |page, _| {
         *page.kept.borrow_mut() = stored(&page.win);
+        *page.marks.borrow_mut() = kept_marks(&page.win);
         page.shelve(false);
     });
     // a limit is taken once it is whole, not at every digit of it: half a number would squeeze the chart flat
@@ -231,6 +258,163 @@ fn main() {
         // so that the same file, once mended, can be chosen again
         input.set_value("");
     });
+
+    // The drawing pad: a click adds the point of the grid nearest to it, Enter ends a line.
+    let pad = PAGE.with(|page| page.doc.get_element_by_id("own-pad-grid").unwrap());
+    hear(&pad, "click", |page, event| {
+        let (Some(click), Ok(Some(svg))) = (event.dyn_ref::<web_sys::MouseEvent>(), page.doc.query_selector("#own-pad-grid svg")) else { return };
+        let r = svg.get_bounding_client_rect();
+        // the picture runs a step beyond the grid on every side
+        let at = |client: i32, from: f64, size: f64, most: i32| {
+            let unit = ((f64::from(client) - from) / size * f64::from(most + 2 * STEP) - f64::from(STEP)).clamp(0.0, f64::from(most));
+            (unit / f64::from(STEP)).round() as i32 * STEP
+        };
+        if r.width() > 0.0 && r.height() > 0.0 {
+            page.dot([at(click.client_x(), r.left(), r.width(), PAD[0]), at(click.client_y(), r.top(), r.height(), PAD[1])]);
+        }
+    });
+    hear(&pad, "keydown", |page, event| {
+        let Some(key) = event.dyn_ref::<web_sys::KeyboardEvent>() else { return };
+        if key.key() == "Enter" {
+            key.prevent_default();
+            page.lift();
+        }
+    });
+    on("own-pad-undo", "click", Page::unpoint);
+    on("own-pad-clear", "click", |page| {
+        if !page.pad.borrow().is_empty() {
+            page.pad.borrow_mut().clear();
+            page.pen.set(false);
+            page.inked();
+        }
+    });
+    // a pasted path is read as other programs write one, and worn where the pad's choice says
+    on("own-pad-import", "click", |page| {
+        let pasted = page.doc.get_element_by_id("own-pad-paste").and_then(|t| Reflect::get(&t, &"value".into()).ok()?.as_string()).unwrap_or_default();
+        match own::import(&pasted) {
+            Ok(device) => page.put(&device),
+            Err(why) => {
+                let _ = page.win.alert_with_message(&why);
+            }
+        }
+    });
+    // one picker serves both picture buttons, and the picture, once loaded, goes to the one that asked
+    for (button, asked) in [("own-pad-picture", "picture"), ("own-pad-trace", "trace")] {
+        on(button, "click", move |page| {
+            page.asked.set(asked);
+            page.doc.get_element_by_id("own-pad-file").unwrap().unchecked_into::<web_sys::HtmlElement>().click();
+        });
+    }
+    on("own-pad-file", "change", |page| {
+        let input: web_sys::HtmlInputElement = page.doc.get_element_by_id("own-pad-file").unwrap().unchecked_into();
+        if let Some(file) = input.files().and_then(|files| files.get(0)) {
+            if !["image/png", "image/jpeg", "image/webp"].contains(&file.type_().as_str()) {
+                let _ = page.win.alert_with_message("This file is not a PNG, JPEG or WebP picture.");
+            } else if let Ok(url) = web_sys::Url::create_object_url_with_blob(&file) {
+                page.picture.set_src(&url);
+            }
+        }
+        input.set_value("");
+    });
+    let picture = PAGE.with(|page| page.picture.clone());
+    hear(&picture, "load", |page, _| page.took());
+    hear(&picture, "error", |page, _| {
+        let _ = web_sys::Url::revoke_object_url(&page.picture.src());
+        let _ = page.win.alert_with_message("This browser cannot read that picture.");
+    });
+    // Your marks: what the pad's choice holds now is kept, to be worn again on any unit
+    on("own-pad-keep", "click", |page| {
+        let mark = page.aim().and_then(|(field, _)| Reflect::get(&field, &"value".into()).ok()?.as_string()).unwrap_or_default();
+        let why = if !wearable(&mark) {
+            "There is no mark there to keep: draw one on the pad, paste one, or choose a picture first."
+        } else if page.marks.borrow().contains(&mark) {
+            "This mark is kept already."
+        } else if page.marks.borrow().len() >= MARKS_KEPT {
+            "This page keeps 40 marks at most: forget one to keep another."
+        } else {
+            page.marks.borrow_mut().push(mark);
+            page.rack(true);
+            return;
+        };
+        let _ = page.win.alert_with_message(why);
+    });
+    let rack = PAGE.with(|page| page.doc.get_element_by_id("own-pad-marks").unwrap());
+    hear(&rack, "click", |page, event| {
+        let Some(button) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else { return };
+        let number = |k: &str| button.get_attribute(k).and_then(|i| i.parse::<usize>().ok());
+        if let Some(i) = number("data-add") {
+            let mark = page.marks.borrow().get(i).cloned();
+            if let Some(mark) = mark {
+                page.put(&mark);
+            }
+        } else if let Some(i) = number("data-forget").filter(|&i| i < page.marks.borrow().len()) {
+            // nothing brings a forgotten mark back, and Forget stands beside Add
+            if page.win.confirm_with_message("Forget this kept mark? Nothing brings it back, unless a unit still wears it.").unwrap_or(false) {
+                page.marks.borrow_mut().remove(i);
+                page.rack(true);
+            }
+        }
+    });
+}
+
+/// The marks kept in this browser, as it holds them now: a stranger's to the page as much as any file,
+/// so only what a field could wear is read, and no more of it than the page keeps.
+fn kept_marks(win: &Window) -> Vec<String> {
+    let text = win.local_storage().ok().flatten().and_then(|s| s.get_item(MARKS).ok().flatten());
+    let list: Array = text.and_then(|text| JSON::parse(&text).ok()).filter(Array::is_array).map_or_else(Array::new, JsCast::unchecked_into);
+    list.iter().filter_map(|m| m.as_string()).filter(|m| wearable(m)).take(MARKS_KEPT).collect()
+}
+
+/// Whether a field could wear this as a mark: a picture, or a device no longer than a field holds that
+/// the engine reads something from.
+fn wearable(mark: &str) -> bool {
+    symbol::picture(mark).is_some() || (mark.len() <= own::MAX_LETTERS && own::parse(mark, f64::from(PAD[0]), f64::from(PAD[1])) != Default::default())
+}
+
+/// The pad's shapes as a device, as a field holds it: `Mx,y Lx,y ...`, and `Z` after each that closes.
+fn device(pad: &[(Vec<[i32; 2]>, bool)]) -> String {
+    let shapes: Vec<String> = pad
+        .iter()
+        .map(|(points, closed)| {
+            let mut d: Vec<String> = points.iter().enumerate().map(|(i, p)| format!("{}{},{}", if i == 0 { 'M' } else { 'L' }, p[0], p[1])).collect();
+            if *closed {
+                d.push("Z".into());
+            }
+            d.join(" ")
+        })
+        .collect();
+    shapes.join(" ")
+}
+
+/// The pad as a picture: a dot at each point of its grid, and what is drawn on it, solid where it
+/// closes. While a shape is being drawn its first point is ringed, a click on which closes it, and
+/// its last is marked, a click on which ends it.
+fn ruling(pad: &[(Vec<[i32; 2]>, bool)], pen: bool) -> String {
+    let [w, h] = PAD;
+    let mut dots = String::new();
+    for y in (0..=h).step_by(STEP as usize) {
+        for x in (0..=w).step_by(STEP as usize) {
+            let _ = write!(dots, "M{x},{y}L{x},{y}");
+        }
+    }
+    let (solid, lines): (Vec<_>, Vec<_>) = pad.iter().cloned().partition(|s| s.1);
+    let mut svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" aria-hidden=\"true\"><path d=\"{dots}\" stroke=\"#8c8c8c\" stroke-width=\".7\" stroke-linecap=\"round\"/>\
+         <path d=\"{}\" fill=\"#141414\" fill-rule=\"evenodd\" stroke=\"#141414\" stroke-width=\".6\" stroke-linejoin=\"round\"/>\
+         <path d=\"{}\" fill=\"none\" stroke=\"#141414\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+        -STEP,
+        -STEP,
+        w + 2 * STEP,
+        h + 2 * STEP,
+        device(&solid),
+        device(&lines)
+    );
+    if let (true, Some((points, _))) = (pen, pad.last()) {
+        if let (Some(a), Some(b)) = (points.first(), points.last()) {
+            let _ = write!(svg, "<circle cx=\"{}\" cy=\"{}\" r=\"2.2\" fill=\"none\" stroke=\"#b3261e\" stroke-width=\".8\"/><circle cx=\"{}\" cy=\"{}\" r=\"1.2\" fill=\"#b3261e\"/>", a[0], a[1], b[0], b[1]);
+        }
+    }
+    svg + "</svg>"
 }
 
 /// The tick boxes of a form, by name, each with whether it starts ticked.
@@ -420,6 +604,9 @@ impl Page {
         let look: HtmlFormElement = doc.get_element_by_id("look").unwrap().unchecked_into();
         let link = win.location().hash().unwrap_or_default();
         let link = symbol::unpack(link.get(1..).unwrap_or_default());
+        // the pictures a link names come back from where this browser keeps them, before any unit is read
+        let store = win.local_storage().ok().flatten();
+        let link = symbol::unstow(&link, &|hex| store.as_ref()?.get_item(&format!("{PICTURES}{hex}")).ok().flatten());
         let grim = UrlSearchParams::new_with_str(&link).ok().and_then(|q| q.get("mode")).as_deref() == Some("40k");
         let mode = if grim { "40k" } else { "" };
         doc.query_selector(&format!(".modes [data-mode='{mode}']")).unwrap().unwrap().set_attribute("aria-current", "page").unwrap();
@@ -490,12 +677,17 @@ impl Page {
         });
 
         let kept = stored(&win);
+        let marks = kept_marks(&win);
 
         Page {
             copied: RefCell::default(),
             asked: Cell::new("chart"),
             kept: RefCell::new(kept),
             past: RefCell::default(),
+            pad: RefCell::default(),
+            pen: Cell::new(false),
+            marks: RefCell::new(marks),
+            picture: HtmlImageElement::new().unwrap(),
             units: RefCell::new(symbol::from_link(&link)),
             at: Cell::new(0),
             drawn: RefCell::default(),
@@ -675,6 +867,193 @@ impl Page {
         self.offer_unit();
     }
 
+    /// The field the pad's work goes into, as its choice names it, and whether it is the look's: the
+    /// picked unit's icon or badge, or the chart's crest. None while the page has no such field.
+    fn aim(&self) -> Option<(Element, bool)> {
+        let to = self.doc.get_element_by_id("own-pad-to").and_then(|s| Reflect::get(&s, &"value".into()).ok()?.as_string())?;
+        let crest = to == "crestown";
+        Some((if crest { &self.look } else { &self.form }.elements().named_item(&to)?, crest))
+    }
+
+    /// Puts a device or a picture into the field the pad's choice names, and draws it so. A field set by
+    /// the page fires nothing, so this does what typing into it would.
+    fn put(&self, worn: &str) {
+        let Some((field, crest)) = self.aim() else { return };
+        let _ = Reflect::set(&field, &"value".into(), &worn.into());
+        if crest {
+            // the chart wears its own crest, where the Crest list offers it
+            if let Ok(Some(own)) = self.look.query_selector("select[name=crest] option[value=own]") {
+                let _ = Reflect::set(&own, &"selected".into(), &true.into());
+            }
+            self.draw();
+            self.shelve(false);
+        } else {
+            self.units.borrow_mut()[self.at.get()].1 = query(&self.form);
+            self.draw();
+        }
+        self.later();
+    }
+
+    /// Adds a point to the pad: to the shape being drawn, closing it on its first point and ending it on
+    /// its last, or else as the first of a new one. A mark holds only so many.
+    fn dot(&self, p: [i32; 2]) {
+        let full = {
+            let mut pad = self.pad.borrow_mut();
+            let room = pad.iter().map(|s| s.0.len()).sum::<usize>() < own::MAX_POINTS;
+            let shapes = pad.len();
+            match pad.last_mut() {
+                Some((points, closed)) if self.pen.get() => {
+                    if points.len() >= 3 && points.first() == Some(&p) {
+                        *closed = true;
+                        self.pen.set(false);
+                    } else if points.last() == Some(&p) {
+                        // a single point is no line yet
+                        self.pen.set(points.len() < 2);
+                    } else if room {
+                        points.push(p);
+                    } else {
+                        return self.full();
+                    }
+                    false
+                }
+                _ if room && shapes < own::MAX_SUBPATHS => {
+                    pad.push((vec![p], false));
+                    self.pen.set(true);
+                    false
+                }
+                _ => true,
+            }
+        };
+        if full {
+            return self.full();
+        }
+        self.inked();
+    }
+
+    /// Says that the pad holds no more.
+    fn full(&self) {
+        let _ = self.win.alert_with_message(&format!("A mark holds {} points in {} shapes at most.", own::MAX_POINTS, own::MAX_SUBPATHS));
+    }
+
+    /// Ends the line being drawn on the pad, as Enter does: a single point is dropped.
+    fn lift(&self) {
+        if self.pen.replace(false) {
+            let mut pad = self.pad.borrow_mut();
+            if pad.last().is_some_and(|s| s.0.len() < 2) {
+                pad.pop();
+            }
+            drop(pad);
+            self.inked();
+        }
+    }
+
+    /// Takes back the pad's last step: a closed shape opens again, else its last point goes.
+    fn unpoint(&self) {
+        {
+            let mut pad = self.pad.borrow_mut();
+            let Some((points, closed)) = pad.last_mut() else { return };
+            if *closed {
+                *closed = false;
+            } else {
+                points.pop();
+            }
+            let empty = points.is_empty();
+            if empty {
+                pad.pop();
+            }
+            self.pen.set(!empty);
+        }
+        self.inked();
+    }
+
+    /// Draws the pad as it stands.
+    fn ruled(&self) {
+        if let Some(grid) = self.doc.get_element_by_id("own-pad-grid") {
+            grid.set_inner_html(&ruling(&self.pad.borrow(), self.pen.get()));
+        }
+    }
+
+    /// Draws the pad afresh, and wears what it holds where its choice says.
+    fn inked(&self) {
+        self.ruled();
+        let d = device(&self.pad.borrow());
+        self.put(&d);
+    }
+
+    /// Wears the picture just loaded, shrunk to `SHRINK` pixels on its longest side, or traces it into a
+    /// device, as the pad's button asked; or says why not.
+    fn took(&self) {
+        let img = &self.picture;
+        let _ = web_sys::Url::revoke_object_url(&img.src());
+        let (w, h) = (f64::from(img.natural_width()), f64::from(img.natural_height()));
+        let k = (SHRINK / w.max(h).max(1.0)).min(1.0);
+        let (w, h) = ((w * k).round().max(1.0), (h * k).round().max(1.0));
+        let Ok(canvas) = self.doc.create_element("canvas") else { return };
+        let canvas: HtmlCanvasElement = canvas.unchecked_into();
+        canvas.set_width(w as u32);
+        canvas.set_height(h as u32);
+        let Ok(Some(ctx)) = canvas.get_context("2d") else { return };
+        let ctx: CanvasRenderingContext2d = ctx.unchecked_into();
+        let unread = || String::from("This browser cannot read that picture.");
+        let worn = if ctx.draw_image_with_html_image_element_and_dw_and_dh(img, 0.0, 0.0, w, h).is_err() {
+            Err(unread())
+        } else if self.asked.get() == "trace" {
+            ctx.get_image_data(0.0, 0.0, w, h).map_err(|_| unread()).and_then(|data| own::trace(&data.data(), w as usize, h as usize))
+        } else {
+            // WebP, which a browser that cannot write it gives as PNG; JPEG where that is too long
+            // ponytail: JPEG has no transparency, so a clear ground comes out black; lay white under it if that is met
+            let fits = |url: &String| url.len() <= symbol::MAX_PICTURE && symbol::picture(url).is_some();
+            ["image/webp", "image/jpeg"].iter().find_map(|kind| canvas.to_data_url_with_type(kind).ok().filter(fits)).ok_or_else(|| String::from("That picture is too large to wear, even shrunk: a simpler one fits."))
+        };
+        match worn {
+            Ok(worn) => self.put(&worn),
+            Err(why) => {
+                let _ = self.win.alert_with_message(&why);
+            }
+        }
+    }
+
+    /// Keeps the kept marks in the browser, if asked and if it will, and shows them: a tile for each, a
+    /// unit of the chart's look wearing it as its icon, to be worn again or forgotten.
+    fn rack(&self, store: bool) {
+        let marks = self.marks.borrow();
+        if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
+            let list: Array = marks.iter().map(|m| JsValue::from(m.as_str())).collect();
+            if storage.set_item(MARKS, &JSON::stringify(&list).map(String::from).unwrap_or_default()).is_err() {
+                let _ = self.win.alert_with_message("This browser has no room to keep the marks: they are kept until the page closes.");
+            }
+        }
+        let look = reader("", &query(&self.look));
+        let mut html = String::new();
+        for (i, mark) in marks.iter().enumerate() {
+            let get = |k: &str| if k == "emblem" { mark.clone() } else { look(k) };
+            let svg = symbol::render(&get).replacen("<svg ", &format!("<svg aria-hidden=\"true\" style=\"background:{}\" ", symbol::paper(&get)), 1);
+            let n = i + 1;
+            let _ = write!(
+                html,
+                "<span>{svg}<span><button type=\"button\" form=\"own-pad\" data-add=\"{i}\" aria-label=\"Wear kept mark {n} where the pad's choice says\">Add</button><button type=\"button\" form=\"own-pad\" data-forget=\"{i}\" aria-label=\"Forget kept mark {n}\">Forget</button></span></span>"
+            );
+        }
+        if let Some(rack) = self.doc.get_element_by_id("own-pad-marks") {
+            rack.set_inner_html(&html);
+        }
+    }
+
+    /// A link with its pictures put away in the browser, as the address keeps them. A picture the browser
+    /// will not keep (no storage, no room, or another one under its digits) stays whole in the link.
+    // ponytail: a picture worn by many units is written into every one of them, here and in Undo's fifty links; one copy per chart if memory tells.
+    fn stow(&self, link: &str) -> String {
+        let store = self.win.local_storage().ok().flatten();
+        symbol::stow(link, &mut |hex, picture| {
+            let (Some(store), key) = (&store, format!("{PICTURES}{hex}")) else { return false };
+            match store.get_item(&key) {
+                Ok(Some(had)) => had == picture,
+                Ok(None) => store.set_item(&key, picture).is_ok(),
+                Err(_) => false,
+            }
+        })
+    }
+
     /// Points a download link at a JSON file.
     fn offer(&self, id: &str, file: &JsValue, name: &str) {
         let link = self.doc.get_element_by_id(id).unwrap();
@@ -720,7 +1099,8 @@ impl Page {
             return Err("This file is not a chart saved as JSON: it has no \"unit\" object.".into());
         }
         let mode = if get("mode") == "40k" { "mode=40k&" } else { "" };
-        Ok(format!("#{}", symbol::pack(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units)))))
+        // the page opens a file through its link, and the link holds no picture: they are put away first
+        Ok(format!("#{}", symbol::pack(&self.stow(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units))))))
     }
 
     /// Opens a chart saved as JSON in place of this one: the page goes to the link of the chart and draws
@@ -868,6 +1248,8 @@ impl Page {
         }
         self.doc.get_element_by_id("kept-units").unwrap().set_inner_html(&html);
         self.offer("kept-json", &kept, "kept-units");
+        // the kept marks are drawn in the chart's look as well
+        self.rack(false);
     }
 
     /// The chart as one link: the look's fields and every unit's, as the address keeps it, unpacked.
@@ -973,9 +1355,10 @@ impl Page {
         self.able();
     }
 
-    /// Writes the chart's link to the address bar, and points the chart's downloads at it.
+    /// Writes the chart's link to the address bar, and points the chart's downloads at it. The address
+    /// holds no picture, only its reference: the picture is kept in the browser.
     fn address(&self, link: &str) {
-        let url = format!("#{}", symbol::pack(link));
+        let url = format!("#{}", symbol::pack(&self.stow(link)));
         let _ = self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
         self.keep();
     }

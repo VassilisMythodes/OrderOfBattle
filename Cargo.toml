@@ -10,6 +10,7 @@ js-sys = "0.3"
 miniz_oxide = "0.8"
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = [
+    "Blob",
     "CanvasRenderingContext2d",
     "Document",
     "DomRect",
@@ -19,6 +20,7 @@ web-sys = { version = "0.3", features = [
     "FileList",
     "FormData",
     "History",
+    "ImageData",
     "HtmlCanvasElement",
     "HtmlCollection",
     "HtmlFormControlsCollection",
@@ -27,8 +29,10 @@ web-sys = { version = "0.3", features = [
     "HtmlInputElement",
     "KeyboardEvent",
     "Location",
+    "MouseEvent",
     "NodeList",
     "Storage",
+    "Url",
     "UrlSearchParams",
     "Window",
 ] }
