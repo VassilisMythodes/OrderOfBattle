@@ -1061,7 +1061,6 @@ Found by the mock-ups, to apply in lane S:
 - For B: Bahnschrift with `font-stretch: 87.5%` stood in for Barlow Semi Condensed. Its orange and an amber warning
   are close, so the warning stays yellow-brown.
 - 6.5 puts D2's docked editor at 1,640 px, section 8 at 1,600: 1,640 is the one T10's sum allows.
-- [ ] F7 tokens written; foundation committed
 - [x] Wave 1: L Structure merged (`5db4421`, `d2f1b78`). The chart starts at 235 px at 1280 x 800 (602 before) and at
   267 px at 390 x 844 (1,718 before); the phone page no longer scrolls sideways.
 - [x] Wave 1: I Identity merged, its snippets placed (`e65ff65`, `819784a`): `icons.svg` (24 ids), `logo.svg`,
@@ -1077,10 +1076,20 @@ Found by the mock-ups, to apply in lane S:
   in its history (at 250 ms a slow step in Firefox landed on either side of it); its baselines were taken again on
   the F7 page, whose behaviour matched the untouched page. `shots` keeps the scrollbar's room in its full-page
   pictures and also saves a `-vp.png` of the window alone.
-- [ ] Wave 2: S System merged
-- [ ] Wave 2: C Copy merged; the inventory shown to the user
-- [ ] Wave 2 reviewed (diff and parity; pictures and words); shown to the user
-- [ ] Wave 3: R Presentation, if D4
-- [ ] Wave 3: D Docs, if D3
+- [x] Wave 2: S System merged (`dfdd98f`, `186fe29`, `c0774f7`), with `.hint` for C's hints (`cc80314`). The bars
+  are one row each from 761 px (48 + 40); the Structure and History groups show icons alone below 1,680 px, and the
+  files fold behind Menu below 1,260. At 1280 x 800 the chart starts at 156 px, at 390 x 844 at 226.
+- [x] Wave 2: C Copy merged (`d33b656`, `f6adc0a`); the inventory (`scratchpad\inventory.md`) shown to the user.
+- [x] Wave 2 reviewed (diff and parity; pictures and words); shown to the user, who said to carry on. No behaviour
+  fault. Fix round, S `7c5e946` and C `7f8cd76`: fields line up across a row whatever their hints (subgrid), Help
+  in a clear order, library cards even, every target at least 24 px, the 21 theme names shorter and plain, hints
+  read as each field's description (`aria-describedby`), the reviewer's wordings. G2 was relaxed for the theme
+  names alone: the chart SVGs stay byte for byte the same, and the gallery pages differ only in the captions that
+  print a theme's name.
+- Left as they are, for the user to weigh: the issue sentences of `symbol::checks` (tier 2, outside the page-only
+  choice) keep the old voice, and in the fantasy mode say "personnel" and "HQ"; the library file is still saved as
+  `kept-units.json` (a saved file's name, tier 2).
+- [ ] Wave 3: R Presentation (D4 yes), with the library cards' captions (the unit's name, then its type) added
+- Wave 3: D Docs is not run: D3 chose the page only.
 - [ ] G1 to G8 on a release build, in Chrome and in Firefox
 - [ ] Before-and-after pictures shown to the user; the user asked about merging to `main` and pushing
