@@ -1035,7 +1035,7 @@ Tick as each lands, with the commit.
   `--ink-2` and `--rule` where they said `--fg`, `--dim` and `--line`: the page keeps its old skin, in both themes,
   until lane S. Parity identical.
 
-Where things are (the session's scratchpad, `C:\Users\Vassilis\AppData\Local\Temp\claude\s\433033326761\scratchpad`,
+Where things are (the session's scratchpad,
 which a reboot can clear):
 - `tools\`: `drive.mjs` (Chrome over CDP, Firefox over BiDi), `shots.mjs`, `parity.mjs` (also `--compare`), `tile.py`,
   `samepix.py`, `sheet.py` (contact sheets), `cssdecl.py` (two stylesheets compared declaration by declaration).

@@ -50,7 +50,7 @@ const BUTTONS: [&str; 6] = ["add", "sibling", "twin", "cut", "left", "right"];
 const KEPT: &str = "order-of-battle-units";
 const KEEPS: u32 = 100;
 
-/// How many states of the chart Undo can go back through.
+/// How many changes Undo can take back: the states it keeps are these and the chart as it stands.
 const UNDOS: usize = 50;
 
 /// What a unit of a chart saved as JSON lists the units under it as.
@@ -78,6 +78,9 @@ struct Page {
     drawn: RefCell<(String, String)>,
     timer: Cell<i32>,
     save: Closure<dyn FnMut()>,
+    /// The chart's redraw while it waits for the typing to pause, else 0, and what runs it.
+    waiting: Cell<i32>,
+    redraw: Closure<dyn FnMut()>,
     /// The look last copied, as a unit's fields have it: the page's own, and never the system's clipboard.
     copied: RefCell<Option<String>>,
     /// Which button the file picker is open for: "chart", "branch" or "kept", or the pad's picture
@@ -128,17 +131,21 @@ fn main() {
         page.shelve(false);
         page.ruled();
         page.raise();
+        // a fragment that unpacks to nothing was a packed link, cut short or changed on its way here
+        if page.win.location().hash().unwrap_or_default().get(1..).is_some_and(|link| !link.is_empty() && symbol::unpack(link).is_empty()) {
+            page.say("This chart link is incomplete or damaged, so a blank chart was opened instead. Check that the whole link was copied.");
+        }
     });
     // the pad's own controls lie inside the mark's form, so a change to where it goes is heard here too
     on("mark", "input", |page| {
         page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
-        page.draw();
+        page.soon();
         page.later();
         page.take_up();
     });
     on("look", "input", |page| {
         page.take_up();
-        page.draw();
+        page.soon();
         // the kept units are drawn as they would join the chart, in its look
         page.shelve(false);
         page.later();
@@ -150,6 +157,13 @@ fn main() {
         *page.marks.borrow_mut() = kept_marks(&page.win);
         page.shelve(false);
     });
+    // the chart's downloads are written as it is saved: one clicked before that saves it first
+    for id in ["chart-json", "chart-svg", "chart-png"] {
+        on(id, "click", |page| {
+            page.win.clear_timeout_with_handle(page.timer.get());
+            page.save();
+        });
+    }
     for (which, link) in LINKS.iter().enumerate() {
         on(&format!("{link}png"), "click", move |page| page.paint(which));
     }
@@ -770,6 +784,8 @@ impl Page {
             drawn: RefCell::default(),
             timer: Cell::new(0),
             save: Closure::new(|| PAGE.with(Page::save)),
+            waiting: Cell::new(0),
+            redraw: Closure::new(|| PAGE.with(Page::chart)),
             win,
             doc,
             form,
@@ -799,6 +815,14 @@ impl Page {
         self.chart();
     }
 
+    /// Draws the mark at once and the chart a moment after the last key, as `later` saves it: on a large
+    /// chart or a slow device, keys come faster than the chart can be drawn.
+    fn soon(&self) {
+        self.mark();
+        self.win.clear_timeout_with_handle(self.waiting.get());
+        self.waiting.set(self.win.set_timeout_with_callback_and_timeout_and_arguments_0(self.redraw.as_ref().unchecked_ref(), 120).unwrap_or(0));
+    }
+
     /// Draws the mark in the form, and readies its downloads.
     fn mark(&self) {
         let (data, look) = (FormData::new_with_form(&self.form).unwrap(), FormData::new_with_form(&self.look).unwrap());
@@ -816,6 +840,7 @@ impl Page {
     /// Draws the chart, with a target over each unit to pick it by. Its downloads follow a moment after
     /// the last change: a large chart's files are too much to write afresh at every keystroke.
     fn chart(&self) {
+        self.win.clear_timeout_with_handle(self.waiting.replace(0));
         let units = self.units.borrow();
         let saved: Vec<UrlSearchParams> = units.iter().map(|u| UrlSearchParams::new_with_str(&u.1).unwrap()).collect();
         let look = UrlSearchParams::new_with_str(&query(&self.look)).unwrap();
@@ -1389,7 +1414,7 @@ impl Page {
         if links.get(*at).map(String::as_str) != Some(link) {
             links.truncate(*at + 1);
             links.push(link.into());
-            if links.len() > UNDOS {
+            if links.len() > UNDOS + 1 {
                 links.remove(0);
             }
             *at = links.len() - 1;
@@ -1486,6 +1511,10 @@ impl Page {
     }
 
     fn save(&self) {
+        // the downloads take the chart as last drawn, so a redraw still waiting comes first
+        if self.waiting.get() != 0 {
+            self.chart();
+        }
         let link = self.now();
         self.record(&link);
         self.address(&link);

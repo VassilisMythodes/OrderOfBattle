@@ -615,6 +615,8 @@ struct Canvas<'a> {
     ink: &'a str,
     /// How its lettering is drawn.
     hand: Hand,
+    /// Only measuring: the bounding box grows just as it would, and no path is written.
+    dry: bool,
 }
 
 impl Canvas<'_> {
@@ -627,9 +629,11 @@ impl Canvas<'_> {
                     let x = x.parse::<f64>().unwrap_or(0.0) * s + tx;
                     let y = y.parse::<f64>().unwrap_or(0.0) * s + ty;
                     self.bb = [self.bb[0].min(x - pad), self.bb[1].min(y - pad), self.bb[2].max(x + pad), self.bb[3].max(y + pad)];
-                    let _ = write!(out, "{}{},{} ", &tok[..1], round(x), round(y));
+                    if !self.dry {
+                        let _ = write!(out, "{}{},{} ", &tok[..1], round(x), round(y));
+                    }
                 }
-                None if tok == "Z" => out.push_str("Z "),
+                None if tok == "Z" && !self.dry => out.push_str("Z "),
                 None => {}
             }
         }
@@ -759,6 +763,24 @@ fn strength(get: &dyn Fn(&str) -> String) -> String {
     }
 }
 
+/// A mark's fill and its ink in `look`, at its standing `rank`, from its fill and its custom colour fields:
+/// "none" where it is not filled. `faint` judges the very pair that `render` draws.
+fn colours<'a>(look: &Style, rank: usize, fill: &str, colour: &'a str) -> (&'a str, &'a str) {
+    let (tones, base) = (look.tones[rank], look.ink);
+    // a look in one colour has nothing to tell the standings apart by, so an unfilled mark keeps its ink
+    let mono = look.tones.iter().all(|t| *t == look.tones[0]);
+    match (fill, hex(colour)) {
+        // an outline look fills nothing, so a custom colour is what the mark is drawn in
+        ("custom", Some(custom)) if look.outline => ("none", custom),
+        _ if look.outline => ("none", tones[2]),
+        ("none", _) => ("none", if mono { base } else { tones[2] }),
+        ("custom", Some(custom)) => (custom, base),
+        ("medium", _) => (tones[1], base),
+        ("dark", _) => (tones[2], base),
+        _ => (tones[0], base),
+    }
+}
+
 /// Draws the mark described by `get` (field name to value, empty when unset) as a standalone SVG document.
 /// An organisational chart's mark leaves out the direction of movement, the location and the time.
 pub fn render(get: &dyn Fn(&str) -> String) -> String {
@@ -773,19 +795,8 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     let (frame, rank) = frame_of(get);
     let look = style(get);
     let tones = look.tones[rank];
-    // a look in one colour has nothing to tell the standings apart by, so an unfilled mark keeps its ink
-    let (base, mono) = (look.ink, look.tones.iter().all(|t| *t == look.tones[0]));
     let (colour, colour2, chargecolour) = (get("colour"), get("colour2"), get("chargecolour"));
-    let (fill, ink) = match (get("fill").as_str(), hex(&colour)) {
-        // an outline look fills nothing, so a custom colour is what the mark is drawn in
-        ("custom", Some(custom)) if look.outline => ("none", custom),
-        _ if look.outline => ("none", tones[2]),
-        ("none", _) => ("none", if mono { base } else { tones[2] }),
-        ("custom", Some(custom)) => (custom, base),
-        ("medium", _) => (tones[1], base),
-        ("dark", _) => (tones[2], base),
-        _ => (tones[0], base),
-    };
+    let (fill, ink) = colours(look, rank, &get("fill"), &colour);
 
     let pts = points(frame.d);
     let (mut fx0, mut fy0, mut fx1, mut fy1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
@@ -796,7 +807,7 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     let status = get("status");
     // its own lettering, where it names one of its mode's, else the chart's
     let own = |k: &str| if k == "lettering" && kit.letterings.iter().any(|l| l.0 == get("hand")) { get("hand") } else { get(k) };
-    let mut c = Canvas { out: String::new(), bb: [fx0, fy0, fx1, fy1], ink, hand: hand(&own, false) };
+    let mut c = Canvas { out: String::new(), bb: [fx0, fy0, fx1, fy1], ink, hand: hand(&own, false), dry: false };
 
     // The frame, with any stacked copies stepping away behind it.
     let stack = get("stack").parse::<usize>().unwrap_or(1).clamp(1, 4);
@@ -1312,10 +1323,16 @@ fn kit_of(t: &str) -> Vec<(String, String, u64)> {
     kit
 }
 
+/// The most kinds of equipment a list names. A link is not to be trusted: in a chain of formations, each
+/// with nine kinds of its own, every row of the key listed every kind under it, and 500 took minutes.
+const MAX_KINDS: usize = 40;
+
 /// Adds equipment to a list of it, kind by kind. A kind is named as it was first written, or in the plural
-/// if it was ever written so: a total is seldom one.
+/// if it was ever written so: a total is seldom one. A list takes one kind past `MAX_KINDS`, which tells
+/// that there were more, and no new kind after it.
 fn add(kit: &mut Vec<(String, String, u64)>, more: &[(String, String, u64)]) {
     for (kind, name, n) in more {
+        let room = kit.len() <= MAX_KINDS;
         match kit.iter_mut().find(|k| k.0 == *kind) {
             Some(k) => {
                 k.2 = k.2.saturating_add(*n);
@@ -1323,14 +1340,16 @@ fn add(kit: &mut Vec<(String, String, u64)>, more: &[(String, String, u64)]) {
                     k.1 = name.clone();
                 }
             }
-            None => kit.push((kind.clone(), name.clone(), *n)),
+            None if room => kit.push((kind.clone(), name.clone(), *n)),
+            None => {}
         }
     }
 }
 
-/// Equipment in words again: "15 Leman Russ, 3 Vanquisher".
+/// Equipment in words again: "15 Leman Russ, 3 Vanquisher", ended with "and more" past `MAX_KINDS` kinds.
 fn listed(kit: &[(String, String, u64)]) -> String {
-    kit.iter().map(|k| format!("{} {}", thousands(k.2), k.1)).collect::<Vec<_>>().join(", ")
+    let more = (kit.len() > MAX_KINDS).then(|| "and more".to_string());
+    kit.iter().take(MAX_KINDS).map(|k| format!("{} {}", thousands(k.2), k.1)).chain(more).collect::<Vec<_>>().join(", ")
 }
 
 /// What a unit holds with all under its command: its personnel, whether that is only a floor (a unit
@@ -1403,7 +1422,12 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
             }
         }
         for (kind, name, n) in kit_of(&get("wargear")) {
-            let has = t.kit.iter().find(|k| k.0 == kind).map_or(0, |k| k.2);
+            let has = t.kit.iter().find(|k| k.0 == kind).map(|k| k.2);
+            // a full list had no room for new kinds, so one that it lacks may be held all the same
+            if has.is_none() && t.kit.len() > MAX_KINDS {
+                continue;
+            }
+            let has = has.unwrap_or(0);
             if has != n {
                 out.push(format!("{}: {wargear} lists {n} {name}, but {whole} add up to {has}.", who(i)));
             }
@@ -1444,19 +1468,11 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
 fn faint(get: &dyn Fn(&str) -> String) -> Vec<(&'static str, &'static str, f64)> {
     let (look, rank) = (style(get), frame_of(get).1);
     let tones = look.tones[rank];
-    let mono = look.tones.iter().all(|t| *t == look.tones[0]);
     let (fill, colour, colour2, chargecolour) = (get("fill"), get("colour"), get("colour2"), get("chargecolour"));
     let custom = hex(&colour).filter(|_| fill == "custom");
-    // what lies behind the charge, and the mark's ink, as `render` reckons them
-    let (field, ink) = match (fill.as_str(), custom) {
-        (_, Some(c)) if look.outline => (look.paper, c),
-        _ if look.outline => (look.paper, tones[2]),
-        ("none", _) => (look.paper, if mono { look.ink } else { tones[2] }),
-        (_, Some(c)) => (c, look.ink),
-        ("medium", _) => (tones[1], look.ink),
-        ("dark", _) => (tones[2], look.ink),
-        _ => (tones[0], look.ink),
-    };
+    // what lies behind the charge, and the mark's ink, as `render` draws them: the paper where nothing is filled
+    let (field, ink) = colours(look, rank, &fill, &colour);
+    let field = if field == "none" { look.paper } else { field };
     let own_ink = look.outline && custom.is_some();
     let own_field = !look.outline && custom.is_some();
     let charged = hex(&chargecolour).filter(|_| get("charge") == "custom");
@@ -1742,11 +1758,12 @@ const READS: &[(&str, &str, &str)] = &[
 
 /// A chart's key, drawn from (0, 0) down and to the right: the `items` of its legend in rows no wider than
 /// `wide`, then a table of the strength of every formation, all that it holds with all under its command,
-/// and what its HQ holds itself. Returns the drawing, its width and its height.
-fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Item], Option<&Item>), wide: f64) -> (String, f64, f64) {
+/// and what its HQ holds itself. Returns the drawing, its width and its height; with `dry`, only measured,
+/// the width and height alone.
+fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Item], Option<&Item>), wide: f64, dry: bool) -> (String, f64, f64) {
     let top = units[0].1;
     let kit = kit(&top("mode"));
-    let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: look.ink, hand: hand(top, false) };
+    let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: look.ink, hand: hand(top, false), dry };
     let hand = c.hand;
     // A line of the key, capitals 20 tall, may be longer than a label: it is set in runs of no more letters
     // than a label has, a space apart.
@@ -1982,19 +1999,21 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
         // as tall, the narrower
         taken.extend(boxes.iter().copied());
         let (items, reading) = legend(&drawn, look);
-        let ((drawing, kw, kh), (kx, ky)) = [0.35, 0.5, 0.65, 0.8, 1.0]
+        let key_at = |wide: f64, dry: bool| key(&drawn, &tallies, look, (&items, reading.as_ref()), wide, dry);
+        // each width is only measured, and the one chosen drawn
+        let ((wide, kw, kh), (kx, ky)) = [0.35, 0.5, 0.65, 0.8, 1.0]
             .map(|share| {
-                let key = key(&drawn, &tallies, look, (&items, reading.as_ref()), (share * (x1 - x0)).max(1400.0));
-                let at = place(&taken, x0, x1, key.1, boxes[0][1] + boxes[0][3]);
-                (key, at)
+                let wide = (share * (x1 - x0)).max(1400.0);
+                let (_, kw, kh) = key_at(wide, true);
+                ((wide, kw, kh), place(&taken, x0, x1, kw, boxes[0][1] + boxes[0][3]))
             })
             .into_iter()
             .min_by(|a, b| (a.1 .1 + a.0 .2).max(y1).total_cmp(&(b.1 .1 + b.0 .2).max(y1)).then(a.0 .1.total_cmp(&b.0 .1)))
             .unwrap();
-        let _ = write!(body, "<g transform=\"translate({},{})\">{drawing}</g>", round(kx), round(ky));
+        let _ = write!(body, "<g transform=\"translate({},{})\">{}</g>", round(kx), round(ky), key_at(wide, false).0);
         (x0, x1, y1) = (x0.min(kx), x1.max(kx + kw), y1.max(ky + kh));
     }
-    let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.ink, hand: hand(top, true) };
+    let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.ink, hand: hand(top, true), dry: false };
     let m = decorate(&mut c, top, look);
     let [x0, y0, x1, y1] = [c.bb[0] - m, c.bb[1] - m, c.bb[2] + m, c.bb[3] + m];
     let (w, h, k) = (x1 - x0, y1 - y0, scale(top));
@@ -2165,13 +2184,14 @@ pub fn pack(link: &str) -> String {
     packed
 }
 
-/// A link as `pack` left it, or as it stands when it was never packed. A packed link that is broken,
-/// or that unpacks to more than any chart, is no chart at all.
+/// A link as `pack` left it, or as it stands when it was never packed. It ends at the first character
+/// that is no part of it, as a full stop or a bracket pasted after it. A packed link that is broken, or
+/// that unpacks to more than any chart, is no chart at all.
 pub fn unpack(link: &str) -> String {
     let Some(packed) = link.strip_prefix(PACKED) else { return link.into() };
     let (mut bytes, mut n, mut bits) = (vec![], 0u32, 0);
     for c in packed.bytes() {
-        let Some(v) = BASE64.iter().position(|&b| b == c) else { return String::new() };
+        let Some(v) = BASE64.iter().position(|&b| b == c) else { break };
         (n, bits) = (n << 6 | v as u32, bits + 6);
         if bits >= 8 {
             bits -= 8;
@@ -2801,6 +2821,10 @@ mod tests {
             assert_eq!(unpack(&pack(link)), link);
         }
         assert_eq!(unpack(&chart), chart);
+        // a link pasted with a character after it, as at the end of a sentence, still opens
+        for after in [".", ")", ",", " "] {
+            assert_eq!(unpack(&(pack(&chart) + after)), chart);
+        }
         // a packed link that is broken, or that unpacks to more than any chart, is no chart
         assert_eq!([unpack("chart=AB!"), unpack("chart=AAAA"), unpack(&pack(&"a".repeat(MAX_UNPACKED + 1)))], [""; 3]);
         // depths that make no tree are pulled into one
@@ -2897,6 +2921,23 @@ mod tests {
     }
 
 
+    /// A chain of fifty formations, each the next one's and each with nine kinds of equipment of its own, keeps
+    /// to the limit on kinds: its key lists no more in a row, and no total that the limit cut short is checked.
+    #[test]
+    fn kinds_keep_to_their_limit() {
+        let tree: Vec<String> = (0..50).map(|i| format!("folk=guard&icon=armour&name=F{i}&hqkit={}", (0..9).map(|k| format!("1 k{i}x{k}")).collect::<Vec<_>>().join(","))).collect();
+        let mut maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| "mode=40k&style=app6&legend=1".split('&').chain(u.split('&')).filter_map(|p| p.split_once('=')).collect()).collect();
+        // the top states one kind that it holds, wrongly, and one that its full list had no room for
+        maps[0].insert("wargear", "2 k0x0,1 k49x0");
+        let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
+        let units: Vec<Unit> = gets.iter().enumerate().map(|(i, get)| (i, get as _)).collect();
+        assert_eq!(tallies(&units)[0].kit.len(), MAX_KINDS + 1);
+        assert_eq!(checks(&units), ["F0: equipment lists 2 k0x0, but its HQ and units add up to 1."]);
+        let (svg, ..) = chart(&units);
+        // 15 MB without the limit
+        assert!(svg.len() < 4_000_000, "{}", svg.len());
+    }
+
     /// A formation with no strength of its own shows all held under its command: its HQ's own, its units',
     /// and an attached unit's, but not a detached unit's, one's in support or a foe's. A stated figure that
     /// differs is listed, and so are units alike that wear different marks. Each relation has its own line.
@@ -2948,6 +2989,10 @@ mod tests {
         // the figures a field may hold: a count, an estimate, at least so many; words are no count
         assert_eq!([count_of("1,250"), count_of("40?"), count_of("8+"), count_of("4 tanks"), count_of("")], [Some((1250, None)), Some((40, Some('?'))), Some((8, Some('+'))), None, None]);
         assert_eq!(listed(&kit_of("1 Rogal Dorn, Plasma pistol, 3 Rogal Dorns, 2 Leman Russ, 3 Atlas")), "4 Rogal Dorns, 2 Leman Russ, 3 Atlas");
+        // a list names MAX_KINDS kinds at the most, and says that there were more
+        let kinds = |n: usize| (0..n).map(|k| format!("1 k{k}")).collect::<Vec<_>>().join(",");
+        assert!(!listed(&kit_of(&kinds(MAX_KINDS))).contains("more"));
+        assert!([MAX_KINDS + 1, 1000].iter().all(|&n| listed(&kit_of(&kinds(n))).ends_with("1 k39, and more")));
         assert_eq!(thousands(1234567), "1,234,567");
         // the patterns of the relations never meet the look's own
         for own in ["solid", "dashed", "dotted", "chain", "double", "barbed"] {

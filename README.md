@@ -53,7 +53,7 @@ room. Max width and Max height, in pixels, hold it to less: the chart is drawn s
 to a quarter size, and past that its sheet scrolls. The browser keeps those two limits for the next
 visit; they are no part of a chart, so no link or saved file carries them.
 
-Save chart JSON writes the chart as a file to edit by hand and share, and Open chart JSON opens one,
+Save chart writes the chart as a file to edit by hand and share, and Open… opens one,
 in the mode the file names. Each unit lists the units under it as its `subordinates`. Its other
 fields are the form's own: export a chart to see their names and values. A field left out takes the
 form's default, `true` and `false` tick and clear a box, numbers may be written bare, and a key the
@@ -76,7 +76,7 @@ that unit attached.
 
 ## Each unit its own
 
-Under Make it your own, a unit takes colours of its own. A second colour divides its field: halved
+Under Customise, a unit takes colours of its own. A second colour divides its field: halved
 either way, quartered, a bend either way, a stripe down the middle, a bar across or the top third,
 the livery of a Dwarf clan or a Space Marine Chapter. The icon, the marks inside the frame, an
 inscription and any text in a slot take a colour of their own, the charge, while all that stands on
@@ -90,9 +90,9 @@ It takes words of its own: up to four letters in the slot above or below the ico
 picked, a clan's rune or a company's number; its echelon written out, "CLAN" or "COY", in place of
 its marks, with the bracket, chevron and strength stacked on it as on them; a motto and its deeds,
 or battle honours, on two more rows under the labels on the right; and a lettering of its own,
-apart from the chart's. The look's Names of the sizes of unit, written `company=Clan, regiment=Great
+apart from the chart's. The look's Size names, written `company=Clan, regiment=Great
 clan`, calls each echelon as the chart's own setting calls it, in the key and in the name a saved
-mark is given; a pair it cannot read is passed over. Long labels on two lines draws every label of
+mark is given; a pair it cannot read is passed over. Wrap long labels draws every label of
 the chart smaller and breaks one wider than its room in two, which makes a wide chart narrower, and
 Display can leave out all but names and strengths, or only the notes. A label takes 48 letters.
 When any unit of a chart uses one of these rows, its key adds Reading a mark: a mark with the name
@@ -114,21 +114,21 @@ picture was, and no badge or crest. Honours are a row of up to ten stars, runes,
 over the size marks, and a tick turns the icon to face the other way, for two wings that face one
 another.
 
-And all of it can be used again. Copy look and Paste look carry a unit's colours, rim, hatching,
-lettering and badge to another unit; Dress all under it alike gives its look to every unit under it,
-once, so that a later change reaches none of them; Clear look puts it back as the form starts. Add
-twin adds a copy of the picked unit and all under it beside it, for building three companies alike.
-Save unit JSON saves the picked unit and all under it in the chart file's own format, and Add unit
-JSON adds a file's unit under the picked one, if it is of the same mode. Keep this unit keeps a unit
-and all under it in this browser, shown as a tile to add under any unit, and Keep this mark, on the
-pad, keeps a device or a picture to wear again; Save kept units and Open kept units take the kept
+And all of it can be used again. Copy style and Paste style carry a unit's colours, rim, hatching,
+lettering and badge to another unit; Apply to subordinates gives its look to every unit under it,
+once, so that a later change reaches none of them; Reset style puts it back as the form starts.
+Duplicate adds a copy of the picked unit and all under it beside it, for building three companies alike.
+Save unit as file saves the picked unit and all under it in the chart file's own format, and Insert unit
+file… adds a file's unit under the picked one, if it is of the same mode. Save to library keeps a unit
+and all under it in this browser, shown as a tile to add under any unit, and Save to library, on the
+pad, keeps a device or a picture to wear again; Export library and Import library… take the saved
 units from one browser to another. Undo and Redo, or Ctrl+Z and Ctrl+Y outside a field of text, walk
 through the chart's last 50 changes.
 
 ## Examples
 
 The examples at the top of the page open finished charts, each in place of the chart there, and
-each one's JSON link saves it as a chart JSON file. The fantasy mode has four, each in another
+each one's download icon saves it as a chart file. The fantasy mode has four, each in another
 look: a Dwarf throng in a grudge ledger, an Orc and Goblin horde on the map of the Dwarf rangers who
 saw it, an alliance of every friendly folk, illuminated, and a Dwarf muster cut in slate that shows
 what makes a unit one's own: two clans in liveries of their own, each with its badge on every unit,
