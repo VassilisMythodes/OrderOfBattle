@@ -1,47 +1,100 @@
 /* ---- tokens ---- */
-:root { color-scheme: dark; --bg: #0f0f0f; --fg: #e4e4e4; --dim: #8c8c8c; --line: #262626; --edge: #636363; --field: #161616; --paper: #e8e8e5; --ink: #141414; }
+:root {
+  color-scheme: light dark;
+  --desk:    #e4e5e7;   /* behind the sheet */
+  --surface: #f6f6f7;   /* bars, panels, the page */
+  --field:   #ffffff;   /* inputs */
+  --hover:   #e9eaec;   /* a quiet control or a tile under the pointer */
+  --ink:     #1b1d21;   /* text, the primary button */
+  --ink-hover: #3a3e46;
+  --on-ink:  #f6f6f7;   /* text on the primary button */
+  --ink-2:   #555a63;   /* labels */
+  --ink-3:   #696e78;   /* placeholders, hints, captions */
+  --rule:    #d3d5d9;   /* dividers */
+  --edge:    #878c96;   /* control borders */
+  --signal:  #b5146b;   /* selection and focus, nothing else */
+  --signal-tint: #f3d3e3;   /* ::selection */
+  --warn-ink: #7a4d00;  --warn-bg: #fff4d6;   /* the checks; semantic, not the accent */
+  --paper:   #e8e8e5;   /* the pad's ground, the same in both themes (T11) */
+  --paper-ink: #141414;   /* what is drawn on --paper: the preview's text, as the pad's own ink */
+  --sheet-edge: #a3a7ae;   /* round the chart and the preview: a white paper on the desk still has an edge */
+  /* on the chart's own paper, which is the look's and not the theme's: one magenta for both themes */
+  --pick: #d4207f;  --pick-veil: rgb(212 32 127 / .10);
+  --ring-1: #ffffff;  --ring-2: #000000;   /* the keyboard's ring in the chart: white over black, seen on any paper */
+  --bg: var(--surface);   /* the behaviour section's name for the page's ground */
+
+  --font: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;   /* path fields only */
+  --t-1: .75rem;  --t-2: .8125rem;  --t-3: .875rem;  --t-4: 1rem;  --t-5: 1.25rem;   /* 12 13 14 16 20 */
+  --lh: 1.45;  --lh-tight: 1.25;  --lh-read: 1.55;
+  --w-1: 400;  --w-2: 600;
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px;  --s-4: 16px;  --s-5: 24px;  --s-6: 32px;  --s-7: 48px;
+  --h: 32px;        /* a control's height; 44px under (pointer: coarse) */
+  --h-row: 36px;    /* a disclosure row */
+  --h-small: 28px;  /* the buttons on a library card */
+  --r: 2px;         /* corners; the chamfer is --cut */
+  --cut: 6px;
+  --line: 1px;  --underline: 3px;  --stripe: 3px;  --ring: 2px;  --chev: 6px;  --chev-line: 1.5px;
+  --shadow: 0 1px 2px rgb(0 0 0 / .10), 0 2px 6px rgb(0 0 0 / .08);   /* the chart's sheet: small, rule 9 */
+  --band: 100vmax;  /* how far the desk reaches each side of the sheet */
+  --ease: 120ms ease-out;   /* colour and opacity only, and the chevron's turn */
+  --page: 1160px;  --gutter: 20px;  --col: 220px;  --aside: 340px;  --aside-min: 260px;
+  --tile: 96px;  --thumb-w: 62px;  --thumb-h: 46px;  --card: 150px;  --preview-h: 260px;  --pad-w: 456px;  --measure: 65ch;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk: #17181a;  --surface: #1f2023;  --field: #121315;  --hover: #2a2c30;
+    --ink: #e8e9ec;  --ink-hover: #ffffff;  --on-ink: #17181a;  --ink-2: #a9adb6;  --ink-3: #858a94;
+    --rule: #2e3034;  --edge: #6b707a;  --signal: #f06ba8;  --signal-tint: #5a2540;
+    --warn-ink: #ffd27a;  --warn-bg: #3a2c08;
+    --sheet-edge: #4a4d54;
+    --shadow: 0 1px 2px rgb(0 0 0 / .40), 0 2px 6px rgb(0 0 0 / .30);
+  }
+}
+@media (pointer: coarse) { :root { --h: 44px; --h-row: 44px; --h-small: 36px; } }
+@media (prefers-reduced-motion: reduce) { :root { --ease: 0s; } }
 
 /* ---- base ---- */
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
 h1 { margin: 0; font-size: 15px; }
-:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-.hint { margin: 12px 0 0; color: var(--dim); font-size: 12px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hint { margin: 12px 0 0; color: var(--ink-2); font-size: 12px; }
 .hint p { max-width: 96ch; margin: 8px 0 0; }
 
 /* ---- controls ---- */
 .export { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.export a, .export button { padding: 5px 12px; background: none; color: var(--fg); border: 1px solid var(--edge); font: inherit; text-decoration: none; cursor: pointer; }
-.export :is(a[href], button:not([aria-disabled=true])):hover { border-color: var(--fg); }
+.export a, .export button { padding: 5px 12px; background: none; color: var(--ink); border: 1px solid var(--edge); font: inherit; text-decoration: none; cursor: pointer; }
+.export :is(a[href], button:not([aria-disabled=true])):hover { border-color: var(--ink); }
 /* the saves are what the page is for */
-.export :is([download], .save) { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.export :is([download], .save) { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .export :is([download][href], .save:not([aria-disabled=true])):hover { background: #fff; }
 /* the units kept in this browser, each drawn as it would join the chart, with a button to add it and one to forget it */
 .kept { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 6px; }
-.kept > span { display: grid; justify-items: center; gap: 4px; max-width: 150px; padding: 6px; border: 1px solid var(--line); color: var(--dim); font-size: 11px; line-height: 1.25; text-align: center; }
+.kept > span { display: grid; justify-items: center; gap: 4px; max-width: 150px; padding: 6px; border: 1px solid var(--rule); color: var(--ink-2); font-size: 11px; line-height: 1.25; text-align: center; }
 .kept svg { width: 62px; height: 46px; }
 .kept span span:last-child { display: flex; gap: 4px; }
 .kept button { padding: 2px 8px; }
 /* the files of the chart keep together, at the far end of the row or on a row of their own */
 .saves { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 summary { width: max-content; cursor: pointer; }
-summary:hover { color: var(--fg); }
-select, input[type=text], input[type=number], input[type=color] { width: 100%; height: 32px; padding: 0 8px; background: var(--field); color: var(--fg); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; }
+summary:hover { color: var(--ink); }
+select, input[type=text], input[type=number], input[type=color] { width: 100%; height: 32px; padding: 0 8px; background: var(--field); color: var(--ink); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; }
 input[type=color] { padding: 2px; }
-::placeholder { color: var(--dim); opacity: 1; }
+::placeholder { color: var(--ink-2); opacity: 1; }
 .checks { display: flex; flex-wrap: wrap; gap: 10px 24px; }
 .checks label { display: flex; align-items: center; gap: 8px; }
-input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--fg); }
+input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
-.tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px 6px; border: 1px solid transparent; color: var(--dim); cursor: pointer; font-size: 11px; line-height: 1.25; text-align: center; }
+.tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px 6px; border: 1px solid transparent; color: var(--ink-2); cursor: pointer; font-size: 11px; line-height: 1.25; text-align: center; }
 .tiles svg { width: 62px; height: 46px; }
 .tiles label:hover { border-color: var(--edge); }
-.tiles label:has(input:checked) { border-color: var(--fg); color: var(--fg); }
-.tiles label:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: 2px; }
+.tiles label:has(input:checked) { border-color: var(--ink); color: var(--ink); }
+.tiles label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .none { display: grid; place-items: center; width: 62px; height: 46px; font-size: 18px; }
 .tiles details { grid-column: 1 / -1; }
-.tiles summary { padding: 6px 0; color: var(--dim); font-size: 12px; }
-.tiles details[open] > summary { color: var(--fg); }
+.tiles summary { padding: 6px 0; color: var(--ink-2); font-size: 12px; }
+.tiles details[open] > summary { color: var(--ink); }
 
 /* ---- chart ---- */
 /* every look lays its own paper under the chart, so the sheet around it stays dark; the picked unit shows by a veil and a mid-grey rule */
@@ -50,43 +103,43 @@ input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(-
 /* a ring of white over black, seen on any paper */
 #tree label:has(:focus-visible) { outline: 2px solid #fff; box-shadow: 0 0 0 4px #000; }
 /* what does not add up in the chart: listed only when something does not */
-#checks ul { max-width: 96ch; margin: 4px 0 0; padding-left: 20px; color: var(--fg); }
+#checks ul { max-width: 96ch; margin: 4px 0 0; padding-left: 20px; color: var(--ink); }
 
 /* ---- editor ---- */
-#preview { display: flex; height: 260px; padding: 16px; background: var(--paper); color: var(--ink); }
+#preview { display: flex; height: 260px; padding: 16px; background: var(--paper); color: var(--paper-ink); }
 #preview svg { width: 100%; height: 100%; }
 form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
 fieldset, .wide { grid-column: 1 / -1; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 10px; }
-form > label, .grid > label { display: grid; gap: 6px; color: var(--dim); font-size: 12px; }
+form > label, .grid > label { display: grid; gap: 6px; color: var(--ink-2); font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
 #own-heraldry > * + * { margin-top: 14px; }
 #own-colours > * + * { margin-top: 14px; }
 /* the drawing pad: the icon's box on the mark's paper, a point at every step of its grid */
 #own-pad > * + * { margin-top: 14px; }
 #own-pad-grid svg { display: block; width: 100%; max-width: 456px; height: auto; background: var(--paper); cursor: crosshair; }
-.pad-paste { display: grid; gap: 6px; color: var(--dim); font-size: 12px; }
-.pad-paste textarea { width: 100%; padding: 6px 8px; background: var(--field); color: var(--fg); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; resize: vertical; }
+.pad-paste { display: grid; gap: 6px; color: var(--ink-2); font-size: 12px; }
+.pad-paste textarea { width: 100%; padding: 6px 8px; background: var(--field); color: var(--ink); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; resize: vertical; }
 #own-words > * + * { margin-top: 14px; }
 
 /* ---- layout ---- */
 header, #chart > *, main, footer { width: min(1160px, 100% - 40px); margin-left: auto; margin-right: auto; }
 header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 20px 0; }
-header p { flex-basis: 100%; margin: 0; color: var(--dim); }
+header p { flex-basis: 100%; margin: 0; color: var(--ink-2); }
 /* the example charts: each one's name opens it, and its JSON link saves its file */
 .examples { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 6px; }
-.examples a { color: var(--fg); text-underline-offset: 3px; }
-.examples a[download] { color: var(--dim); }
+.examples a { color: var(--ink); text-underline-offset: 3px; }
+.examples a[download] { color: var(--ink-2); }
 .examples a:hover { color: #fff; }
 .modes { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-left: auto; }
-.modes a { color: var(--dim); text-decoration: none; }
-.modes a:hover, .modes a[aria-current] { color: var(--fg); }
+.modes a { color: var(--ink-2); text-decoration: none; }
+.modes a:hover, .modes a[aria-current] { color: var(--ink); }
 .modes a[aria-current] { text-decoration: underline; text-underline-offset: 5px; }
-main { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 32px; align-items: start; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--line); }
+main { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 32px; align-items: start; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--rule); }
 aside { position: sticky; top: 16px; }
-footer { margin-top: 40px; padding: 16px 0 32px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; }
-footer a { color: var(--fg); }
+footer { margin-top: 40px; padding: 16px 0 32px; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 12px; }
+footer a { color: var(--ink); }
 #look { margin-bottom: 18px; }
 @media (max-width: 760px) {
   main { grid-template-columns: 1fr; }
