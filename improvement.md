@@ -1023,7 +1023,17 @@ Tick as each lands, with the commit.
 - [x] F3 `shots` and `parity` written and run on the untouched page
 - [x] F4 the hooks test (`d6891d9`; 27 passed)
 - [x] F5 `style.css`, inlined, pixel for pixel as before (`41bcf94`)
-- [ ] F6 mock-ups shown; decisions D1 to D4 put to the user, and the answers written here
+- [x] F6 mock-ups shown; decisions D1 to D4 put to the user, and the answers written here. The user's answers,
+  2026-12-18, all four the recommendation:
+  - D1: **A, Light table**, with the wordmark in the app's own lettering (I3) and link previews with an Open Graph
+    picture (I5).
+  - D2: **chart first, editor below**, as 6.5 draws it. No docked editor, so no U9.
+  - D3: **the page only** (tier 1). No W7, no W8, no lane D.
+  - D4: **yes**: lane R, R1 to R5.
+- [x] F7 tokens written: mock-up A's token block, both themes, with `--bg` kept as an alias and `--paper-ink`
+  (`#141414`, the preview's text on `--paper`) added. A's `--line` is a width, so today's rules now say `--ink`,
+  `--ink-2` and `--rule` where they said `--fg`, `--dim` and `--line`: the page keeps its old skin, in both themes,
+  until lane S. Parity identical.
 
 Where things are (the session's scratchpad, `C:\Users\Vassilis\AppData\Local\Temp\claude\s\433033326761\scratchpad`,
 which a reboot can clear):
