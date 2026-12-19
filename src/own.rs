@@ -342,7 +342,7 @@ impl Pen {
 /// can show when nothing usable is left.
 pub fn import(d: &str) -> Result<String, String> {
     if d.len() > MAX_IMPORT {
-        return Err(format!("That path is too long to read: {} letters at most.", MAX_IMPORT));
+        return Err(format!("That path is too long. Paths can have up to {} characters.", MAX_IMPORT));
     }
     let mut r = Reader { s: d.as_bytes(), i: 0 };
     let mut pen = Pen { subs: vec![], open: false, at: (0.0, 0.0), start: (0.0, 0.0) };
@@ -355,7 +355,7 @@ pub fn import(d: &str) -> Result<String, String> {
         if c.is_ascii_alphabetic() {
             r.i += 1;
             match c {
-                b'A' | b'a' => return Err("That path has arcs (A), which cannot be cut into straight strokes here: convert them to curves or lines first.".into()),
+                b'A' | b'a' => return Err("That path has arcs (A), which can't be turned into straight lines here. Convert them to curves or lines first.".into()),
                 b'Z' | b'z' => {
                     if let (true, Some(s)) = (pen.open, pen.subs.last_mut()) {
                         s.closed = true;
@@ -426,7 +426,7 @@ pub fn import(d: &str) -> Result<String, String> {
         }
         ctrl = next;
     }
-    finish(pen.subs, 0.0, "Nothing in that path could be drawn: it wants at least a line, in M, L, H, V, C, S, Q, T and Z.")
+    finish(pen.subs, 0.0, "Nothing in that path could be drawn. It needs at least one line, using M, L, H, V, C, S, Q, T or Z.")
 }
 
 /// A picture's pixels, four bytes each (red, green, blue, opacity), row by row, traced into a
@@ -436,7 +436,7 @@ pub fn import(d: &str) -> Result<String, String> {
 /// all over, or pixels that do not match its size.
 pub fn trace(rgba: &[u8], width: usize, height: usize) -> Result<String, String> {
     if width.checked_mul(height).and_then(|n| n.checked_mul(4)) != Some(rgba.len()) {
-        return Err("The picture's pixels do not match its size.".into());
+        return Err("This image's pixels don't match its size.".into());
     }
     // a pixel is dark when, laid on white, it is darker than middle grey
     // ponytail: one fixed threshold; a slider or Otsu's method if scans on grey paper come out blotched
@@ -449,10 +449,10 @@ pub fn trace(rgba: &[u8], width: usize, height: usize) -> Result<String, String>
         .collect();
     let many = dark.iter().filter(|&&d| d).count();
     if many == 0 {
-        return Err("The picture has nothing dark in it to trace: a device is traced from dark shapes on a light ground.".into());
+        return Err("This image has nothing dark to trace. Tracing needs dark shapes on a light background.".into());
     }
     if many == dark.len() {
-        return Err("The picture is dark all over: a device is traced from dark shapes on a light ground.".into());
+        return Err("This image is dark all over. Tracing needs dark shapes on a light background.".into());
     }
     let at = |x: usize, y: usize| x < width && y < height && dark.get(y * width + x) == Some(&true);
     // the pixels' corners, each with the sides leaving it that part dark from light, dark on their
@@ -521,7 +521,7 @@ pub fn trace(rgba: &[u8], width: usize, height: usize) -> Result<String, String>
             rings.push(Sub { pts, closed: true });
         }
     }
-    finish(rings, 0.5, "Nothing in the picture was large enough to trace.")
+    finish(rings, 0.5, "Nothing in this image was large enough to trace.")
 }
 
 #[cfg(test)]
