@@ -1734,6 +1734,68 @@ pub fn from_link(link: &str) -> Vec<(usize, String)> {
     units
 }
 
+/// Every value of a link's fields, as the link writes it, given to `to`, which returns a new value
+/// written so, or none to leave it. Nothing else of the link is touched.
+fn swap(link: &str, to: &mut dyn FnMut(&str) -> Option<String>) -> String {
+    let fields: Vec<String> = link.split('&').map(|f| f.split_once('=').and_then(|(k, v)| Some(format!("{k}={}", to(v)?))).unwrap_or_else(|| f.into())).collect();
+    fields.join("&")
+}
+
+/// A value as a link writes it, read: `+` a space, `%` and two hex digits a byte. None if that is no text.
+fn unescape(v: &str) -> Option<String> {
+    let (b, mut out, mut i) = (v.as_bytes(), vec![], 0);
+    while let Some(&c) = b.get(i) {
+        let hex = |j: usize| b.get(j).and_then(|h| (*h as char).to_digit(16));
+        match (c, hex(i + 1), hex(i + 2)) {
+            (b'+', ..) => out.push(b' '),
+            (b'%', Some(h), Some(l)) => {
+                out.push((h * 16 + l) as u8);
+                i += 2;
+            }
+            _ => out.push(c),
+        }
+        i += 1;
+    }
+    String::from_utf8(out).ok()
+}
+
+/// A picture's hash, as 16 hex digits: the name the browser keeps it under.
+// ponytail: FNV-1a, not a cryptographic hash; `stow` never writes over a picture kept under the same digits, so a collision only leaves a picture whole in the address.
+fn digest(picture: &str) -> String {
+    format!("{:016x}", picture.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)))
+}
+
+/// A link with each picture its fields hold put away: `keep` is given the picture's digits and the
+/// picture, and where it kept it, the value becomes `picture:` and the digits. Where it could not
+/// (no storage, or none to spare), the picture stays, so a link is long sooner than broken.
+pub fn stow(link: &str, keep: &mut dyn FnMut(&str, &str) -> bool) -> String {
+    swap(link, &mut |v| {
+        // a picture is the only value that starts so: the rest are passed by unread
+        if !v.starts_with("data") {
+            return None;
+        }
+        let v = unescape(v)?;
+        let hex = digest(picture(&v)?);
+        keep(&hex, &v).then(|| format!("picture%3A{hex}"))
+    })
+}
+
+/// A link with each `picture:` reference its fields hold made its picture again, as `find` gives it
+/// by the digits. A reference not found, or found to be no picture, or not the one those digits name,
+/// stays a reference, which draws as nothing.
+pub fn unstow(link: &str, find: &dyn Fn(&str) -> Option<String>) -> String {
+    swap(link, &mut |v| {
+        let hex = v.strip_prefix("picture%3A").or_else(|| v.strip_prefix("picture:"))?;
+        if hex.len() != 16 || !hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+            return None;
+        }
+        let found = find(hex)?;
+        let p = picture(&found).filter(|p| digest(p) == hex)?;
+        // written as the form writes it, every letter but the safe ones as `%` and two hex digits
+        Some(p.bytes().map(|b| if b.is_ascii_alphanumeric() || b"*-._".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect())
+    })
+}
+
 /// What a packed link starts with. No field of the forms is named `chart`, so a link from before links
 /// were packed, which starts with a field, is read as it stands.
 const PACKED: &str = "chart=";
@@ -2611,5 +2673,39 @@ mod tests {
             }
         }
         std::fs::write("target/own-colours.html", html).unwrap();
+    }
+
+    /// Pictures leave the address for the browser's storage and come back from it, and nothing a
+    /// stranger's link or a spoilt store holds comes back as anything but itself.
+    #[test]
+    fn pictures_are_stowed_and_found() {
+        use std::cell::RefCell;
+        let pic = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
+        // as the form writes it: every letter but the safe ones escaped
+        let enc: String = pic.bytes().map(|b| if b.is_ascii_alphanumeric() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
+        let link = format!("mode=&name=A+b%26c&emblem={enc}&sub=1&badge={enc}&notes=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%");
+        let store = RefCell::new(HashMap::new());
+        let stowed = stow(&link, &mut |hex, p| {
+            store.borrow_mut().insert(hex.to_string(), p.to_string());
+            true
+        });
+        assert_eq!(store.borrow().len(), 1, "one picture kept once, however many units wear it");
+        let hex = store.borrow().keys().next().unwrap().clone();
+        assert_eq!(stowed, format!("mode=&name=A+b%26c&emblem=picture%3A{hex}&sub=1&badge=picture%3A{hex}&notes=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%"));
+        assert_eq!(unstow(&stowed, &|h| store.borrow().get(h).cloned()), link, "found again, byte for byte");
+        // nowhere to keep it: the picture stays in the link
+        assert_eq!(stow(&link, &mut |_, _| false), link);
+        // a link without pictures, or with nothing kept, passes untouched
+        let plain = "mode=40k&style=night&title=%3Cscript%3E&sub=2&picture=1&=&&x";
+        assert_eq!(stow(plain, &mut |_, _| panic!("no picture here")), plain);
+        assert_eq!(unstow(plain, &|_| panic!("no reference here")), plain);
+        // a reference not found, not of 16 hex digits, or found to be no picture or another one, stays
+        let refs = format!("emblem=picture%3A{hex}&badge=picture:{hex}&crestown=picture%3A{}&a=picture%3AZZ&b=picture%3A{}", hex.to_uppercase(), "0".repeat(17));
+        assert_eq!(unstow(&refs, &|_| None), refs);
+        for spoilt in ["<script>alert(1)</script>", "data:image/png;base64,AAAA\"><x", "data:image/png;base64,AAAA"] {
+            assert_eq!(unstow(&refs, &|_| Some(spoilt.into())), refs, "{spoilt}");
+        }
+        // the unescaped spelling of a reference is found as well
+        assert!(unstow(&format!("badge=picture:{hex}"), &|h| store.borrow().get(h).cloned()).ends_with(&enc));
     }
 }

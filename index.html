@@ -85,6 +85,11 @@ form:not(:has(select[name=fill] option[value=custom]:checked)) .custom { display
 form:not(:has(select[name=charge] option[value=custom]:checked)) .charge { display: none; }
 form:not(:has(#livery input:not([value=""]):checked)) .livery { display: none; }
 #own-colours > * + * { margin-top: 14px; }
+/* the drawing pad: the icon's box on the mark's paper, a point at every step of its grid */
+#own-pad > * + * { margin-top: 14px; }
+#own-pad-grid svg { display: block; width: 100%; max-width: 456px; height: auto; background: var(--paper); cursor: crosshair; forced-color-adjust: none; }
+.pad-paste { display: grid; gap: 6px; color: var(--dim); font-size: 12px; }
+.pad-paste textarea { width: 100%; padding: 6px 8px; background: var(--field); color: var(--fg); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; resize: vertical; }
 .checks { display: flex; flex-wrap: wrap; gap: 10px 24px; }
 .checks label { display: flex; align-items: center; gap: 8px; }
 input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--fg); }
@@ -282,7 +287,25 @@ html:not(.grim) .grim-only { display: none; }
       </details>
       <details id="own-words"><summary>Words: its own number, echelon, motto and lettering</summary></details>
       <details id="own-heraldry"><summary>Heraldry: its own icon, badge and honours</summary></details>
-      <details id="own-pad"><summary>Drawing pad: cut a mark of your own</summary></details>
+      <details id="own-pad"><summary>Drawing pad: cut a mark of your own</summary>
+        <!-- no names, and each tied by form= to this details, which is no form: so no chart, link or file carries them, and picking a unit does not reset them -->
+        <div class="grid">
+          <label>Where it goes <select id="own-pad-to" form="own-pad"><option value="emblem">Its icon</option><option value="badge">Its badge, beside the frame</option><option value="crestown">The chart's crest</option></select></label>
+        </div>
+        <div id="own-pad-grid" tabindex="0" aria-label="Drawing pad: click to add a point, Enter ends a line"></div>
+        <p class="hint">A click adds a point. A click on the first point closes the shape, which fills it; a click on the last point, or Enter, ends a line. Each point is worn at once, where the choice above says.</p>
+        <div class="export">
+          <button type="button" id="own-pad-undo" form="own-pad">Undo point</button>
+          <button type="button" id="own-pad-clear" form="own-pad">Clear</button>
+          <button type="button" id="own-pad-picture" form="own-pad" title="A PNG, JPEG or WebP picture, shrunk to 160 pixels">Wear a picture</button>
+          <button type="button" id="own-pad-trace" form="own-pad" title="Its dark shapes on a light ground, traced into strokes">Trace a picture</button>
+          <button type="button" id="own-pad-keep" form="own-pad" title="What the choice above holds now, kept by this browser to wear again">Keep this mark</button>
+          <div id="own-pad-marks" class="kept" role="group" aria-label="Kept marks"></div>
+        </div>
+        <input type="file" id="own-pad-file" form="own-pad" accept="image/png,image/jpeg,image/webp" hidden>
+        <label class="pad-paste">Paste an SVG path, the d of a path <textarea id="own-pad-paste" form="own-pad" rows="3" placeholder="e.g. M10 10 h50 v30 C 40 50, 20 50, 10 40 z"></textarea></label>
+        <div class="export"><button type="button" id="own-pad-import" form="own-pad">Wear the path</button></div>
+      </details>
     </fieldset>
   </form>
 </main>
