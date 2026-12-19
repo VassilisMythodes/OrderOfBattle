@@ -74,9 +74,9 @@ pub const DISPLAYS: &[(&str, &str)] = &[("org", "Organisational: no movement, lo
 /// The labels each display leaves out, by its id.
 const HIDDEN: &[(&str, &[&str])] = &[("org", &["sighted", "location"]), ("names", &["sighted", "location", "wargear", "commander", "notes", "throng", "motto", "deeds"]), ("nonotes", &["notes"])];
 
-/// How wide a label may be, in the canvas's units, before a chart that asks for it (the look's `wrap`)
-/// breaks it onto two lines.
-const WRAP: f64 = 240.0;
+/// How wide a label may be, in the canvas's units and at the small size, before a chart that asks for it
+/// (the look's `wrap`) breaks it onto two lines: some twenty block capitals.
+const WRAP: f64 = 160.0;
 
 pub const FILLS: &[(&str, &str)] = &[
     ("light", "Light"),
@@ -626,19 +626,19 @@ impl Canvas<'_> {
         }
     }
 
-    /// A label on its row, its middle at `y`, as `text` sets it: capitals 20 tall, or with `wrap`, if it is
-    /// wider than `WRAP`, on two lines broken where they come out most even, in capitals 12 tall, so that
-    /// the two take no more than 4 of the clear ground between a row and the next.
+    /// A label on its row, its middle at `y`, as `text` sets it: capitals 20 tall, or with `wrap` in
+    /// capitals 11 tall, every label of the mark alike, and on two lines broken where they come out most
+    /// even if it is wider than `WRAP`. The two lines of a label stand 13 apart, nearer than one row
+    /// stands to the next, so that each label reads as one.
     fn label(&mut self, t: &str, x: f64, y: f64, anchor: f64, wrap: bool) {
-        if wrap {
-            let (t, hand) = (t.trim().chars().take(MAX_TEXT).collect::<String>(), self.hand);
-            if let [a, b] = halve(&t, &|l| set(l, hand).1 * 20.0 / 6.0, WRAP).as_slice() {
-                self.text(a, x, y - 7.5, 12.0, anchor);
-                self.text(b, x, y + 7.5, 12.0, anchor);
-                return;
-            }
+        if !wrap {
+            return self.text(t, x, y, 20.0, anchor);
         }
-        self.text(t, x, y, 20.0, anchor);
+        let (t, hand) = (t.trim().chars().take(MAX_TEXT).collect::<String>(), self.hand);
+        let lines = halve(&t, &|l| set(l, hand).1 * 11.0 / 6.0, WRAP);
+        for (k, line) in lines.iter().enumerate() {
+            self.text(line, x, y + (k as f64 - (lines.len() - 1) as f64 / 2.0) * 13.0, 11.0, anchor);
+        }
     }
 
     /// Lettering in the canvas's hand, capitals `cap` tall with their middle at `y`.
@@ -934,9 +934,8 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
         for (i, key) in ["sighted", "location", "wargear", "name"].iter().enumerate().filter(|k| !hidden.contains(k.1)) {
             c.label(&get(key), fx0 - 12.0, row(i), -1.0, wrap);
         }
-        // the motto and the deeds keep to one line: the ground under them is measured for one
         for (i, key) in ["commander", "notes", "throng", "motto", "deeds"].iter().enumerate().filter(|k| !hidden.contains(k.1)) {
-            c.label(&get(key), right, row(i + 1), 1.0, wrap && i < 3);
+            c.label(&get(key), right, row(i + 1), 1.0, wrap);
         }
     }
 
@@ -1995,7 +1994,7 @@ mod tests {
         // a unit's own words: an echelon written out, alone and under a chevron and a strength, the motto and the
         // deeds under the labels on two lines, and the labels in the letterings that are no mode's own
         let words = [&labels[..], &[("motto", "Stone remembers all"), ("deeds", "Hollow Pass, the Black Ford")]].concat();
-        let long = [("wrap", "1"), ("name", "Ironguard of the Eastern Gate"), ("wargear", "Great axes and crossbows"), ("commander", "Thane Borri Stonefist"), ("throng", "3rd Throng of the Hold"), ("notes", "Oath-sworn to the High King")];
+        let long = [("wrap", "1"), ("name", "Ironguard of the Eastern Gate"), ("wargear", "Great axes and crossbows"), ("commander", "Thane Borri Stonefist"), ("throng", "3rd Throng of the Hold"), ("notes", "Oath-sworn to the High King"), ("motto", "Stone remembers what the hills forget"), ("deeds", "Hollow Pass, the Black Ford, Karak Varn")];
         let wrapped = [&words[..], &long[..]].concat();
         extras.extend([vec![("sizetext", "REGT")], vec![("sizetext", "WWWWWW"), ("feint", "1"), ("labels", "1"), ("count", "1,250")], wrapped.clone()]);
         extras.extend(["military", "stonecraft"].map(|h| [&labels[..], &[("hand", h)]].concat()));
@@ -2635,7 +2634,19 @@ mod tests {
         let long = [("labels", "1"), ("name", "Ironguard of the Eastern Gate")];
         assert_eq!(drawn(&mark(&[&long[..], &[("wrap", "1")]].concat())), drawn(&mark(&long)) + 1);
         assert!(check(&mark(&[&long[..], &[("wrap", "1")]].concat()))[2] < check(&mark(&long))[2] - 150.0);
-        assert_eq!(mark(&[("labels", "1"), ("name", "Ironguard"), ("wrap", "1")]), mark(&[("labels", "1"), ("name", "Ironguard")]));
+        // and with it every label is written small, the motto and the deeds too, on one line where it fits and on
+        // two where it does not, the two nearer together than one row is to the next
+        let short = [("labels", "1"), ("name", "Ironguard")];
+        assert_eq!(drawn(&mark(&[&short[..], &[("wrap", "1")]].concat())), drawn(&mark(&short)));
+        assert!(check(&mark(&[&short[..], &[("wrap", "1")]].concat()))[2] < check(&mark(&short))[2] - 40.0);
+        let all = [("labels", "1"), ("wrap", "1"), ("mode", "40k"), ("name", "Ironguard of the Eastern Gate"), ("notes", "Oath-sworn"), ("commander", "Thane Borri"), ("motto", "Stone remembers what the hills forget"), ("deeds", "Hollow Pass, the Black Ford, Karak Varn")];
+        let svg = mark(&all);
+        let boxes: Vec<[f64; 4]> = paths(&svg).iter().rev().take(8).map(|p| p.1.iter().flat_map(|s| &s.0).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |e, q| [e[0].min(q.0), e[1].min(q.1), e[2].max(q.0), e[3].max(q.1)])).collect();
+        assert!(boxes.iter().all(|b| b[3] - b[1] < 12.5), "{boxes:?}");
+        // the deeds, the motto and the name in two lines each, nearer within a label than to the next
+        let gap = |a: &[f64; 4], b: &[f64; 4]| a[1] - b[3];
+        assert!(gap(&boxes[0], &boxes[1]) < gap(&boxes[1], &boxes[2]) && gap(&boxes[2], &boxes[3]) < gap(&boxes[1], &boxes[2]), "{boxes:?}");
+        assert!(mark(&[("labels", "1"), ("count", "40"), ("adjust", "both"), ("wrap", "1")]) == mark(&[("labels", "1"), ("count", "40"), ("adjust", "both")]));
         // the displays that show less: the names and strengths alone, or all but the notes
         let busy = [("labels", "1"), ("name", "Ironguard"), ("count", "40"), ("notes", "Oath-sworn"), ("commander", "Borri"), ("wargear", "Axes"), ("motto", "Stone remembers"), ("location", "East gate")];
         assert_eq!(mark(&[&busy[..], &[("display", "names")]].concat()), mark(&[("labels", "1"), ("name", "Ironguard"), ("count", "40")]));
@@ -2950,10 +2961,14 @@ mod tests {
                 html += &tile(&[&f[..], &words, &[("hand", hand), ("mod1", arms), ("sizetext", "WWWWWW"), ("warband", "1")]].concat());
             }
         }
-        html += &head("Long labels on two lines, with the pole and an arrow pointing west; and the same unwrapped");
+        html += &head("Long labels on two lines: every label small, the motto and the deeds too, a short one on one line, a long one on two; with the pole and an arrow pointing west; then short ones alone, wrapped; then the long ones unwrapped");
         let long = [("name", "Ironguard of the Eastern Gate"), ("wargear", "Great axes and crossbows"), ("location", "Under the Hollow Pass"), ("sighted", "Three nights past"), ("commander", "Thane Borri Stonefist"), ("notes", "Oath-sworn to the High King"), ("throng", "3rd Throng of the Hold"), ("count", "1,250")];
+        let mixed = [("notes", "Oath-sworn"), ("location", "East gate"), ("motto", "Stone remembers what the hills forget"), ("deeds", "Hollow Pass, the Black Ford, Karak Varn")];
         for f in &frames {
-            html += &tile(&[&f[..], &words, &long, &[("wrap", "1"), ("command", "1"), ("direction", "270")]].concat());
+            html += &tile(&[&f[..], &words, &long, &mixed, &[("wrap", "1"), ("command", "1"), ("direction", "270")]].concat());
+        }
+        for f in frames.iter().take(3) {
+            html += &tile(&[&f[..], &words, &[("wrap", "1")]].concat());
         }
         for f in frames.iter().take(2) {
             html += &tile(&[&f[..], &words, &long].concat());
