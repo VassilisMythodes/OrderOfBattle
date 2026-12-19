@@ -37,7 +37,9 @@ with what it counts, "531 PERS" or "1,250 STRONG", and a formation whose strengt
 it added up: what its own command holds, in two fields of its own, and all that the units under its
 command hold, its own and attached ones of its standing. Equipment written with numbers, "3 Leman
 Russ", adds up the same way. Under the chart the page lists every given figure that does not add up,
-and units alike in folk, type and wargear that wear different marks in their frames.
+units alike in folk, type and wargear that wear different marks in their frames (a unit wearing a
+device of its own is a type of its own), and a colour picked for a unit that stands too close to
+what lies under it to be read, under about 3 to 1 in contrast.
 
 The Display choice shows a chart as a situation, as it has always been drawn, or as an
 organisational chart, an order of battle as it is printed, without each unit's direction of
@@ -93,6 +95,8 @@ clan`, calls each echelon as the chart's own setting calls it, in the key and in
 mark is given; a pair it cannot read is passed over. Long labels on two lines draws every label of
 the chart smaller and breaks one wider than its room in two, which makes a wide chart narrower, and
 Display can leave out all but names and strengths, or only the notes. A label takes 48 letters.
+When any unit of a chart uses one of these rows, its key adds Reading a mark: a mark with the name
+of each field written where that field stands.
 
 It takes heraldry of its own: a device worn as its icon, in place of the unit type and in the charge
 colour, or as a badge beside the frame, under the labels on the right, as a regiment's badge is worn
@@ -135,7 +139,7 @@ Munitorum parchment, a Death Korps siege regiment on a trench map, an armoured r
 in NATO APP-6 colours, an Inquisition task force as a dossier, and a Space Marine Chapter in
 gold and crimson: Chapter Command with the Librarius, Reclusiam and Apothecarion under it, the
 veteran, battle, reserve and scout companies, the Armoury and the fleet; and a rifle regiment in
-1940s typescript, its badge worn by each of its units and on the sheet as its crest, and its
+1940s typescript, its badge worn by each of its own units and on the sheet as its crest, and its
 companies told apart by hatching. The Cadian, siege and armoured regiments are laid
 out as regimental charts: the headquarters with the staff under it, battalions under Majors,
 companies under Captains, platoons or tank squadrons under Lieutenants, and specialist companies,
@@ -150,7 +154,8 @@ field's name and values.
 Each example is a chart JSON file in `presets/`, listed in `src/presets.rs` under its name, which
 the file is named after. `cargo test` opens every one: a key the form has no field for, an id its
 mode does not have, a label too long for its field or with a letter the letterings cannot draw, a
-figure that does not add up, units alike that wear different marks, or a chart too wide to fit a
+figure that does not add up, units alike that wear different marks, a colour too faint to read, or
+a chart too wide to fit a
 window some 1220 pixels wide without scrolling fails the test.
 
 ## Run it

@@ -9,7 +9,7 @@
     "name": "Halvardine 61st Rifles", "throng": "Ninth Army of Halvar", "commander": "Colonel Edda Voss", "wargear": "Lasguns, flak armour", "notes": "Holding the Ninefold line",
     "location": "Ninefold Bridge", "sighted": "0600, day 12",
     "subordinates": [
-      { "folk": "guard", "icon": "infantry", "mod1": "vox", "size": "regiment", "command": true, "rim": "double", "hand": "military",
+      { "folk": "guard", "icon": "infantry", "mod1": "vox", "size": "regiment", "command": true, "rim": "double",
         "badge": "M10,0 L90,0 L90,50 L50,99 L10,50 Z M34,18 L40,18 L40,24 L47,24 L47,18 L53,18 L53,24 L60,24 L60,18 L66,18 L66,36 L62,36 L62,64 L38,64 L38,36 L34,36 Z", "badgename": "61st Rifles",
         "name": "Regimental HQ", "commander": "Colonel Edda Voss", "wargear": "Command vox", "notes": "In the old customs house", "location": "South bank", "sighted": "0600, day 12",
         "hqcount": "45", "hqkit": "3 Chimeras",
