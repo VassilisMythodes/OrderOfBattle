@@ -642,9 +642,20 @@ device that fits a field, or a sentence saying why not; and
 `trace(rgba, width, height) -> Result<String, String>`, a picture's pixels, four bytes each, row by
 row, dark shapes on a light ground, traced into a device that fits a field, or why not. What
 `import` and `trace` write uses whole numbers from 0 to 99, so that 150 points fit 1200 letters.
-- [ ] Wave 1: A Colours
-- [ ] Wave 1: R Reuse
-- [ ] Wave 1 reviewed; shown to the user
+- [x] Wave 1: A Colours, merged in 9e8e4e1. C4 changes one chart of the fantasy gallery, as meant:
+  the Throng in the Ranger's look wears its custom gold. The G2 copies were taken again after wave 1,
+  and the first ones kept as `baseline-0/`.
+- [x] Wave 1: R Reuse, merged in d3497a0 (R1 to R5, R7, R8; R6 rides with E2)
+- [x] Wave 1 reviewed (code, pictures and the page): fixes in 48f3de9; shown to the user
+- Learnt in wave 1, for the lanes after it: G1 counts 14 tests now. `Canvas.ink` is `&'a str` (T6 is
+  solved by F3). `Page::json` takes the units it writes and returns an object; `pretty` writes it
+  out. `fill` cuts a field from a link or a file to its `maxlength`, never below `MAX_TEXT`, and lets
+  a picture through whole. `fill(&look, ..)` resets the look form and with it Max width and Max height,
+  which belong to no form: whatever refills the look keeps them, as `walk` does. The id of a new
+  element has a hyphen, which no field name has (T1). Trunk serving the main checkout rebuilds
+  whenever a worktree under `.claude\` builds: serve with `--ignore .claude` while lanes run.
+- Settled for W4 and H3: the motto and the deeds take the two rows under the right-hand labels; the
+  badge takes a corner of the frame, or the rows below the motto and the deeds.
 - [ ] Wave 2: W Words
 - [ ] Wave 2: E0 Device engine
 - [ ] Wave 2 reviewed; shown to the user
