@@ -1107,7 +1107,10 @@ Found by the mock-ups, to apply in lane S:
   7.1's words in anything a person reads. G8 the release build succeeds, makes no request to another origin, its
   WebAssembly is 765 KB (762 KB before), and typing in Cinder Wardens is as quick as before.
 - [x] Before-and-after pictures shown to the user; the user asked about merging to `main` and pushing.
-- Left for the user to weigh, none of them in this job's scope: the issue sentences of `symbol::checks` (tier 2)
-  keep the old voice and say "personnel" and "HQ" in the fantasy mode, and picking a livery with the default second
-  colour lists a contrast issue at once; the library file is still saved as `kept-units.json`; at 320 px Help takes
-  a row of its own in the app bar; in forced colours the cut corners break a primary button's border into strokes.
+- [x] Added on the user's word, as a session of its own (`001ca95`): the issue sentences of `symbol::checks` in plain
+  words, each mode in its own terms (head count and its own command in fantasy, personnel and HQ in 40k), their
+  tests with them. Every drawing stays byte for byte the same; `own-key.html` differs only in the issues it lists.
+- Left for the user to weigh, none of them in this job's scope: picking a livery with the default second colour lists
+  a contrast issue at once; the library file is still saved as `kept-units.json`; at 320 px Help takes a row of its
+  own in the app bar; in forced colours the cut corners break a primary button's border into strokes; `README.md`
+  still describes the checks in the old voice (D3 left it out).
