@@ -290,7 +290,10 @@ aside { position: sticky; top: calc(var(--bar-h) + var(--tool-h) + var(--s-5)); 
 /* panels opened from the bars float over the page */
 .panel { width: min(var(--page), 100vw - 2 * var(--gutter)); max-height: calc(100vh - 2 * var(--gutter)); margin: auto; padding: var(--s-5); overflow: auto; background: var(--surface); color: var(--ink); border: var(--line) solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow-pop); }
 .panel > h2 { margin-bottom: var(--s-4); }
-.panel > .close { float: right; width: var(--h); padding: 0; margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-2)) 0 var(--s-2); }
+.panel > .close { position: absolute; top: var(--s-3); right: var(--s-3); width: var(--h); padding: 0; }
+.panel > :is(h2, p):first-of-type { padding-right: var(--s-6); }
+/* where a browser has no popover the panels lie in the page, and the close button keeps to its panel */
+@supports not selector(:popover-open) { .panel { position: relative; } }
 .library-actions + .kept { margin-top: var(--s-4); }
 /* help: a reading width, short paragraphs */
 .help { width: min(var(--measure) + 2 * var(--s-5), 100vw - 2 * var(--gutter)); line-height: var(--lh-read); }
@@ -298,6 +301,7 @@ aside { position: sticky; top: calc(var(--bar-h) + var(--tool-h) + var(--s-5)); 
 .help p { color: var(--ink-2); }
 .help p + p { margin-top: var(--s-3); }
 .help > p:first-of-type { color: var(--ink); font-size: var(--t-4); }
+kbd { padding: 0 var(--s-1); border: var(--line) solid var(--edge); border-radius: var(--r); font-family: var(--mono); font-size: var(--t-1); }
 footer { margin-top: var(--s-7); padding: var(--s-4) 0 var(--s-6); border-top: var(--line) solid var(--rule); color: var(--ink-2); font-size: var(--t-2); }
 @media (max-width: 760px) {
   :root { --wordmark: 14px; --wordmark-40k: 16px; --gutter: 16px; }
