@@ -5,16 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order of Battle: Dwarf-cut unit marks</title>
 <meta name="description" content="Generate order-of-battle unit marks for Dwarfs, Manlings, Elves, Orcs, Goblins and twenty more folk, or for the Imperial Guard of Warhammer 40,000, build them into a chart, and export them as SVG or PNG.">
+<meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f2023" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Order of Battle">
+<meta property="og:description" content="Build order-of-battle charts for fantasy armies or the Imperial Guard, and export them as SVG or PNG.">
+<meta property="og:url" content="https://vassilismythodes.github.io/OrderOfBattle/">
+<meta property="og:image" content="https://vassilismythodes.github.io/OrderOfBattle/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Order of Battle in carved capitals beside a chamfered frame, over an order-of-battle chart lying on a grey desk">
+<meta name="twitter:card" content="summary_large_image">
+<link data-trunk rel="copy-file" href="og.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='15 40 170 120'%3E%3Cpath d='M39,50 L161,50 L175,64 L175,136 L161,150 L39,150 L25,136 L25,64 Z' fill='%23d2a94b' stroke='%231c1612' stroke-width='12'/%3E%3C/svg%3E">
 <link data-trunk rel="rust" data-wasm-opt="0">
 <link data-trunk rel="inline" href="style.css">
 </head>
 <body onhashchange="location.reload()">
+<!-- the icons, drawn once; each button uses one by <use href="#i-…"> -->
+<link data-trunk rel="inline" type="html" href="icons.svg">
 <!-- the app bar and the toolbar stick to the top together, above 760 px -->
 <div class="bars">
 <header class="appbar">
-  <!-- the logo and the wordmark go beside the title -->
-  <h1>Order of Battle</h1>
+  <!-- the logo, and the name in the mode's own lettering: the words stay for screen readers and search -->
+  <h1><link data-trunk rel="inline" type="html" href="logo.svg"><link data-trunk rel="inline" type="html" href="wordmark.svg"><link data-trunk rel="inline" type="html" href="wordmark-40k.svg"><span class="h1-words">Order of Battle</span></h1>
   <nav class="modes" aria-label="Mode">
     <a href="." data-mode="">Fantasy: Dwarf-cut</a>
     <a href="#mode=40k" data-mode="40k">Warhammer 40,000: Imperial Guard</a>

@@ -40,6 +40,7 @@
   --ease: 120ms ease-out;   /* colour and opacity only, and the chevron's turn */
   --page: 1160px;  --gutter: 20px;  --col: 220px;  --aside: 340px;  --aside-min: 260px;
   --bar-h: calc(var(--h) + var(--s-4));  --tool-h: calc(var(--h) + var(--s-2));  --icon: 20px;   /* the app bar, the toolbar, an icon */
+  --logo: 24px;  --wordmark: 18px;  --wordmark-40k: 20px;   /* the logo's height, and each mode's wordmark in the app bar */
   --tile: 96px;  --thumb-w: 62px;  --thumb-h: 46px;  --card: 150px;  --preview-h: 260px;  --pad-w: 456px;  --measure: 65ch;
 }
 @media (prefers-color-scheme: dark) {
@@ -123,6 +124,13 @@ form > label, .part > label, .fields > label, .grid > label { display: grid; gap
 #own-words > * + * { margin-top: 14px; }
 
 /* ---- layout ---- */
+/* the logo and the wordmark in the app bar; the title's words are read out, not shown */
+h1 { display: flex; align-items: center; gap: var(--s-3); }
+.logo { flex: none; width: calc(var(--logo) * 1.5); height: var(--logo); }
+.wordmark { flex: none; width: auto; height: var(--wordmark); }
+.wordmark.grim-only { height: var(--wordmark-40k); }
+.h1-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 760px) { :root { --wordmark: 14px; --wordmark-40k: 16px; } }
 /* top to bottom: the bars, the chart's settings, the chart, its checks, the unit editor, the footer (improvement.md 6.5) */
 #chart > *, main, footer { width: min(var(--page), 100% - 2 * var(--gutter)); margin-left: auto; margin-right: auto; }
 /* the app bar and the toolbar span the window and stick to its top together */
@@ -243,6 +251,8 @@ form:not(:has(#livery input:not([value=""]):checked)) .livery { display: none; }
 form:not(:has(select[name=crest] option[value=own]:checked)) .crestown { display: none; }
 /* the choice of frames, and what speaks of it, belong to the 40k mode */
 html:not(.grim) .grim-only { display: none; }
+/* and the fantasy mode's own, such as its wordmark, in the fantasy mode alone */
+html.grim .fantasy-only { display: none; }
 /* the bars stick to the top above 760 px: a control the keyboard comes to is never under them */
 html { scroll-padding-top: calc(var(--bar-h) + var(--tool-h) + var(--s-4)); }
 /* on a phone the preview sticks to the top as the form scrolls under it */
