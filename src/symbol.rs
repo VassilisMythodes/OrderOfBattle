@@ -936,7 +936,7 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     // its honours, a row of up to ten over the size marks, of the kind it names or its mode's first, set
     // twice as far off them as they stand off the frame, so that the two read as rows of their own and no
     // honour joins the bar under it into one sign
-    let pips = get("pips").trim().parse::<f64>().ok().filter(|n| n.is_finite()).map_or(0, |n| n.clamp(0.0, 10.0) as usize);
+    let pips = honours(get);
     if let Some(a) = find(kit.pips, "pip").or(kit.pips.first()).filter(|_| pips > 0) {
         let y = top - if top < fy0 { HONOURS } else { 9.0 } - 7.0;
         for i in 0..pips {
@@ -1435,8 +1435,9 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
 /// contrast or less, each as (what, on what, the contrast): what is drawn inside its frame on its field and on
 /// the second colour of its livery, its field on that second colour where the two are of one hue, and in an
 /// outline look, where a colour of its own is its ink, that colour on the paper. Only a pair with a colour the
-/// user picked in it is judged, never a look's own tones against each other, and two colours of different hues
-/// are told apart by their hue.
+/// user picked in it is judged, never a look's own tones against each other; two fills of different hues are
+/// told apart by their hue, unless they stand under 1.5 to 1, where hue alone tells little. What its frame holds
+/// is judged only where something in it is drawn in ink: a picture keeps its own colours.
 fn faint(get: &dyn Fn(&str) -> String) -> Vec<(&'static str, &'static str, f64)> {
     let (look, rank) = (style(get), frame_of(get).1);
     let tones = look.tones[rank];
@@ -1458,21 +1459,34 @@ fn faint(get: &dyn Fn(&str) -> String) -> Vec<(&'static str, &'static str, f64)>
     let charged = hex(&chargecolour).filter(|_| get("charge") == "custom");
     let charge = charged.unwrap_or(ink);
     let on = if field == look.paper { "the paper" } else { "its field" };
+    // what its frame holds in ink, as `render` draws it: an inscription, else its own device unless that is a
+    // picture, else its icon; and the marks above and below, or the text where no mark is
+    let kit = kit(&get("mode"));
+    let has = |table: &[Art], key: &str| table.iter().any(|a| a.id == get(key));
+    let slot = |table: &[Art], key: &str, tag: &str| has(table, key) || !get(tag).trim().is_empty();
+    let held = if !get("inscription").trim().is_empty() {
+        true
+    } else if emblem(get) {
+        picture(&get("emblem")).is_none()
+    } else {
+        has(kit.icons, "icon")
+    };
+    let inked = held || slot(kit.mod1, "mod1", "tag1") || slot(kit.mod2, "mod2", "tag2");
     let mut pairs = vec![];
-    if own_ink && charged.is_some() {
+    // a colour of its own is the ink of the outline and the labels, on the paper
+    if own_ink {
         pairs.push(("its colour", ink, "the paper", look.paper));
     }
-    if charged.is_some() || own_field || own_ink {
-        // where a colour of its own is the ink of all it draws, and nothing in the frame has another, it is all one colour
-        pairs.push((if charged.is_none() && own_ink { "its colour" } else { "its icon" }, charge, on, field));
+    if inked && (charged.is_some() || own_field) {
+        pairs.push(("its icon", charge, on, field));
     }
     if LIVERIES.iter().any(|l| l.0 == get("livery")) {
         // with none given, the standing's dark tone, as `render` draws it
         let (given, second) = (hex(&colour2), hex(&colour2).unwrap_or(tones[2]));
-        if charged.is_some() || own_ink || given.is_some() {
+        if inked && (charged.is_some() || own_ink || given.is_some()) {
             pairs.push(("its icon", charge, "its second colour", second));
         }
-        if (own_field || given.is_some()) && !hues_differ(second, field) {
+        if (own_field || given.is_some()) && (contrast(second, field) < 1.5 || !hues_differ(second, field)) {
             pairs.push(("its second colour", second, on, field));
         }
     }
@@ -1547,17 +1561,18 @@ type Item = (String, [f64; 4], f64, String);
 
 /// What a chart's key shows: a picture and a few words for every frame, icon, mark and line the chart
 /// shows, each once, in the order the chart first shows them; and last, where the chart uses one of the
-/// rows a unit writes of its own, a mark that reads out which field stands where (`READING`).
-fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
+/// rows a unit writes of its own, apart from them, a mark that reads out which field stands where (`READING`).
+fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
     let top = units[0].1;
     let (kit, hand) = (kit(&top("mode")), hand(top, false));
     let mut items: Vec<Item> = vec![];
-    // each once: once for each thing of a kind, so that a badge and a colour may share a name
-    let mut kinds: Vec<&str> = vec![];
-    let mut put = |kind: &'static str, (picture, vb, k): (String, [f64; 4], f64), words: &str| {
-        if !items.iter().zip(&kinds).any(|(i, &k)| i.3 == words && k == kind) {
+    // Each once: once for each thing of a kind and the words for it, so that a badge and a colour may share a name;
+    // and of a kind a unit makes its own, once for each it makes, `which` (its device, or its echelon as written).
+    let mut kinds: Vec<(&str, String)> = vec![];
+    let mut put = |(kind, which): (&'static str, &str), (picture, vb, k): (String, [f64; 4], f64), words: &str| {
+        if !items.iter().zip(&kinds).any(|(i, k)| i.3 == words && k.0 == kind && k.1 == which) {
             items.push((picture, vb, k, words.to_string()));
-            kinds.push(kind);
+            kinds.push((kind, which.to_string()));
         }
     };
     // a picture of what `render` draws, the title cut away, shrunk to a row unless `k` says otherwise
@@ -1588,24 +1603,24 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
             _ if ranks.iter().any(|&r| r != ranks[0]) => format!("{}, {}", frame.label, standing.split([' ', ',']).next().unwrap_or("").to_lowercase()),
             _ => frame.label.to_string(),
         };
-        put("", sample(i, &[]), &words);
+        put(("", ""), sample(i, &[]), &words);
     }
     // what dresses a frame, each alone in it: the division of its field, its rim, its hatching, and what a colour
     // of its own stands for, as a swatch of it
     for (i, u) in units.iter().enumerate() {
         if let Some(l) = LIVERIES.iter().find(|l| l.0 == u.1("livery")) {
-            put("", sample(i, &[("rim", ""), ("hatch", "")]), &format!("Livery: {}", l.1.to_lowercase()));
+            put(("", ""), sample(i, &[("rim", ""), ("hatch", "")]), &format!("Livery: {}", l.1.to_lowercase()));
         }
         if let Some(r) = RIMS.iter().find(|r| r.0 == u.1("rim")) {
-            put("", sample(i, &[("livery", ""), ("hatch", "")]), &format!("{} rim", r.1));
+            put(("", ""), sample(i, &[("livery", ""), ("hatch", "")]), &format!("{} rim", r.1));
         }
         if let Some(h) = HATCHES.iter().find(|h| h.0 == u.1("hatch")) {
-            put("", sample(i, &[("livery", ""), ("rim", "")]), &format!("{} hatching", h.1));
+            put(("", ""), sample(i, &[("livery", ""), ("rim", "")]), &format!("{} hatching", h.1));
         }
         let colour = u.1("colour");
         if let (Some(c), Some(name), "custom") = (hex(&colour), named(u.1, "colourname"), u.1("fill").as_str()) {
             let swatch = format!("<path d=\"M0,0 L48,0 L48,32 L0,32 Z\" fill=\"{c}\" stroke=\"{}\" stroke-width=\"2\"/>", look.ink);
-            put("colour", (swatch, [-1.0, -1.0, 50.0, 34.0], 1.0), &name);
+            put(("colour", ""), (swatch, [-1.0, -1.0, 50.0, 34.0], 1.0), &name);
         }
     }
     // the icons, where no inscription stands in their place, and the devices worn in their place, by their names
@@ -1614,68 +1629,71 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
             continue;
         }
         if emblem(u.1) {
-            put("emblem", sample(i, &[("emblem", &u.1("emblem"))]), &named(u.1, "emblemname").unwrap_or_else(|| OWN[0].into()));
+            let device = u.1("emblem");
+            put(("emblem", &device), sample(i, &[("emblem", &device)]), &named(u.1, "emblemname").unwrap_or_else(|| OWN[0].into()));
         } else if let Some(a) = find(kit.icons, u.1("icon")) {
-            put("", sample(i, &[("icon", a.id)]), a.label);
+            put(("", ""), sample(i, &[("icon", a.id)]), a.label);
         }
     }
     // the echelons, largest first, in words without the marks their labels start with: "II Battalion" is a battalion;
-    // shown as the unit that first shows one draws it, written out if it writes it out
+    // its marks as the first unit that draws them draws them, and each way a unit writes it out instead
     for s in kit.sizes.iter().rev() {
-        if let Some(i) = units.iter().position(|u| u.1("size") == s.0) {
-            // or as the chart's setting calls it
-            let words = sizename(top, s.0).unwrap_or_else(|| s.1.split_once(' ').filter(|w| !w.0.chars().any(char::is_lowercase)).map_or(s.1, |w| w.1).to_string());
-            put("", sample(i, &[("size", s.0), ("sizetext", &units[i].1("sizetext"))]), &words);
+        // or as the chart's setting calls it
+        let words = sizename(top, s.0).unwrap_or_else(|| s.1.split_once(' ').filter(|w| !w.0.chars().any(char::is_lowercase)).map_or(s.1, |w| w.1).to_string());
+        for (i, u) in units.iter().enumerate().filter(|u| u.1 .1("size") == s.0) {
+            let written = u.1("sizetext").trim().to_string();
+            put(("size", &written), sample(i, &[("size", s.0), ("sizetext", &written)]), &words);
         }
     }
     // honours, three of each kind
     for (i, u) in units.iter().enumerate() {
         if let Some(a) = find(kit.pips, u.1("pip")).or(kit.pips.first()).filter(|_| honours(u.1) > 0) {
-            put("", sample(i, &[("pips", "3"), ("pip", a.id)]), &format!("{} honours", a.label));
+            put(("", ""), sample(i, &[("pips", "3"), ("pip", a.id)]), &format!("{} honours", a.label));
         }
     }
     for (table, key) in [(kit.mod1, "mod1"), (kit.mod2, "mod2")] {
         for (i, u) in units.iter().enumerate() {
             if let Some(a) = find(table, u.1(key)) {
-                put("", sample(i, &[(key, a.id)]), a.label);
+                put(("", ""), sample(i, &[(key, a.id)]), a.label);
             }
         }
     }
     // the badges beside the frames, by their names
     for (i, u) in units.iter().enumerate() {
         if draws(&u.1("badge")) {
-            put("badge", sample(i, &[("badge", &u.1("badge"))]), &named(u.1, "badgename").unwrap_or_else(|| OWN[1].into()));
+            let device = u.1("badge");
+            put(("badge", &device), sample(i, &[("badge", &device)]), &named(u.1, "badgename").unwrap_or_else(|| OWN[1].into()));
         }
     }
     for (n, (key, value)) in [("command", "1"), ("warband", "1"), ("feint", "1"), ("stack", "2")].into_iter().enumerate() {
         let shows = |u: &Unit| if key == "stack" { u.1(key).parse::<usize>().is_ok_and(|s| s > 1) } else { u.1(key) == "1" };
         if let Some(i) = units.iter().position(shows) {
-            put("", sample(i, &[(key, value)]), kit.marks[n]);
+            put(("", ""), sample(i, &[(key, value)]), kit.marks[n]);
         }
     }
     // the statuses, then reinforced and reduced together, each in the order of its table
     for s in kit.statuses.iter().skip(1) {
         if let Some(i) = units.iter().position(|u| u.1("status") == s.0) {
-            put("", sample(i, &[("status", s.0)]), s.1);
+            put(("", ""), sample(i, &[("status", s.0)]), s.1);
         }
     }
     for a in ADJUST {
         if let Some(i) = units.iter().position(|u| u.1("adjust") == a.0) {
-            put("", sample(i, &[("adjust", a.0)]), a.1);
+            put(("", ""), sample(i, &[("adjust", a.0)]), a.1);
         }
     }
     let moves = |u: &Unit| u.1("direction").trim().parse::<f64>().is_ok_and(f64::is_finite);
     if let Some(i) = units.iter().position(moves).filter(|_| !STILL.contains(&top("display").as_str())) {
-        put("", sample(i, &[("direction", "90")]), kit.marks[4]);
+        put(("", ""), sample(i, &[("direction", "90")]), kit.marks[4]);
     }
     let patterns = patterns(knob(top, "lines", look.lines, imperial::LINES));
     for (k, pattern) in patterns.iter().enumerate() {
         if (1..units.len()).any(|i| relation(units[i].1) == k) {
-            put("", (wire("M0,0 L72,0", look.line, pattern, look.paper), [0.0, -10.0, 72.0, 20.0], 1.0), if k == 0 { ORGANIC } else { RELATIONS[k - 1].1 });
+            put(("", ""), (wire("M0,0 L72,0", look.line, pattern, look.paper), [0.0, -10.0, 72.0, 20.0], 1.0), if k == 0 { ORGANIC } else { RELATIONS[k - 1].1 });
         }
     }
     if units.iter().any(|u| count_of(&u.1("count")).is_some()) {
-        put("", (String::new(), [0.0; 4], 1.0), kit.marks[5]);
+        put(("", ""), (String::new(), [0.0; 4], 1.0), kit.marks[5]);
     }
     // Reading a mark: the top unit's bare frame, with the name of each field the chart shows written where that field
     // stands, and the first badge where badges stand. Only for a chart that uses a row a unit writes of its own, so
@@ -1687,7 +1705,9 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
         _ => u.1("labels") == "1" && !u.1(key).trim().is_empty() && !HIDDEN.iter().any(|h| h.0 == u.1("display") && h.1.contains(&key)),
     };
     let uses = |key: &str| units.iter().any(|u| shown(u, key));
-    if ["tag1", "tag2", "sizetext", "motto", "deeds", "badge"].into_iter().any(uses) {
+    // the badge takes its place in it, but explains too little to call it up alone
+    let mut reading = None;
+    if ["tag1", "tag2", "sizetext", "motto", "deeds"].into_iter().any(uses) {
         let badge = units.iter().map(|u| u.1("badge")).find(|b| draws(b)).unwrap_or_default();
         let grim = top("mode") == "40k";
         let svg = render(&|k: &str| match k {
@@ -1697,16 +1717,16 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
             _ => READS.iter().find(|r| r.0 == k && uses(k)).map_or(String::new(), |r| (if grim { r.2 } else { r.1 }).into()),
         });
         let (picture, vb, _) = cut(svg, 1.0);
-        put("", (picture, vb, 0.75), READING);
+        reading = Some((picture, vb, 1.0, READING.to_string()));
     }
-    items
+    (items, reading)
 }
 
 /// What a key calls a unit's own device worn as its icon, and its badge, where the unit gives neither a name.
 const OWN: [&str; 2] = ["Its own device", "Its own badge"];
 
-/// The words of a key's last entry, a mark that reads out which field stands where: drawn larger than the
-/// key's other pictures, under them, so that the fields' names can be read.
+/// The words of a key's last entry, a mark that reads out which field stands where: drawn at its own size,
+/// under the key's other pictures, so that the fields' names read as large as the key's own words.
 const READING: &str = "Reading a mark";
 
 /// (field, its name in the fantasy mode, in the 40k mode) of the fields `READING` names where each stands.
@@ -1714,13 +1734,13 @@ const READING: &str = "Reading a mark";
 const READS: &[(&str, &str, &str)] = &[
     ("sighted", "Last sighted", "Last report"), ("location", "Location", "Location"), ("wargear", "Wargear", "Equipment"), ("name", "Name", "Designation"),
     ("commander", "Commander", "Commander"), ("notes", "Notes", "Notes"), ("throng", "Throng", "Parent formation"), ("motto", "Motto", "Motto"),
-    ("deeds", "Deeds", "Battle honours"), ("count", "Head count", "Strength"), ("tag1", "Text", "Text"), ("tag2", "Text", "Text"), ("sizetext", "Size", "Echelon"),
+    ("deeds", "Deeds", "Battle honours"), ("count", "Head count", "Strength"), ("tag1", "Tag", "Tag"), ("tag2", "Tag", "Tag"), ("sizetext", "Size", "Echelon"),
 ];
 
 /// A chart's key, drawn from (0, 0) down and to the right: the `items` of its legend in rows no wider than
 /// `wide`, then a table of the strength of every formation, all that it holds with all under its command,
 /// and what its HQ holds itself. Returns the drawing, its width and its height.
-fn key(units: &[Unit], tallies: &[Tally], look: &Style, items: &[Item], wide: f64) -> (String, f64, f64) {
+fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Item], Option<&Item>), wide: f64) -> (String, f64, f64) {
     let top = units[0].1;
     let kit = kit(&top("mode"));
     let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: look.ink, hand: hand(top, false) };
@@ -1741,11 +1761,6 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, items: &[Item], wide: f6
     // in a slot as wide as the widest, so that all the words start alike, every column as wide as its
     // widest, and as few rows as leave the grid no wider than `wide`.
     c.text("Key", 0.0, 12.0, 24.0, 1.0);
-    // the mark that reads out the fields, if there is one, stands under the grid, larger than the rest
-    let (items, reading) = match items.split_last() {
-        Some((last, rest)) if last.3 == READING => (rest, Some(last)),
-        _ => (items, None),
-    };
     let slot = items.iter().map(|i| i.1[2] * i.2).fold(0.0, f64::max);
     let cells: Vec<(Vec<String>, f64)> = items
         .iter()
@@ -1774,6 +1789,7 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, items: &[Item], wide: f6
         right = x + cw;
         x += cw + 48.0;
     }
+    // the mark that reads out the fields, if there is one, under the grid and larger than the rest
     if let Some((picture, vb, k, words)) = reading {
         let y = bottom + 60.0;
         c.text(words, 0.0, y, 24.0, 1.0);
@@ -1962,10 +1978,10 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
         // as wide as a third of the chart or as the whole of it, whichever leaves the chart least tall; of two
         // as tall, the narrower
         taken.extend(boxes.iter().copied());
-        let items = legend(&drawn, look);
+        let (items, reading) = legend(&drawn, look);
         let ((drawing, kw, kh), (kx, ky)) = [0.35, 0.5, 0.65, 0.8, 1.0]
             .map(|share| {
-                let key = key(&drawn, &tallies, look, &items, (share * (x1 - x0)).max(1400.0));
+                let key = key(&drawn, &tallies, look, (&items, reading.as_ref()), (share * (x1 - x0)).max(1400.0));
                 let at = place(&taken, x0, x1, key.1, boxes[0][1] + boxes[0][3]);
                 (key, at)
             })
@@ -2999,7 +3015,7 @@ mod tests {
         let maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| u.1.split('&').filter_map(|p| p.split_once('=')).collect()).collect();
         let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
         let units: Vec<Unit> = tree.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
-        let words: Vec<String> = legend(&units, &LOOKS[0]).into_iter().map(|i| i.3).collect();
+        let words: Vec<String> = legend(&units, &LOOKS[0]).0.into_iter().map(|i| i.3).collect();
         assert!(words.contains(&"Great throng".to_string()) && words.contains(&"Company".to_string()), "{words:?}");
         // long labels on two lines, narrower, when the chart asks; short ones stay as they are
         let long = [("labels", "1"), ("name", "Ironguard of the Eastern Gate")];
@@ -3535,13 +3551,17 @@ mod tests {
         std::fs::write("target/own-heraldry.html", html).unwrap();
     }
 
-    /// The key's words for a chart of `tree` (depth, fields), every unit with the chart-wide fields `look`, and what
-    /// its checks list.
+    /// The key's entries for a chart of `tree` (depth, fields), every unit with the chart-wide fields `look`, the mark
+    /// read out last if there is one, and what its checks list.
     fn keyed(look: &str, tree: &[(usize, &str)]) -> (Vec<Item>, Vec<String>) {
         let maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| look.split('&').chain(u.1.split('&')).filter_map(|p| p.split_once('=')).collect()).collect();
         let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
         let units: Vec<Unit> = tree.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
-        (legend(&units, style(units[0].1)), checks(&units))
+        let (mut items, reading) = legend(&units, style(units[0].1));
+        // known by its own place, never by its words: a colour of that name is an entry like any other
+        assert!(reading.as_ref().is_none_or(|r| r.3 == READING && r.2 == 1.0));
+        items.extend(reading);
+        (items, checks(&units))
     }
 
     /// What a unit makes its own the key shows, each once, in the order the chart first shows it: each livery,
@@ -3552,10 +3572,10 @@ mod tests {
     #[test]
     fn key_knows_its_own() {
         let device = "M0,0 L30,0 L30,20 Z";
-        let dressed = "folk=dwarf&icon=lord&size=army&fill=custom&colour=#2a3f7e&colourname=Clan Ironhand&livery=perpale&colour2=#7a1f1f&rim=double&hatch=crossed&charge=custom&chargecolour=#f4ecd8";
+        let dressed = "folk=dwarf&icon=lord&size=army&fill=custom&colour=#2a3f7e&colourname=Clan Ironhand&livery=perpale&colour2=#c0392b&rim=double&hatch=crossed&charge=custom&chargecolour=#f4ecd8";
         let anvil = format!("folk=dwarf&icon=foot&size=regiment&sizetext=CLAN&pips=3&pip=rune&emblem={device}&emblemname=The Anvil");
         let badged = format!("folk=dwarf&icon=crossbows&badge={BADGE}&badgename=Clan Ironhand&pips=2&pip=rune&rim=heavy");
-        let unnamed = format!("folk=dwarf&icon=spears&emblem=M0,0 L9,9 L0,9 Z&livery=perpale&colour2=#e0b83c");
+        let unnamed = format!("folk=dwarf&icon=spears&emblem=M0,0 L9,9 L0,9 Z&livery=perpale&colour2=#c0392b");
         let pictured = format!("folk=dwarf&icon=foot&emblem={PNG}&emblemname=Banner&hatch=upright");
         let tree = [(0, dressed), (1, anvil.as_str()), (1, badged.as_str()), (1, unnamed.as_str()), (1, pictured.as_str())];
         let (items, checked) = keyed("", &tree);
@@ -3580,15 +3600,30 @@ mod tests {
         let regiment = |items: &[Item]| items.iter().find(|i| i.3 == "Regiment").unwrap().0.clone();
         assert_ne!(regiment(&plain), regiment(&keyed("", &[(0, "folk=dwarf&size=regiment&sizetext=CLAN")]).0));
         assert_eq!(items[at("Regiment")].0, regiment(&keyed("", &[(0, "folk=dwarf&size=regiment&sizetext=CLAN")]).0));
+        // and the marks as well, where another unit of that echelon draws them, and each way it is written out once
+        let both = keyed("", &[(0, "folk=dwarf&size=regiment&sizetext=CLAN"), (1, "folk=dwarf&size=regiment"), (1, "folk=dwarf&size=regiment&sizetext=CLAN"), (1, "folk=dwarf&size=regiment&sizetext=HOLD")]).0;
+        let regiments: Vec<&String> = both.iter().filter(|i| i.3 == "Regiment").map(|i| &i.0).collect();
+        assert_eq!(regiments.len(), 3, "{:?}", both.iter().map(|i| &i.3).collect::<Vec<_>>());
+        assert!(regiments.contains(&&regiment(&plain)));
+        // two devices are one where their fields are, named or not, and else each has its entry, named alike or not
+        let devices = |a: &str, b: &str| keyed("", &[(0, &format!("emblem={a}")), (1, &format!("emblem={b}")), (1, &format!("badge={a}")), (1, &format!("badge={b}"))]).0.iter().filter(|i| OWN.contains(&i.3.as_str())).count();
+        assert_eq!([devices(device, device), devices(device, "M0,0 L9,9 L0,9 Z"), devices(&format!("{device}&emblemname=Anvil&badgename=Anvil"), "M0,0 L9,9 L0,9 Z&emblemname=Anvil&badgename=Anvil")], [2, 4, 0]);
+        let named_alike = keyed("", &[(0, &format!("emblem={device}&emblemname=Anvil")), (1, "emblem=M0,0 L9,9 L0,9 Z&emblemname=Anvil")]).0;
+        assert_eq!(named_alike.iter().filter(|i| i.3 == "Anvil").count(), 2);
         assert!(checked.is_empty(), "{checked:?}");
         // the mark read out only for a chart that uses a row of a unit's own, in its mode's words, and drawn under the grid
-        for row in ["tag1=IX", "tag2=3", "sizetext=COY", "labels=1&motto=Stone remembers", "labels=1&deeds=Hollow Pass", &format!("badge={BADGE}")] {
+        for row in ["tag1=IX", "tag2=3", "sizetext=COY", "labels=1&motto=Stone remembers", "labels=1&deeds=Hollow Pass", &format!("labels=1&deeds=Hollow Pass&badge={BADGE}")] {
             let (items, _) = keyed("", &[(0, &format!("icon=foot&{row}"))]);
             assert_eq!(items.last().unwrap().3, READING, "{row}");
         }
-        for not in ["tag1=IX&mod1=shields", "motto=Stone remembers", "labels=1&display=names&motto=Stone remembers", "labels=1&name=Ironguard&commander=Borri"] {
+        // a badge alone calls up nothing, its place in the mark read out with nothing to read
+        for not in ["tag1=IX&mod1=shields", "motto=Stone remembers", "labels=1&display=names&motto=Stone remembers", "labels=1&name=Ironguard&commander=Borri", &format!("badge={BADGE}"), &format!("labels=1&name=Ironguard&badge={BADGE}")] {
             assert!(keyed("", &[(0, &format!("icon=foot&{not}"))]).0.iter().all(|i| i.3 != READING), "{not}");
         }
+        // a name of the user's that is the mark read out's words is only a name: its swatch, in the grid
+        let (items, reading) = legend(&[(0, &|k: &str| match k { "fill" => "custom".into(), "colour" => "#2a3f7e".into(), "colourname" => READING.into(), _ => String::new() })], &LOOKS[0]);
+        assert!(reading.is_none() && items.last().is_some_and(|i| i.3 == READING && i.0.contains("#2a3f7e")));
+        // the mark read out at its own size, its fields' names as tall as the key's words: `keyed` sees it
         let read = |mode: &str| keyed(&format!("mode={mode}"), &[(0, "labels=1&name=Ironguard&motto=Stone remembers")]).0.pop().unwrap().0;
         let (fantasy, grim) = (read(""), read("40k"));
         assert!(fantasy != grim && paths(&fantasy).len() == 1 + 2, "a frame, and the name and the motto: {fantasy}");
@@ -3615,7 +3650,7 @@ mod tests {
         // the contrast of WCAG: black on white is 21 to 1, a colour on itself 1 to 1
         assert!((contrast("#000000", "#FFFFFF") - 21.0).abs() < 1e-9 && (contrast("#2a3f7e", "#2a3f7e") - 1.0).abs() < 1e-9);
         assert!(hues_differ("#d9503f", "#4f8fcf") && !hues_differ("#4f8fcf", "#2d5f93") && !hues_differ("#777777", "#eeeeee") && hues_differ("#777777", "#4f8fcf"));
-        let faint = |pairs: &str| keyed("", &[(0, &format!("labels=1&name=Ironguard&{pairs}"))]).1;
+        let faint = |pairs: &str| keyed("", &[(0, &format!("icon=foot&labels=1&name=Ironguard&{pairs}"))]).1;
         // the mark's ink on a dark field of its own, a light charge of its own on a light field, and on a livery's second
         // colour; its two fills of one hue; in an outline look its own colour, its ink there, on the paper
         let cases = [
@@ -3623,6 +3658,9 @@ mod tests {
             ("charge=custom&chargecolour=#c3d3ec", "Ironguard: its icon on its field is too faint to read (1.2 to 1, where 3 to 1 is wanted)."),
             ("fill=custom&colour=#f4ecd8&livery=pale&colour2=#1c1612", "Ironguard: its icon on its second colour is too faint to read (1.0 to 1, where 3 to 1 is wanted)."),
             ("fill=custom&colour=#4f8fcf&livery=pale&colour2=#5a96d0", "Ironguard: its second colour on its field is too faint to read (1.1 to 1, where 3 to 1 is wanted)."),
+            // two hues, but too near in lightness for hue alone to tell them apart
+            ("fill=custom&colour=#4f8fcf&livery=pale&colour2=#d9503f", "Ironguard: its second colour on its field is too faint to read (1.2 to 1, where 3 to 1 is wanted)."),
+            ("fill=custom&colour=#202020&livery=pale&colour2=#2a1010&icon=", "Ironguard: its second colour on its field is too faint to read (1.1 to 1, where 3 to 1 is wanted)."),
             ("style=ranger&fill=custom&colour=#e0e4c8", "Ironguard: its colour on the paper is too faint to read (1.0 to 1, where 3 to 1 is wanted)."),
             ("style=ranger&fill=custom&colour=#e0e4c8&charge=custom&chargecolour=#000000", "Ironguard: its colour on the paper is too faint to read (1.0 to 1, where 3 to 1 is wanted)."),
         ];
@@ -3631,11 +3669,13 @@ mod tests {
         }
         // clean: a colour that reads, colours of two hues side by side, the look's own tones however close, and the
         // wells' colours while their choices are not made; and a stranger's colour that is none
-        for pairs in ["fill=custom&colour=#c9a227", "fill=custom&colour=#4f8fcf&livery=pale&colour2=#d9503f", "fill=dark", "fill=dark&livery=pale", "colour=#000000&colour2=#000000&chargecolour=#000000", "fill=custom&colour=\"><script>&charge=custom&chargecolour=NaN", "style=ranger&fill=custom&colour=#28509a"] {
+        for pairs in ["fill=custom&colour=#c9a227", "fill=custom&colour=#4f8fcf&livery=pale&colour2=#e0b83c", "fill=dark", "fill=dark&livery=pale", "colour=#000000&colour2=#000000&chargecolour=#000000", "fill=custom&colour=\"><script>&charge=custom&chargecolour=NaN", "style=ranger&fill=custom&colour=#28509a",
+            // nothing inside the frame, or only a picture, which keeps its own colours: no icon to read
+            "fill=custom&colour=#2a3f7e&icon=", "fill=custom&colour=#2a3f7e&livery=pale&colour2=#1c1612&icon=nothing", &format!("fill=custom&colour=#2a3f7e&emblem={PNG}")] {
             assert!(faint(pairs).is_empty(), "{pairs}: {:?}", faint(pairs));
         }
         // a stack of them names each
-        assert_eq!(keyed("", &[(0, "fill=custom&colour=#2a3f7e&labels=1&name=A"), (1, "fill=custom&colour=#2a3f7e")]).1.len(), 2);
+        assert_eq!(keyed("", &[(0, "icon=foot&fill=custom&colour=#2a3f7e&labels=1&name=A"), (1, "icon=foot&fill=custom&colour=#2a3f7e")]).1.len(), 2);
     }
 
     /// `cargo test gallery -- --ignored` also writes target/own-key.html: a chart of each mode that uses everything a
@@ -3653,11 +3693,11 @@ mod tests {
         };
         let own = |s: &str| s.to_string();
         let fantasy = [
-            (0, own("folk=dwarf&icon=lord&size=army&command=1&labels=1&name=Throng of Duragrim&motto=Stone remembers&fill=custom&colour=#2a3f7e&colourname=Clan Ironhand&livery=chief&colour2=#7a1f1f&rim=double&charge=custom&chargecolour=#f4ecd8&pips=3&pip=rune")),
+            (0, own("folk=dwarf&icon=lord&size=army&command=1&labels=1&name=Throng of Duragrim&motto=Stone remembers&fill=custom&colour=#2a3f7e&colourname=Clan Ironhand&livery=chief&colour2=#c0392b&rim=double&charge=custom&chargecolour=#f4ecd8&pips=3&pip=rune")),
             (1, format!("folk=dwarf&icon=foot&size=regiment&sizetext=CLAN&labels=1&name=Hearthguard&deeds=Hollow Pass&emblem={shield}&emblemname=The Anvil&tag1=IX")),
             (2, format!("folk=dwarf&icon=crossbows&size=company&badge={shield}&badgename=Clan Ironhand&rim=heavy&hatch=diagonal&pips=2&pip=star&tag2=3")),
-            (2, format!("folk=dwarf&icon=foot&size=company&emblem={PNG}&emblemname=Banner&livery=bend&colour2=#e0b83c&hatch=crossed")),
-            (1, own("folk=manling&icon=cavalry&size=regiment&labels=1&name=Westmark Lances&fill=custom&colour=#c9a227&colourname=Gold of the March&mirror=1&livery=perpale&colour2=#57a85a&hatch=upright")),
+            (2, format!("folk=dwarf&icon=foot&size=company&emblem={PNG}&emblemname=Banner&livery=bend&colour2=#7a1f1f&hatch=crossed")),
+            (1, own("folk=manling&icon=cavalry&size=regiment&labels=1&name=Westmark Lances&fill=custom&colour=#c9a227&colourname=Gold of the March&mirror=1&livery=perpale&colour2=#4f6fb8&hatch=upright")),
         ];
         show("Every new thing, fantasy: the key shows each and reads out a mark", "title=The Throng of Duragrim", &fantasy);
         let grim = [
@@ -3674,9 +3714,25 @@ mod tests {
             (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Pale charge&charge=custom&chargecolour=#c3d3ec")),
             (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Dark bar&fill=custom&colour=#f4ecd8&livery=fess&colour2=#1c1612")),
             (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Blue on blue&fill=custom&colour=#4f8fcf&livery=perpale&colour2=#5a96d0")),
-            (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Blue and red&fill=custom&colour=#4f8fcf&livery=perpale&colour2=#d9503f")),
+            (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Blue and red, under 1.5 to 1&fill=custom&colour=#4f8fcf&livery=perpale&colour2=#d9503f")),
+            (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Grey and dark red&fill=custom&colour=#202020&livery=pale&colour2=#2a1010&charge=custom&chargecolour=#f4ecd8")),
+            (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Blue and gold, two hues&fill=custom&colour=#4f8fcf&livery=perpale&colour2=#e0b83c")),
+            (1, format!("folk=dwarf&size=regiment&labels=1&name=A picture on a dark field&fill=custom&colour=#2a3f7e&emblem={PNG}")),
+            (1, own("folk=dwarf&size=regiment&labels=1&name=Nothing in its frame&fill=custom&colour=#2a3f7e")),
         ];
-        show("Colours too faint to read, and one pair of two hues that is not", "", &faint);
+        show("Colours too faint to read; two hues told apart above 1.5 to 1 and not under it; a picture and an empty frame, with no icon to judge", "", &faint);
+        // what the reviewer's round asked of the key
+        let echelons = [
+            (0, own("folk=dwarf&icon=lord&size=army&labels=1&name=Throng")),
+            (1, own("folk=dwarf&icon=foot&size=regiment&sizetext=CLAN&labels=1&name=Writes it out")),
+            (1, own("folk=manling&icon=cavalry&size=regiment&labels=1&name=Draws the marks")),
+            (1, format!("folk=dwarf&icon=foot&size=regiment&emblem={shield}")),
+            (1, format!("folk=dwarf&icon=foot&size=regiment&emblem=M0,0 L40,20 L0,40 Z&badge={shield}")),
+            (1, "folk=dwarf&icon=foot&size=regiment&badge=M0,0 L40,20 L0,40 Z".to_string()),
+        ];
+        show("An echelon both written out and drawn; two devices and two badges, unnamed, each its own entry", "", &echelons);
+        show("A badge alone calls up no mark read out", "", &[(0, format!("folk=dwarf&icon=foot&size=regiment&labels=1&name=Ironguard&badge={shield}&badgename=Clan Ironhand"))]);
+        show("A colour named as the mark read out is only a colour", "", &[(0, format!("folk=dwarf&icon=foot&fill=custom&colour=#c9a227&colourname={READING}"))]);
         show("In an outline look, its own colour on the paper", "style=ranger", &[(0, own("folk=dwarf&icon=lord&labels=1&name=Pale ink&fill=custom&colour=#e0e4c8")), (1, own("folk=dwarf&icon=foot&labels=1&name=Pale ink, dark charge&fill=custom&colour=#e0e4c8&charge=custom&chargecolour=#000000"))]);
         let alike = [
             (0, own("folk=guard&icon=armour&size=company&labels=1&name=Squadron")),
