@@ -149,8 +149,10 @@ form > label, .part > label, .fields > label, .grid > label { display: grid; gap
   .appbar .fold-panel { flex: 1 1 auto; }
 }
 @media (max-width: 1199px) {
-  .appbar .fold { position: relative; margin-left: auto; }
-  .appbar .fold-panel { position: absolute; top: 100%; right: 0; z-index: 3; display: grid; justify-items: start; width: max-content; padding: var(--s-2); background: var(--bg); }
+  /* the folded files open under the bar, at its right, and never past the window's left edge */
+  .appbar { position: relative; }
+  .appbar .fold { margin-left: auto; }
+  .appbar .fold-panel { position: absolute; top: 100%; right: var(--gutter); z-index: 3; display: grid; justify-items: start; width: max-content; max-width: calc(100% - 2 * var(--gutter)); padding: var(--s-2); background: var(--bg); }
   .appbar .fold-panel .actions { display: grid; justify-items: start; margin-left: 0; }
   .fold-panel .menu > :not(summary) { position: static; padding: 0 0 0 var(--s-4); }
 }
