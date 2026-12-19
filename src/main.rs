@@ -198,8 +198,8 @@ fn main() {
     on("undo", "click", |page| page.walk(true));
     on("redo", "click", |page| page.walk(false));
     let doc = PAGE.with(|page| page.doc.clone());
-    // a message lasts until the next click or edit: heard on the way down, before the handler that may say the next one
-    for event in ["click", "input"] {
+    // a message lasts until the next click, key or edit: heard on the way down, before the handler that may say the next one
+    for event in ["click", "input", "keydown"] {
         let heard = Closure::<dyn FnMut()>::new(|| PAGE.with(Page::hush));
         doc.add_event_listener_with_callback_and_bool(event, heard.as_ref().unchecked_ref(), true).unwrap();
         heard.forget();
@@ -465,6 +465,8 @@ fn called(get: &dyn Fn(&str) -> String) -> String {
     let icon = get("icon");
     let kind = symbol::choices(&get("mode")).into_iter().find(|c| c.0 == "icon").and_then(|c| c.1.into_iter().find(|o| o.0 == icon)).map(|o| o.1);
     match (name.is_empty(), kind) {
+        // a name that is its type, or the type's first words, is said once: "Intelligence", not "Intelligence · Intelligence"
+        (false, Some(kind)) if kind.to_lowercase().strip_prefix(&name.to_lowercase()).is_some_and(|rest| !rest.starts_with(char::is_alphanumeric)) => kind.into(),
         (false, Some(kind)) => format!("{name} · {kind}"),
         (false, None) => name,
         (true, Some(kind)) => kind.into(),
@@ -1152,7 +1154,7 @@ impl Page {
             let n = i + 1;
             let _ = write!(
                 html,
-                "<span>{svg}<span><button type=\"button\" form=\"own-pad\" data-add=\"{i}\" aria-label=\"Use saved drawing {n}\">Add</button><button type=\"button\" form=\"own-pad\" data-forget=\"{i}\" aria-label=\"Delete saved drawing {n}\">Delete</button></span></span>"
+                "<span>{svg}<span><button type=\"button\" form=\"own-pad\" data-add=\"{i}\" aria-label=\"Use saved drawing {n}\">Use</button><button type=\"button\" form=\"own-pad\" data-forget=\"{i}\" aria-label=\"Delete saved drawing {n}\">Delete</button></span></span>"
             );
         }
         if let Some(rack) = self.doc.get_element_by_id("own-pad-marks") {

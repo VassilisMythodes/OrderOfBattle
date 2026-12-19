@@ -349,9 +349,10 @@ button.save[aria-disabled=true] { cursor: progress; }
 /* and says so: its own words give way to "Exporting…" until it is done, in both modes */
 button.save[aria-disabled=true] { font-size: 0; }
 button.save[aria-disabled=true]::after { content: "Exporting…"; font-size: var(--t-3); }
-a[download]:not([href]) { opacity: .35; transition: opacity .2s .2s; }
 /* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
-:is(a, button)[aria-disabled=true] { opacity: .35; cursor: default; }
+/* dimmed by colour, as 6.4 has it: an opacity would fade the keyboard's ring on a dimmed control too */
+a[download]:not([href]), :is(a, button)[aria-disabled=true] { color: var(--ink-3); cursor: default; }
+.primary:is(a[download]:not([href]), [aria-disabled=true]) { background: transparent; border-color: var(--edge); }
 .kept:empty { display: none; }
 #checks:empty { display: none; }
 /* the mark, the chart and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
