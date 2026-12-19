@@ -39,6 +39,7 @@
   --band: 100vmax;  /* how far the desk reaches each side of the sheet */
   --ease: 120ms ease-out;   /* colour and opacity only, and the chevron's turn */
   --page: 1160px;  --gutter: 20px;  --col: 220px;  --aside: 340px;  --aside-min: 260px;
+  --bar-h: calc(var(--h) + var(--s-4));  --tool-h: calc(var(--h) + var(--s-2));  --icon: 20px;   /* the app bar, the toolbar, an icon */
   --tile: 96px;  --thumb-w: 62px;  --thumb-h: 46px;  --card: 150px;  --preview-h: 260px;  --pad-w: 456px;  --measure: 65ch;
 }
 @media (prefers-color-scheme: dark) {
@@ -59,24 +60,22 @@
 body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
 h1 { margin: 0; font-size: 15px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.hint { margin: 12px 0 0; color: var(--ink-2); font-size: 12px; }
-.hint p { max-width: 96ch; margin: 8px 0 0; }
+.note, .help, #checks { margin: 12px 0 0; color: var(--ink-2); font-size: 12px; }
+.help p { max-width: 96ch; margin: 8px 0 0; }
 
 /* ---- controls ---- */
-.export { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.export a, .export button { padding: 5px 12px; background: none; color: var(--ink); border: 1px solid var(--edge); font: inherit; text-decoration: none; cursor: pointer; }
-.export :is(a[href], button:not([aria-disabled=true])):hover { border-color: var(--ink); }
+.preview-actions, .pad-actions, .library-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+:is(.actions, .toolbar, .panel, .preview-actions, .pad-actions) :is(a, button), .appbar > button { padding: 5px 12px; background: none; color: var(--ink); border: 1px solid var(--edge); font: inherit; text-decoration: none; cursor: pointer; }
+:is(.actions, .toolbar, .panel, .preview-actions, .pad-actions) :is(a[href], button:not([aria-disabled=true])):hover, .appbar > button:hover { border-color: var(--ink); }
 /* the saves are what the page is for */
-.export :is([download], .save) { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.export :is([download][href], .save:not([aria-disabled=true])):hover { background: #fff; }
+:is(.actions, .toolbar, .panel, .preview-actions, .pad-actions) :is([download], .save) { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+:is(.actions, .toolbar, .panel, .preview-actions, .pad-actions) :is([download][href], .save:not([aria-disabled=true])):hover { background: #fff; }
 /* the units kept in this browser, each drawn as it would join the chart, with a button to add it and one to forget it */
 .kept { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 6px; }
 .kept > span { display: grid; justify-items: center; gap: 4px; max-width: 150px; padding: 6px; border: 1px solid var(--rule); color: var(--ink-2); font-size: 11px; line-height: 1.25; text-align: center; }
 .kept svg { width: 62px; height: 46px; }
 .kept span span:last-child { display: flex; gap: 4px; }
 .kept button { padding: 2px 8px; }
-/* the files of the chart keep together, at the far end of the row or on a row of their own */
-.saves { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 summary { width: max-content; cursor: pointer; }
 summary:hover { color: var(--ink); }
 select, input[type=text], input[type=number], input[type=color] { width: 100%; height: 32px; padding: 0 8px; background: var(--field); color: var(--ink); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; }
@@ -112,7 +111,7 @@ form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr
 fieldset, .wide { grid-column: 1 / -1; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 10px; }
-form > label, .grid > label { display: grid; gap: 6px; color: var(--ink-2); font-size: 12px; }
+form > label, .part > label, .fields > label, .grid > label { display: grid; gap: 6px; color: var(--ink-2); font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
 #own-heraldry > * + * { margin-top: 14px; }
 #own-colours > * + * { margin-top: 14px; }
@@ -124,34 +123,101 @@ form > label, .grid > label { display: grid; gap: 6px; color: var(--ink-2); font
 #own-words > * + * { margin-top: 14px; }
 
 /* ---- layout ---- */
-header, #chart > *, main, footer { width: min(1160px, 100% - 40px); margin-left: auto; margin-right: auto; }
-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 20px 0; }
-header p { flex-basis: 100%; margin: 0; color: var(--ink-2); }
-/* the example charts: each one's name opens it, and its JSON link saves its file */
-.examples { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 6px; }
-.examples a { color: var(--ink); text-underline-offset: 3px; }
-.examples a[download] { color: var(--ink-2); }
-.examples a:hover { color: #fff; }
-.modes { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-left: auto; }
+/* top to bottom: the bars, the chart's settings, the chart, its checks, the unit editor, the footer (improvement.md 6.5) */
+#chart > *, main, footer { width: min(var(--page), 100% - 2 * var(--gutter)); margin-left: auto; margin-right: auto; }
+/* the app bar and the toolbar span the window and stick to its top together */
+.bars { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.appbar, .toolbar { display: flex; align-items: center; gap: var(--s-2) var(--s-4); padding: var(--s-1) var(--gutter); }
+.appbar { flex-wrap: wrap; min-height: var(--bar-h); }
+/* a fold: one closed row that opens, where the window is narrow; wider, its contents lie open and its row is gone.
+   The chart's settings fold under 761 px, the app bar's files under 1,200 px, where they would wrap to a second row.
+   A browser without ::details-content keeps the row at every width */
+@supports selector(::details-content) {
+  @media (min-width: 761px) {
+    #look .fold > summary { display: none; }
+    #look .fold::details-content { display: contents; content-visibility: visible; }
+  }
+  @media (min-width: 1200px) {
+    .appbar .fold > summary { display: none; }
+    .appbar .fold::details-content { display: contents; content-visibility: visible; }
+  }
+}
+.fold > summary, .more > summary { line-height: var(--h); }
+.fold-panel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
+@media (min-width: 1200px) {
+  .appbar .fold { display: flex; flex: 1 1 auto; }
+  .appbar .fold-panel { flex: 1 1 auto; }
+}
+@media (max-width: 1199px) {
+  .appbar .fold { position: relative; margin-left: auto; }
+  .appbar .fold-panel { position: absolute; top: 100%; right: 0; z-index: 3; display: grid; justify-items: start; width: max-content; padding: var(--s-2); background: var(--bg); }
+  .appbar .fold-panel .actions { display: grid; justify-items: start; margin-left: 0; }
+  .fold-panel .menu > :not(summary) { position: static; padding: 0 0 0 var(--s-4); }
+}
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-left: auto; }
+/* the toolbar is one row, and scrolls sideways where the window is too narrow for it */
+.toolbar { min-height: var(--tool-h); overflow-x: auto; }
+.toolbar .group { display: flex; flex: none; gap: var(--s-1); }
+/* Delete ends its group, a step apart from the rest */
+#cut { margin-left: var(--s-4); }
+:is(.actions, .toolbar, .preview-actions, .pad-actions, .library-actions) :is(a, button), .appbar > button, .menu > summary { display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap; }
+.icon { flex: none; width: var(--icon); height: var(--icon); }
+/* a long summary wraps inside its column, never past the window */
+summary { max-width: 100%; }
+/* a menu that belongs to its button opens under it, over the page */
+.menu { position: relative; }
+.menu > summary { min-height: var(--h); }
+.menu > :not(summary) { position: absolute; top: 100%; left: 0; z-index: 3; width: max-content; max-width: calc(100vw - 2 * var(--gutter)); margin: 0; padding: var(--s-2); background: var(--bg); }
+.actions .menu > :not(summary) { left: auto; right: 0; }
+.menu > .examples, .menu-items { display: grid; gap: var(--s-2); }
+.modes { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .modes a { color: var(--ink-2); text-decoration: none; }
 .modes a:hover, .modes a[aria-current] { color: var(--ink); }
 .modes a[aria-current] { text-decoration: underline; text-underline-offset: 5px; }
-main { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 32px; align-items: start; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--rule); }
-aside { position: sticky; top: 16px; }
+/* the example charts: each one's name opens it, and its JSON link saves its file */
+.examples a { color: var(--ink); text-underline-offset: 3px; }
+.examples a[download] { color: var(--ink-2); }
+.examples a:hover { color: #fff; }
+/* the chart's settings: Look and Title in sight, the rest folded, the two limits at the end of the row */
+/* the bars, the strip and the desk span the window; the checks and the editor keep to the page's column */
+#chart > #look.strip { display: block; width: auto; margin: var(--s-2) var(--gutter) 0; }
+#look .fold-panel > label { display: flex; flex: 0 1 var(--col); align-items: center; gap: var(--s-2); min-width: 0; white-space: nowrap; }
+#look .fold-panel > label > :is(select, input) { flex: 1 1 auto; width: auto; min-width: 0; }
+#look .fold-panel > .limit { flex: none; }
+#look .fold-panel > .limit > input { flex: none; width: calc(2 * var(--s-7)); }
+.more[open] { flex-basis: 100%; }
+.more > .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-3) var(--s-4); margin-top: var(--s-2); }
+.more .checks { grid-column: 1 / -1; }
+.more + .limit { margin-left: auto; }
+/* the unit editor: the preview beside the form, the form in headed sections */
+main { display: grid; grid-template-columns: minmax(var(--aside-min), var(--aside)) minmax(0, 1fr); gap: var(--s-6); align-items: start; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--rule); }
+/* below the bars, and below the toolbar's scrollbar where it has one */
+aside { position: sticky; top: calc(var(--bar-h) + var(--tool-h) + var(--s-5)); }
+#mark { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
+.part { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-4); align-items: start; }
+.part > :is(h2, fieldset, .wide, details) { grid-column: 1 / -1; }
+.part > h2 { margin: 0; }
+/* panels opened from the bars float over the page */
+.panel { width: min(var(--page), 100vw - 2 * var(--gutter)); margin: auto; max-height: calc(100vh - 2 * var(--gutter)); overflow: auto; }
+.help { width: min(var(--measure), 100vw - 2 * var(--gutter)); }
+.panel > h2 { margin: 0; }
+.panel > .close { float: right; }
 footer { margin-top: 40px; padding: 16px 0 32px; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 12px; }
 footer a { color: var(--ink); }
-#look { margin-bottom: 18px; }
 @media (max-width: 760px) {
-  main { grid-template-columns: 1fr; }
+  .bars { position: static; }
+  main { grid-template-columns: minmax(0, 1fr); }
   #preview { height: 26vh; padding: 8px; }
+  #look .fold-panel > :is(label, .limit) { flex: 1 1 100%; white-space: normal; }
+  .more + .limit { margin-left: 0; }
 }
 
 /* ---- behaviour (improvement.md 3.3): these rules do work that would otherwise be code. Restyle around them; keep what they do ---- */
 /* a PNG being painted */
-.export .save[aria-disabled=true] { cursor: progress; }
-.export a:not([href]) { opacity: .35; transition: opacity .2s .2s; }
+button.save[aria-disabled=true] { cursor: progress; }
+a[download]:not([href]) { opacity: .35; transition: opacity .2s .2s; }
 /* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
-.export [aria-disabled=true] { opacity: .35; cursor: default; }
+:is(a, button)[aria-disabled=true] { opacity: .35; cursor: default; }
 .kept:empty { display: none; }
 #checks:empty { display: none; }
 /* the mark, the chart and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
@@ -175,10 +241,12 @@ form:not(:has(#livery input:not([value=""]):checked)) .livery { display: none; }
 form:not(:has(select[name=crest] option[value=own]:checked)) .crestown { display: none; }
 /* the choice of frames, and what speaks of it, belong to the 40k mode */
 html:not(.grim) .grim-only { display: none; }
+/* the bars stick to the top above 760 px: a control the keyboard comes to is never under them */
+html { scroll-padding-top: calc(var(--bar-h) + var(--tool-h) + var(--s-4)); }
 /* on a phone the preview sticks to the top as the form scrolls under it */
 @media (max-width: 760px) {
   aside { top: 0; z-index: 1; background: var(--bg); padding: 8px 0; }
-  aside .hint { display: none; }
+  aside .note { display: none; }
   html { scroll-padding-top: calc(26vh + 90px); }
 }
 @media (max-width: 760px) and (max-height: 420px) {
