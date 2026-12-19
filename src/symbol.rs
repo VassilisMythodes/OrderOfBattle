@@ -1388,7 +1388,9 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
         let name = units[i].1("name");
         if name.trim().is_empty() { describe(units[i].1) } else { name.trim().to_string() }
     };
-    let held = "its HQ and the units under its command hold";
+    // the form's words in each mode
+    let grim = units.first().is_some_and(|u| u.1("mode") == "40k");
+    let (count, per, wargear, whole) = if grim { ("strength", " personnel", "equipment", "its HQ and units") } else { ("head count", "", "wargear", "its own command and units") };
     let mut out = vec![];
     for (i, t) in tallies.iter().enumerate() {
         let get = units[i].1;
@@ -1397,13 +1399,13 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
         }
         if let Some((n, None)) = count_of(&get("count")) {
             if !t.floor && !t.rough && n != t.pers {
-                out.push(format!("{}: {} personnel stated, but {held} {}.", who(i), thousands(n), thousands(t.pers)));
+                out.push(format!("{}: {count} is {}{per}, but {whole} add up to {}.", who(i), thousands(n), thousands(t.pers)));
             }
         }
         for (kind, name, n) in kit_of(&get("wargear")) {
             let has = t.kit.iter().find(|k| k.0 == kind).map_or(0, |k| k.2);
             if has != n {
-                out.push(format!("{}: {n} {name} stated, but {held} {has}.", who(i)));
+                out.push(format!("{}: {wargear} lists {n} {name}, but {whole} add up to {has}.", who(i)));
             }
         }
     }
@@ -1419,14 +1421,15 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
         let alike = (get("folk"), if emblem(get) { format!("emblem {}", get("emblem")) } else { get("icon") }, gear.clone());
         match first.iter().find(|f| f.0 == alike) {
             Some(&(_, j)) if marks(units[j].1) != marks(get) => {
-                out.push(format!("{} and {} are alike ({}) but wear different marks in their frames.", who(j), who(i), get("wargear").trim()));
+                out.push(format!("{} and {} have the same type and {wargear} but different modifiers.", who(j), who(i)));
             }
             Some(_) => {}
             None => first.push((alike, i)),
         }
     }
     for i in 0..units.len() {
-        out.extend(faint(units[i].1).into_iter().map(|(a, b, r)| format!("{}: {a} on {b} is too faint to read ({r:.1} to 1, where 3 to 1 is wanted).", who(i))));
+        // a ratio just under 3 to 1 shown as 2.9, never as 3.0
+        out.extend(faint(units[i].1).into_iter().map(|(a, b, r)| format!("{}: {a} is too faint on {b} (contrast {:.1}:1, needs 3:1).", who(i), r.min(2.9))));
     }
     out
 }
@@ -1458,7 +1461,7 @@ fn faint(get: &dyn Fn(&str) -> String) -> Vec<(&'static str, &'static str, f64)>
     let own_field = !look.outline && custom.is_some();
     let charged = hex(&chargecolour).filter(|_| get("charge") == "custom");
     let charge = charged.unwrap_or(ink);
-    let on = if field == look.paper { "the paper" } else { "its field" };
+    let on = if field == look.paper { "the paper" } else { "the fill" };
     // what its frame holds in ink, as `render` draws it: an inscription, else its own device unless that is a
     // picture, else its icon; and the marks above and below, or the text where no mark is
     let kit = kit(&get("mode"));
@@ -1475,19 +1478,19 @@ fn faint(get: &dyn Fn(&str) -> String) -> Vec<(&'static str, &'static str, f64)>
     let mut pairs = vec![];
     // a colour of its own is the ink of the outline and the labels, on the paper
     if own_ink {
-        pairs.push(("its colour", ink, "the paper", look.paper));
+        pairs.push(("the custom colour", ink, "the paper", look.paper));
     }
     if inked && (charged.is_some() || own_field) {
-        pairs.push(("its icon", charge, on, field));
+        pairs.push(("the icon", charge, on, field));
     }
     if LIVERIES.iter().any(|l| l.0 == get("livery")) {
         // with none given, the standing's dark tone, as `render` draws it
         let (given, second) = (hex(&colour2), hex(&colour2).unwrap_or(tones[2]));
         if inked && (charged.is_some() || own_ink || given.is_some()) {
-            pairs.push(("its icon", charge, "its second colour", second));
+            pairs.push(("the icon", charge, "the second colour", second));
         }
         if (own_field || given.is_some()) && (contrast(second, field) < 1.5 || !hues_differ(second, field)) {
-            pairs.push(("its second colour", second, on, field));
+            pairs.push(("the second colour", second, on, field));
         }
     }
     pairs.into_iter().map(|(a, x, b, y)| (a, b, contrast(x, y))).filter(|p| p.2 < 3.0).collect()
@@ -2921,8 +2924,14 @@ mod tests {
         assert_eq!(listed(&t[0].kit), "9 Leman Russ, 2 Servitors");
         assert_eq!((t[3].pers, listed(&t[3].kit)), (20, "4 Leman Russ".to_string()));
         assert_eq!(checks(&units), [
-            "B Coy: 21 personnel stated, but its HQ and the units under its command hold 20.",
-            "1 Sqn and 2 Sqn are alike (3 Leman Russ) but wear different marks in their frames.",
+            "B Coy: strength is 21 personnel, but its HQ and units add up to 20.",
+            "1 Sqn and 2 Sqn have the same type and equipment but different modifiers.",
+        ]);
+        // the fantasy mode says it in its own words
+        let throng = keyed("", &[(0, "folk=dwarf&icon=lord&size=army&labels=1&name=Throng&count=7&wargear=4 war engines"), (1, "folk=dwarf&icon=foot&count=40&wargear=3 war engines")]).1;
+        assert_eq!(throng, [
+            "Throng: head count is 7, but its own command and units add up to 40.",
+            "Throng: wargear lists 4 war engines, but its own command and units add up to 3.",
         ]);
         // drawn with its strength added up, and reinforced by the Enginseers and reduced by the Recce
         let (svg, ..) = chart(&units);
@@ -3654,15 +3663,17 @@ mod tests {
         // the mark's ink on a dark field of its own, a light charge of its own on a light field, and on a livery's second
         // colour; its two fills of one hue; in an outline look its own colour, its ink there, on the paper
         let cases = [
-            ("fill=custom&colour=#2a3f7e", "Ironguard: its icon on its field is too faint to read (1.8 to 1, where 3 to 1 is wanted)."),
-            ("charge=custom&chargecolour=#c3d3ec", "Ironguard: its icon on its field is too faint to read (1.2 to 1, where 3 to 1 is wanted)."),
-            ("fill=custom&colour=#f4ecd8&livery=pale&colour2=#1c1612", "Ironguard: its icon on its second colour is too faint to read (1.0 to 1, where 3 to 1 is wanted)."),
-            ("fill=custom&colour=#4f8fcf&livery=pale&colour2=#5a96d0", "Ironguard: its second colour on its field is too faint to read (1.1 to 1, where 3 to 1 is wanted)."),
+            ("fill=custom&colour=#2a3f7e", "Ironguard: the icon is too faint on the fill (contrast 1.8:1, needs 3:1)."),
+            ("charge=custom&chargecolour=#c3d3ec", "Ironguard: the icon is too faint on the fill (contrast 1.2:1, needs 3:1)."),
+            ("fill=custom&colour=#f4ecd8&livery=pale&colour2=#1c1612", "Ironguard: the icon is too faint on the second colour (contrast 1.0:1, needs 3:1)."),
+            ("fill=custom&colour=#4f8fcf&livery=pale&colour2=#5a96d0", "Ironguard: the second colour is too faint on the fill (contrast 1.1:1, needs 3:1)."),
             // two hues, but too near in lightness for hue alone to tell them apart
-            ("fill=custom&colour=#4f8fcf&livery=pale&colour2=#d9503f", "Ironguard: its second colour on its field is too faint to read (1.2 to 1, where 3 to 1 is wanted)."),
-            ("fill=custom&colour=#202020&livery=pale&colour2=#2a1010&icon=", "Ironguard: its second colour on its field is too faint to read (1.1 to 1, where 3 to 1 is wanted)."),
-            ("style=ranger&fill=custom&colour=#e0e4c8", "Ironguard: its colour on the paper is too faint to read (1.0 to 1, where 3 to 1 is wanted)."),
-            ("style=ranger&fill=custom&colour=#e0e4c8&charge=custom&chargecolour=#000000", "Ironguard: its colour on the paper is too faint to read (1.0 to 1, where 3 to 1 is wanted)."),
+            ("fill=custom&colour=#4f8fcf&livery=pale&colour2=#d9503f", "Ironguard: the second colour is too faint on the fill (contrast 1.2:1, needs 3:1)."),
+            ("fill=custom&colour=#202020&livery=pale&colour2=#2a1010&icon=", "Ironguard: the second colour is too faint on the fill (contrast 1.1:1, needs 3:1)."),
+            ("style=ranger&fill=custom&colour=#e0e4c8", "Ironguard: the custom colour is too faint on the paper (contrast 1.0:1, needs 3:1)."),
+            ("style=ranger&fill=custom&colour=#e0e4c8&charge=custom&chargecolour=#000000", "Ironguard: the custom colour is too faint on the paper (contrast 1.0:1, needs 3:1)."),
+            // 2.98 to 1, just under: 2.9, never 3.0
+            ("fill=custom&colour=#636363", "Ironguard: the icon is too faint on the fill (contrast 2.9:1, needs 3:1)."),
         ];
         for (pairs, said) in cases {
             assert_eq!(faint(pairs), [said], "{pairs}");
