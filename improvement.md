@@ -1089,7 +1089,25 @@ Found by the mock-ups, to apply in lane S:
 - Left as they are, for the user to weigh: the issue sentences of `symbol::checks` (tier 2, outside the page-only
   choice) keep the old voice, and in the fantasy mode say "personnel" and "HQ"; the library file is still saved as
   `kept-units.json` (a saved file's name, tier 2).
-- [ ] Wave 3: R Presentation (D4 yes), with the library cards' captions (the unit's name, then its type) added
+- [x] Wave 3: R Presentation (`0896e07`): the 14 `alert()`s shown in a `role="alert"` region on the page (a manual
+  popover, so it sits above an open panel), cleared by the next click, key or edit; the selected unit named over
+  the editor; "N issues to check"; "Exporting…" on a PNG button while it paints (CSS); library cards captioned by
+  name and type. `confirm()` stays.
 - Wave 3: D Docs is not run: D3 chose the page only.
-- [ ] G1 to G8 on a release build, in Chrome and in Firefox
-- [ ] Before-and-after pictures shown to the user; the user asked about merging to `main` and pushing
+- [x] Final review by two fresh reviewers on the release build: no blocking fault. Fixed in `6cc8bb0`: a message also
+  clears at a key, so Tab never leaves focus under it; a unit named as its type is said once; the drawing card's
+  button says Use; dimmed controls dimmed by colour (6.4), so a focus ring on one stays whole; two placeholders
+  shortened; six wordings.
+- [x] G1 to G8 on a release build, in Chrome and in Firefox: G1 27 passed, 6 ignored. G2 the ten examples and every
+  drawing in the galleries byte for byte the same, the gallery pages differing only in the theme-name captions.
+  G3 parity identical in both browsers on the release build of `6cc8bb0`. G4 the hooks test, and a clean console in
+  both modes. G5 the 80-picture matrix read by a fresh reviewer: the chart starts at 156 px at 1280 x 800 and at
+  226 px at 390 x 844. G6 contrast, 24 px targets (44 tall on touch), no sideways scroll at 320 px or at 200%,
+  forced colours, reduced motion, Tab order, Ctrl+Z and Ctrl+Y, the arrow keys and Enter on the pad. G7 none of
+  7.1's words in anything a person reads. G8 the release build succeeds, makes no request to another origin, its
+  WebAssembly is 765 KB (762 KB before), and typing in Cinder Wardens is as quick as before.
+- [x] Before-and-after pictures shown to the user; the user asked about merging to `main` and pushing.
+- Left for the user to weigh, none of them in this job's scope: the issue sentences of `symbol::checks` (tier 2)
+  keep the old voice and say "personnel" and "HQ" in the fantasy mode, and picking a livery with the default second
+  colour lists a contrast issue at once; the library file is still saved as `kept-units.json`; at 320 px Help takes
+  a row of its own in the app bar; in forced colours the cut corners break a primary button's border into strokes.
