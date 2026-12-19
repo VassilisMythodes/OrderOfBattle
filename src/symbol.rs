@@ -73,7 +73,9 @@ pub const RELATIONS: &[(&str, &str)] = &[("attached", "Attached: under its comma
 pub const DISPLAYS: &[(&str, &str)] = &[("org", "Organisational: no movement, locations or times"), ("names", "Names and strengths only"), ("nonotes", "Situation without notes")];
 
 /// The labels each display leaves out, by its id.
-const HIDDEN: &[(&str, &[&str])] = &[("org", &["sighted", "location"]), ("names", &["sighted", "location", "wargear", "commander", "notes", "throng", "motto", "deeds"]), ("nonotes", &["notes"])];
+/// The displays that leave out each unit's direction of movement, and with it the key's arrow.
+const STILL: &[&str] = &["org", "names"];
+const HIDDEN: &[(&str, &[&str])] =&[("org", &["sighted", "location"]), ("names", &["sighted", "location", "wargear", "commander", "notes", "throng", "motto", "deeds"]), ("nonotes", &["notes"])];
 
 /// How wide a label may be, in the canvas's units and at the small size, before a chart that asks for it
 /// (the look's `wrap`) breaks it onto two lines: some twenty block capitals.
@@ -343,6 +345,10 @@ pub fn worn(get: &dyn Fn(&str) -> String) -> Vec<String> {
 /// The most a picture a unit wears may take, in characters. The page shrinks every picture to 160
 /// pixels on its longest side, which takes a small part of this.
 pub const MAX_PICTURE: usize = 65_536;
+
+/// The fields a device or a picture may stand in: a unit's own icon and badge, and the chart's crest.
+/// No other field takes a picture, however a link or a file fills it.
+pub const DEVICES: &[&str] = &["emblem", "badge", "crestown"];
 
 /// A picture as a field gives it, if it is one: a PNG, JPEG or WebP data URL in base64, no longer than
 /// `MAX_PICTURE`. Nothing else reaches an `<image>`, where it could break out of its attribute, or
@@ -739,7 +745,7 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
 /// other place tried for it, which its gallery shows beside the one taken.
 fn draw(get: &dyn Fn(&str) -> String, corner: bool) -> String {
     let kit = kit(&get("mode"));
-    let org = get("display") == "org";
+    let still = STILL.contains(&get("display").as_str());
     let find = |table: &'static [Art], key: &str| {
         let v = get(key);
         table.iter().find(|a| a.id == v)
@@ -950,7 +956,7 @@ fn draw(get: &dyn Fn(&str) -> String, corner: bool) -> String {
         root = pts.iter().fold((f64::MAX, f64::MIN), |b, p| if p.1 > b.1 || (p.1 == b.1 && p.0 < b.0) { *p } else { b });
         c.stroke(&format!("M{},{} L{},{low}", root.0, root.1, root.0), 1.0, 0.0, 0.0, 5.0, "");
     }
-    if let Some(deg) = get("direction").trim().parse::<f64>().ok().filter(|d| d.is_finite() && !org) {
+    if let Some(deg) = get("direction").trim().parse::<f64>().ok().filter(|d| d.is_finite() && !still) {
         let (sin, cos) = deg.to_radians().sin_cos();
         let (x1, y1) = (root.0 + 50.0 * sin, low - 50.0 * cos);
         // a cut corner at the foot: a mitred one would spike out past the edge of the picture
@@ -1506,7 +1512,7 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
         }
     }
     let moves = |u: &Unit| u.1("direction").trim().parse::<f64>().is_ok_and(f64::is_finite);
-    if let Some(i) = units.iter().position(moves).filter(|_| top("display") != "org") {
+    if let Some(i) = units.iter().position(moves).filter(|_| !STILL.contains(&top("display").as_str())) {
         put(sample(i, "direction", "90"), kit.marks[4]);
     }
     let patterns = patterns(knob(top, "lines", look.lines, imperial::LINES));

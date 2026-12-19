@@ -579,8 +579,10 @@ fn fill(form: &HtmlFormElement, fields: &str) {
         } else if let Some(v) = saved.get(&name) {
             // a keyboard is held to a field's length, and a link or a file only here, where a stranger's
             // megabyte of notes would otherwise be kept fifty times over by Undo. Never shorter than any
-            // label is drawn, so no chart draws otherwise; and a picture is longer than any field of text.
-            let most = Reflect::get(&el, &"maxLength".into()).ok().and_then(|m| m.as_f64()).filter(|m| *m >= 0.0 && symbol::picture(&v).is_none());
+            // label is drawn, so no chart draws otherwise; and a picture, in a field that may hold one, is
+            // longer than any text.
+            let worn = symbol::DEVICES.contains(&name.as_str()) && symbol::picture(&v).is_some();
+            let most = Reflect::get(&el, &"maxLength".into()).ok().and_then(|m| m.as_f64()).filter(|m| *m >= 0.0 && !worn);
             let v: String = match most {
                 Some(m) => v.chars().take((m as usize).max(symbol::MAX_TEXT)).collect(),
                 None => v,
