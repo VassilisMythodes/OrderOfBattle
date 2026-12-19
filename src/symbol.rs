@@ -3077,4 +3077,161 @@ mod tests {
         html += &grim_chart("mode=40k&title=Taros Campaign&sizenames=army=Host, regiment=Chapter, company=Company, squad=Kill team, division=Crusade&scale=40&legend=1", &ARMY).3;
         std::fs::write("target/own-words.html", html).unwrap();
     }
+
+    /// A picture of the page's own making, 24 by 16, wider than tall: a red shield with a gold cross.
+    const PNG: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAYAAAAMJL+VAAAAo0lEQVR42mNgoDFghDEe7LD5T02DFTyOMDIwMDCwIAvuS75NFcOd5qrC2UzkaEY2gBBgonUc0NwCFmLDkpAcrvgbWB9gcxXM5cSmOBbkdAvLC5QkV6e5qvA8gOEDmMSDHTb/SbUE5jNkw3EGEam+QXc1UZGs4HGEUcHjCCOhTIXPcJSyCB/AFmS4goRs8GCHzf8HO2z+z5MW/0/tghHDIlI0AAD5yEReGeS6XQAAAABJRU5ErkJggg==";
+
+    /// A unit's own device takes the icon's place in its box and in its charge's colour, unless an
+    /// inscription is there; what draws nothing leaves the icon; a picture is one image in the box the
+    /// device would fill, and the picture grows to take it in; the mirror turns the icon and the device;
+    /// honours stand over the size marks; and with none of it the mark is as it was.
+    #[test]
+    fn devices_are_worn() {
+        let dwarf = [("folk", "dwarf"), ("icon", "foot")];
+        let worn = |more: &[(&str, &str)]| mark(&[&dwarf[..], more].concat());
+        let device = "M0,0 L30,0 L30,20 Z M0,10 L10,20";
+        // in place of the icon, as if there were none (its title still names the icon: the key's lane names it), and
+        // an inscription in place of both
+        let drawing = |svg: String| svg.split("</title>").nth(1).unwrap().to_string();
+        assert_eq!(drawing(worn(&[("emblem", device)])), drawing(mark(&[("folk", "dwarf"), ("emblem", device)])));
+        assert_ne!(worn(&[("emblem", device)]), worn(&[]));
+        assert_eq!(worn(&[("emblem", device), ("inscription", "IRON")]), worn(&[("inscription", "IRON")]));
+        // in the box of the icon, 72 by 48 round (100, 100), its strokes kept inside it
+        let svg = worn(&[("emblem", device), ("charge", "custom"), ("chargecolour", "#123456")]);
+        let drawn: Vec<_> = paths(&svg).into_iter().filter(|p| p.0.contains("#123456")).collect();
+        assert_eq!(drawn.len(), 2, "a solid and a stroke: {svg}");
+        let r = |a: &str| a.split("stroke-width=\"").nth(1).map_or(0.0, |w| w.split('"').next().unwrap().parse::<f64>().unwrap() / 2.0);
+        for (attrs, subs) in &drawn {
+            for &(x, y) in subs.iter().flat_map(|s| &s.0) {
+                assert!((x - 100.0).abs() + r(attrs) <= 36.01 && (y - 100.0).abs() + r(attrs) <= 24.01, "({x}, {y}) is outside the icon's box");
+            }
+        }
+        // what is no device leaves the icon: nothing readable, a picture that is none, a reference never found
+        for nothing in ["", "Z", "M5,5", "<script>", "data:image/svg+xml;base64,PHN2Zz4=", "picture:0123456789abcdef"] {
+            assert_eq!(worn(&[("emblem", nothing)]), worn(&[]), "{nothing}");
+            assert_eq!(worn(&[("badge", nothing)]), worn(&[]), "{nothing}");
+        }
+        // a picture: one image in the icon's box, or in the badge's, the picture grown to take it in
+        let svg = worn(&[("emblem", PNG)]);
+        check(&svg);
+        assert!(svg.contains(&format!("<image href=\"{PNG}\" x=\"64\" y=\"76\" width=\"72\" height=\"48\" preserveAspectRatio=\"xMidYMid meet\"/>")), "{svg:.300}");
+        let svg = worn(&[("badge", PNG)]);
+        let (vb, image) = (check(&svg), svg.split("<image ").nth(1).unwrap());
+        let at = |k: &str| image.split(&format!(" {k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse::<f64>().unwrap();
+        assert!(vb[0] + vb[2] >= at("x") + at("width") + 4.0 && vb[1] + vb[3] >= at("y") + at("height") + 4.0, "{vb:?}");
+        // turned: every point of the icon and of the device as it would stand across the middle of the frame
+        for more in [vec![], vec![("emblem", device)]] {
+            let (plain, turned) = (worn(&more), worn(&[&more[..], &[("mirror", "1")]].concat()));
+            let (plain, turned) = (paths(&plain), paths(&turned));
+            let changed: Vec<_> = turned.iter().filter(|p| !plain.contains(p)).collect();
+            assert!(!changed.is_empty() && changed.len() == plain.iter().filter(|p| !turned.contains(p)).count());
+            for (attrs, subs) in changed {
+                let pts: Vec<_> = subs.iter().flat_map(|s| s.0.iter().map(|p| (round(200.0 - p.0), p.1))).collect();
+                assert!(plain.iter().any(|p| &p.0 == attrs && p.1.iter().flat_map(|s| &s.0).copied().collect::<Vec<_>>() == pts), "{more:?}: {attrs}");
+            }
+        }
+        // honours: as many as asked, ten at most, over the size marks, and none for what is no number
+        let army = [("size", "army")];
+        let count = |n: &str| paths(&worn(&[&army[..], &[("pips", n)]].concat())).len() - paths(&worn(&army)).len();
+        assert_eq!(["0", "3", "10", "11", "-2", "NaN", "1e999", "three"].map(count), [0, 3, 10, 10, 0, 0, 0, 0]);
+        let svg = worn(&[&army[..], &[("pips", "3"), ("pip", "rune")]].concat());
+        let all = paths(&svg);
+        let low = |p: &Path| p.1.iter().flat_map(|s| &s.0).fold(f64::MIN, |m, q| m.max(q.1));
+        let high = |p: &Path| p.1.iter().flat_map(|s| &s.0).fold(f64::MAX, |m, q| m.min(q.1));
+        let crosses = &all[all.len() - 5..all.len() - 3];
+        assert!(all[all.len() - 3..].iter().all(|p| crosses.iter().all(|x| low(p) < high(x))), "{svg}");
+        // the chart's own crest, a device or a picture, where its crest is your own
+        for (crestown, more) in [(device, "<path"), (PNG, "<image")] {
+            let look = format!("crest=own&crestown={crestown}");
+            let (with, without) = (grim_chart(&look, &THRONG).0, grim_chart("crest=own", &THRONG).0);
+            assert_eq!(with.matches(more).count(), without.matches(more).count() + if more == "<path" { 2 } else { 1 });
+        }
+    }
+
+    /// `cargo test gallery -- --ignored` also writes target/own-heraldry.html: devices as the icon, solid,
+    /// in strokes, both, thin and turned, on frames of both modes; the badge in each place tried, on all 45
+    /// frames, alone and stacked, with the pole and the arrow; honours of each kind and count; the chart's
+    /// own crest in a chart of each mode; and a picture in each place a device can stand.
+    #[test]
+    #[ignore]
+    fn gallery_heraldry() {
+        let mut html = String::from("<body style='margin:8px;background:#777;display:flex;flex-wrap:wrap;gap:10px;align-items:center'>");
+        let head = |words: &str| format!("<p style='flex-basis:100%;margin:8px 0 0;font:14px sans-serif;color:#fff'>{words}</p>");
+        let tile = |pairs: &[(&str, &str)], corner: bool| {
+            let m: HashMap<&str, &str> = pairs.iter().copied().chain([("scale", "50")]).collect();
+            let get = |k: &str| m.get(k).copied().unwrap_or("").to_string();
+            let svg = draw(&get, corner);
+            check(&svg);
+            dress(&svg, &get)
+        };
+        let fantasy = ["dwarf", "goblin", "giant", "spirit", "coalition", "undead"].map(|f| vec![("folk", f)]);
+        let grim = [vec![("folk", "guard")], vec![("folk", "astartes")], vec![("style", "app6"), ("standing", "hostile")], vec![("style", "app6"), ("standing", "neutral")]].map(|f| [&f[..], &[("mode", "40k")]].concat());
+        let spread: Vec<Vec<(&str, &str)>> = fantasy.into_iter().chain(grim).collect();
+        let shield = "M0,0 L40,0 L40,26 L20,44 L0,26 Z M8,6 L32,6 L32,24 L20,34 L8,24 Z";
+        let devices = [
+            ("solid: a shield with a hole cut in it", shield),
+            ("strokes: crossed hammers", "M0,0 L40,30 M40,0 L0,30 M-4,4 L4,-4 M36,-4 L44,4"),
+            ("both: a tower and its flag", "M10,40 L10,10 L30,10 L30,40 Z M20,10 L20,0 L32,4 L20,8"),
+            ("thin: one line across", "M0,0 L100,4"),
+            ("facing right: a wing", "M0,20 L30,0 L40,4 L22,14 L44,10 L26,24 L40,24 L10,32 Z"),
+        ];
+        for (words, d) in devices {
+            html += &head(&format!("Its own icon, {words}; in the charge's colour; and turned"));
+            for f in &spread {
+                html += &tile(&[&f[..], &[("emblem", d), ("mod1", "shields"), ("size", "company")]].concat(), false);
+            }
+            for f in spread.iter().take(2) {
+                html += &tile(&[&f[..], &[("emblem", d), ("charge", "custom"), ("chargecolour", "#e0b83c"), ("fill", "dark")]].concat(), false);
+                html += &tile(&[&f[..], &[("emblem", d), ("mirror", "1")]].concat(), false);
+            }
+        }
+        html += &head("The icons of the tables turned to face the other way, beside themselves");
+        for icon in ["cavalry", "beasts", "lord", "monster"] {
+            html += &tile(&[("icon", icon)], false);
+            html += &tile(&[("icon", icon), ("mirror", "1")], false);
+        }
+        for icon in ["armour", "recon", "aquila"] {
+            html += &tile(&[("mode", "40k"), ("icon", icon)], false);
+            html += &tile(&[("mode", "40k"), ("icon", icon), ("mirror", "1")], false);
+        }
+        // the badge on every frame, in both places tried
+        let mut all: Vec<Vec<(&str, &str)>> = FRAMES.iter().map(|f| vec![("folk", f.id), ("icon", "foot")]).collect();
+        all.extend(imperial::SERVICES.iter().map(|f| vec![("mode", "40k"), ("folk", f.id), ("icon", "infantry")]));
+        all.extend(imperial::STANDINGS.iter().map(|s| vec![("mode", "40k"), ("style", "app6"), ("standing", s.0), ("icon", "infantry")]));
+        let words = [("labels", "1"), ("name", "Ironguard"), ("commander", "Thane Borri"), ("throng", "3rd Throng"), ("motto", "Stone remembers"), ("deeds", "Hollow Pass")];
+        for (corner, place) in [(false, "on the two rows under the motto and the deeds (taken)"), (true, "outside the frame's top right corner (tried, not taken)")] {
+            for (stack, command, direction, labelled) in [("1", "", "", false), ("1", "", "", true), ("4", "1", "90", true), ("4", "1", "315", false)] {
+                html += &head(&format!("The badge {place}: stack {stack}, pole {command:?}, arrow {direction:?}, labels {labelled}"));
+                for f in &all {
+                    let more = [("badge", shield), ("stack", stack), ("command", command), ("direction", direction), ("size", "regiment"), ("warband", if stack == "4" { "1" } else { "" })];
+                    html += &tile(&[&f[..], &more, if labelled { &words[..] } else { &[] }].concat(), corner);
+                }
+            }
+        }
+        html += &head("Honours of each kind, 1, 3 and 10 of them, over the size marks, under a bracket and a strength, on a spread of frames");
+        for (mode, pip) in [("", "star"), ("", "rune"), ("", "notch"), ("40k", "star"), ("40k", "skull"), ("40k", "notch")] {
+            for (n, more) in [("1", vec![("size", "company")]), ("3", vec![("size", "army")]), ("10", vec![("size", "alliance"), ("warband", "1"), ("labels", "1"), ("count", "1,250")])] {
+                for f in spread.iter().filter(|f| f.contains(&("mode", "40k")) == (mode == "40k")).take(2) {
+                    html += &tile(&[&f[..], &more, &[("pips", n), ("pip", pip), ("icon", if mode.is_empty() { "foot" } else { "infantry" })]].concat(), false);
+                }
+            }
+        }
+        html += &head("A picture in each place a device can stand: as the icon, as the badge, and stacked with labels");
+        for f in &spread {
+            html += &tile(&[&f[..], &[("emblem", PNG), ("badge", PNG)]].concat(), false);
+        }
+        for f in spread.iter().take(3) {
+            html += &tile(&[&f[..], &[("emblem", PNG), ("badge", PNG), ("stack", "3")], &words[..]].concat(), false);
+        }
+        html += &head("The chart's own crest: a device in each mode, then a picture in each");
+        html += &grim_chart(&format!("crest=own&crestown={shield}&title=The Throng of Duragrim&scale=40"), &THRONG).3;
+        html += &grim_chart(&format!("mode=40k&crest=own&crestown={}&title=Taros Campaign&scale=40", devices[4].1), &ARMY).3;
+        html += &grim_chart(&format!("crest=own&crestown={PNG}&title=The Throng of Duragrim&scale=40"), &THRONG).3;
+        html += &grim_chart(&format!("mode=40k&style=night&crest=own&crestown={PNG}&title=Taros Campaign&scale=40"), &ARMY).3;
+        html += &head("A chart whose units wear their regiment's badge and their honours");
+        let badged: Vec<(usize, String)> = THRONG.iter().map(|u| (u.0, format!("{}&badge={shield}&pips={}", u.1, u.0 + 1))).collect();
+        let badged: Vec<(usize, &str)> = badged.iter().map(|u| (u.0, u.1.as_str())).collect();
+        html += &grim_chart("title=The Throng of Duragrim&scale=40", &badged).3;
+        std::fs::write("target/own-heraldry.html", html).unwrap();
+    }
 }
