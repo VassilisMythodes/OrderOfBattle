@@ -326,17 +326,17 @@ fn main() {
     on("own-pad-keep", "click", |page| {
         let mark = page.aim().and_then(|(field, _)| Reflect::get(&field, &"value".into()).ok()?.as_string()).unwrap_or_default();
         let why = if !wearable(&mark) {
-            "There is no mark there to keep: draw one on the pad, paste one, or choose a picture first."
+            "There is no mark there to keep: draw one on the pad, paste one, or choose a picture first.".into()
         } else if page.marks.borrow().contains(&mark) {
-            "This mark is kept already."
+            "This mark is kept already.".into()
         } else if page.marks.borrow().len() >= MARKS_KEPT {
-            "This page keeps 40 marks at most: forget one to keep another."
+            format!("This page keeps {MARKS_KEPT} marks at most: forget one to keep another.")
         } else {
             page.marks.borrow_mut().push(mark);
             page.rack(true);
             return;
         };
-        let _ = page.win.alert_with_message(why);
+        let _ = page.win.alert_with_message(&why);
     });
     let rack = PAGE.with(|page| page.doc.get_element_by_id("own-pad-marks").unwrap());
     hear(&rack, "click", |page, event| {
