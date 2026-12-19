@@ -44,7 +44,7 @@
   --page: 1160px;  --gutter: 20px;  --col: 220px;  --aside: 340px;  --aside-min: 260px;
   --bar-h: calc(var(--h) + var(--s-4));  --tool-h: calc(var(--h) + var(--s-2));  --icon: 20px;   /* the app bar, the toolbar, an icon */
   --logo: 24px;  --wordmark: 18px;  --wordmark-40k: 20px;   /* the logo's height, and each mode's wordmark in the app bar */
-  --tile: 96px;  --thumb-w: 62px;  --thumb-h: 46px;  --card: 150px;  --preview-h: 260px;  --preview-sm: 112px;  --pad-w: 456px;  --measure: 65ch;
+  --tile: 96px;  --thumb-w: 62px;  --thumb-h: 46px;  --card: 150px;  --kept-w: 96px;  --kept-h: 72px;  --preview-h: 260px;  --preview-sm: 112px;  --pad-w: 456px;  --measure: 65ch;
   --field-w: 240px;  --theme-w: 300px;  --limit-w: 96px;   /* Title, and Theme, whose names are long, in the settings strip; a Max width or height */
 }
 @media (prefers-color-scheme: dark) {
@@ -117,8 +117,12 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: var(--line); }
 input:is([name=emblem], [name=badge], [name=crestown]), textarea { font-family: var(--mono); font-size: var(--t-2); }
 textarea { height: auto; padding: var(--s-2); resize: vertical; }
 ::placeholder { color: var(--ink-3); opacity: 1; }
-/* a label above its control; the label's words sit on the control, so controls side by side line up when a label runs to two lines */
-:is(.part, .grid, .fields) > label, .pad-paste { display: grid; grid-template-rows: 1fr auto; align-items: end; gap: var(--s-1); min-width: 0; color: var(--ink-2); font-size: var(--t-2); line-height: var(--lh-tight); }
+/* a label above its control and its hint under it. Each takes three rows of the form's grid, its words, its control and its
+   hint, so across a row of fields the words, the controls and the hints each line up: the words sit on the control when a
+   neighbour's run to two lines, and a neighbour's hint pushes nothing down */
+:is(.part, .grid, .fields) > label, .pad-paste { display: grid; align-items: end; gap: var(--s-1); min-width: 0; color: var(--ink-2); font-size: var(--t-2); line-height: var(--lh-tight); }
+:is(.part, .grid, .fields) > label { grid-row: span 3; grid-template-rows: subgrid; }
+:is(.part, .grid, .fields) > label > .hint { align-self: start; }
 /* a path is long: its field has the row to itself */
 :is(.grid, .fields) > label:has(> input:is([name=emblem], [name=badge], [name=crestown])) { grid-column: 1 / -1; }
 legend { padding: 0; margin-bottom: var(--s-2); color: var(--ink-2); font-size: var(--t-2); }
@@ -133,6 +137,8 @@ summary { display: flex; align-items: center; gap: var(--s-2); max-width: 100%; 
 summary::-webkit-details-marker { display: none; }
 summary:not(:has(.icon))::before { content: ""; flex: none; width: var(--chev); height: var(--chev); margin: 0 var(--s-1); border-right: var(--chev-line) solid currentColor; border-bottom: var(--chev-line) solid currentColor; transform: rotate(-45deg); transition: transform var(--ease); }
 details[open] > summary:not(:has(.icon))::before { transform: rotate(45deg); }
+.appbar .fold > summary::before { order: 1; margin-top: calc(-1 * var(--chev) / 2); transform: rotate(45deg); }
+.appbar .fold[open] > summary::before { margin-top: var(--chev); transform: rotate(-135deg); }
 summary > .icon:last-child { transition: transform var(--ease); }
 details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 /* disclosure rows: full width, the whole row the target, ruled off below */
@@ -155,9 +161,10 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 
 /* the library: each kept unit on a card, drawn on its own paper */
 .kept { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--s-2); }
-.kept > span { display: grid; justify-items: center; gap: var(--s-1); max-width: var(--card); padding: var(--s-2); border: var(--line) solid var(--rule); border-radius: var(--r); background: var(--field); color: var(--ink-2); font-size: var(--t-1); line-height: var(--lh-tight); text-align: center; }
-.kept svg { width: var(--thumb-w); height: var(--thumb-h); outline: var(--line) solid var(--rule); }
-.kept span span:last-child { display: flex; gap: var(--s-1); }
+.kept > span { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: var(--s-1); width: var(--card); padding: var(--s-2); border: var(--line) solid var(--rule); border-radius: var(--r); background: var(--field); color: var(--ink-2); font-size: var(--t-1); line-height: var(--lh-tight); text-align: center; }
+.kept svg { width: var(--kept-w); height: var(--kept-h); outline: var(--line) solid var(--rule); }
+/* the buttons on the last row of every card, so the cards in a row have them at one height */
+.kept > span > :last-child { grid-row: 3; display: flex; gap: var(--s-1); }
 .kept button { min-height: var(--h-small); padding: 0 var(--s-2); font-size: var(--t-2); }
 
 /* ---- chart ---- */
@@ -168,7 +175,7 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 #tree:empty { min-height: var(--s-7); padding: var(--s-3); color: var(--ink-2); outline: 0; box-shadow: none; }
 #tree:empty::before { content: "Loading…"; }
 /* a chart of one unit: what to do next, beside it */
-#chart > .sheet:has(> #tree > label:only-of-type)::after { content: "Select the unit to edit it, or open an example."; display: block; margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-align: center; }
+#chart > .sheet:has(> #tree > label:only-of-type)::after { content: "Edit this unit below, or open an example."; display: block; margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-align: center; }
 #tree label { transition: background-color var(--ease); }
 #tree label:hover { outline: var(--line) dashed var(--pick); }
 #tree label:has(:checked) { background: var(--pick-veil); outline: var(--ring) solid var(--pick); }
@@ -269,7 +276,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 .examples { display: grid; gap: 0 var(--s-2); color: var(--ink-2); font-size: var(--t-2); }
 .examples > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
 .examples a { display: inline-flex; align-items: center; min-height: var(--h); color: var(--ink); font-size: var(--t-3); }
-.examples a[download] { color: var(--ink-2); font-size: var(--t-2); }
+.examples a[download] { justify-content: center; min-width: var(--h); color: var(--ink-2); font-size: var(--t-2); }
 /* the chart's settings: Theme and Title in sight, the rest folded, the two limits at the end of the row */
 /* the bars, the strip and the desk span the window; the checks and the editor keep to the page's column */
 #chart > #look.strip { display: block; width: auto; margin: var(--s-2) var(--gutter) 0; }
@@ -299,10 +306,14 @@ aside { position: sticky; top: calc(var(--bar-h) + var(--tool-h) + var(--s-5)); 
 .library-actions + .kept { margin-top: var(--s-4); }
 /* help: a reading width, short paragraphs */
 .help { width: min(var(--measure) + 2 * var(--s-5), 100vw - 2 * var(--gutter)); line-height: var(--lh-read); }
-.help h2 { margin: var(--s-5) 0 var(--s-2); }
-.help p { color: var(--ink-2); }
-.help p + p { margin-top: var(--s-3); }
-.help > p:first-of-type { color: var(--ink); font-size: var(--t-4); }
+.panel.help > h2 { margin-bottom: var(--s-2); font-size: var(--t-5); }
+.help > p { color: var(--ink-2); }
+.help > p:first-of-type { font-size: var(--t-4); }
+.help > ul + p { margin-top: var(--s-5); }
+/* each heading close to its own list, a step apart from the list above */
+.help h3 { margin: var(--s-5) 0 var(--s-1); font-size: var(--t-3); font-weight: var(--w-2); line-height: var(--lh-tight); }
+.help ul { margin: 0; padding-left: var(--s-5); color: var(--ink-2); }
+.help li + li { margin-top: var(--s-1); }
 kbd { padding: 0 var(--s-1); border: var(--line) solid var(--edge); border-radius: var(--r); font-family: var(--mono); font-size: var(--t-1); }
 footer { margin-top: var(--s-7); padding: var(--s-4) 0 var(--s-6); border-top: var(--line) solid var(--rule); color: var(--ink-2); font-size: var(--t-2); }
 @media (max-width: 760px) {
