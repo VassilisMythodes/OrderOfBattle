@@ -104,7 +104,15 @@ fn main() {
     });
     on("look", "input", |page| {
         page.draw();
+        // the kept units are drawn as they would join the chart, in its look
+        page.shelve(false);
         page.later();
+    });
+    // another tab of this page has kept or forgotten a unit: this one takes it up, or would write over it
+    let win = PAGE.with(|page| page.win.clone());
+    hear(&win, "storage", |page, _| {
+        *page.kept.borrow_mut() = stored(&page.win);
+        page.shelve(false);
     });
     // a limit is taken once it is whole, not at every digit of it: half a number would squeeze the chart flat
     for limit in LIMITS {
@@ -188,6 +196,10 @@ fn main() {
             let (file, depth) = (page.kept.borrow().get(i), page.units.borrow()[page.at.get()].0 + 1);
             page.add(page.units_of(&file, depth));
         } else if let Some(i) = number("data-forget") {
+            // nothing brings a forgotten unit back, and Forget stands beside Add
+            if !page.win.confirm_with_message("Forget this kept unit? Nothing brings it back, unless it was saved to a file.").unwrap_or(false) {
+                return;
+            }
             let rest: Array = page.kept.borrow().iter().enumerate().filter(|(j, _)| *j as u32 != i).map(|(_, file)| file).collect();
             *page.kept.borrow_mut() = rest;
             page.shelve(true);
@@ -316,6 +328,15 @@ fn on(id: &str, event: &str, act: impl Fn(&Page) + 'static) {
     heard.forget();
 }
 
+/// The units kept in this browser, as it holds them now. What it holds is a stranger's to the page as
+/// much as any file: anything but a list is none, and no more of it is read than the page keeps.
+fn stored(win: &Window) -> Array {
+    let text = win.local_storage().ok().flatten().and_then(|s| s.get_item(KEPT).ok().flatten());
+    let kept: Array = text.and_then(|text| JSON::parse(&text).ok()).filter(Array::is_array).map_or_else(Array::new, JsCast::unchecked_into);
+    kept.set_length(kept.length().min(KEEPS));
+    kept
+}
+
 /// Runs `act` with the event whenever `event` reaches `target`: for what needs to know the key pressed,
 /// or which of many buttons was clicked.
 fn hear(target: &web_sys::EventTarget, event: &str, act: impl Fn(&Page, web_sys::Event) + 'static) {
@@ -371,6 +392,14 @@ fn fill(form: &HtmlFormElement, fields: &str) {
                 Reflect::set(&el, &"checked".into(), &true.into()).unwrap();
             }
         } else if let Some(v) = saved.get(&name) {
+            // a keyboard is held to a field's length, and a link or a file only here, where a stranger's
+            // megabyte of notes would otherwise be kept fifty times over by Undo. Never shorter than any
+            // label is drawn, so no chart draws otherwise; and a picture is longer than any field of text.
+            let most = Reflect::get(&el, &"maxLength".into()).ok().and_then(|m| m.as_f64()).filter(|m| *m >= 0.0 && symbol::picture(&v).is_none());
+            let v: String = match most {
+                Some(m) => v.chars().take((m as usize).max(symbol::MAX_TEXT)).collect(),
+                None => v,
+            };
             Reflect::set(&el, &"value".into(), &v.as_str().into()).unwrap();
             // a control that would not take the value (no such option, not a colour, not a number) keeps its own;
             // so does a list left with nothing chosen, as an empty value leaves one that has no empty choice
@@ -459,9 +488,7 @@ impl Page {
             image
         });
 
-        // what the browser kept is a stranger's to the page as much as any file: anything but a list is none
-        let stored = win.local_storage().ok().flatten().and_then(|s| s.get_item(KEPT).ok().flatten());
-        let kept = stored.and_then(|text| JSON::parse(&text).ok()).filter(Array::is_array).map_or_else(Array::new, JsCast::unchecked_into);
+        let kept = stored(&win);
 
         Page {
             copied: RefCell::default(),
@@ -583,12 +610,18 @@ impl Page {
     /// Dresses every unit under the picked one in its look, once: a change to it later reaches none of them.
     fn dress(&self) {
         let at = self.at.get();
-        {
+        let end = {
             let mut units = self.units.borrow_mut();
             let (look, end) = (symbol::wear("", &units[at].1), branch(&units, at));
             for unit in &mut units[at + 1..end] {
                 unit.1 = symbol::wear(&unit.1, &look);
             }
+            end
+        };
+        // each passes through the form, as a link's units do: else picking one later would write its fields
+        // in the form's order, a change of nothing that Undo would take back first
+        for i in (at..end).rev() {
+            self.pick(i);
         }
         self.draw();
         self.later();
@@ -768,21 +801,42 @@ impl Page {
         let files: Array = if Array::is_array(&file) { file.unchecked_into() } else { Array::of1(&file) };
         let kept = self.kept.borrow();
         let mut have: Vec<String> = kept.iter().map(|k| pretty(&k)).collect();
-        let before = kept.length();
+        let (before, mut other, mut over) = (kept.length(), 0, 0);
         for file in files.iter() {
             let unit = Reflect::get(&file, &"unit".into()).unwrap_or_default();
             let text = pretty(&file);
-            if unit.is_object() && !Array::is_array(&unit) && !have.contains(&text) && kept.length() < KEEPS {
+            if !unit.is_object() || Array::is_array(&unit) || have.contains(&text) {
+                continue;
+            }
+            // a unit of the other mode would be kept out of sight, where it could not be forgotten
+            if (Reflect::get(&file, &"mode".into()).unwrap_or_default() == "40k") != self.grim {
+                other += 1;
+            } else if kept.length() >= KEEPS {
+                over += 1;
+            } else {
                 kept.push(&file);
                 have.push(text);
             }
         }
-        if kept.length() == before {
-            let _ = self.win.alert_with_message(&format!("This file holds no unit to keep that is not kept already, or this page keeps {KEEPS} units already."));
-            return;
-        }
+        let taken = kept.length() > before;
         drop(kept);
-        self.shelve(true);
+        if taken {
+            self.shelve(true);
+        }
+        let mut why = vec![];
+        if other > 0 {
+            let there = if self.grim { "the fantasy mode" } else { "the Warhammer 40,000 mode" };
+            why.push(format!("{other} of its units are of the other mode: open {there} to keep them."));
+        }
+        if over > 0 {
+            why.push(format!("{over} of its units were not kept: this page keeps {KEEPS} at most."));
+        }
+        if !taken && why.is_empty() {
+            why.push("This file holds no unit that is not kept already.".into());
+        }
+        if !why.is_empty() {
+            let _ = self.win.alert_with_message(&why.join(" "));
+        }
     }
 
     /// Keeps the kept units in the browser, if asked and if it will, and shows them: a tile for each of
@@ -866,6 +920,7 @@ impl Page {
         *self.units.borrow_mut() = units;
         self.pick(at);
         self.draw();
+        self.shelve(false);
         self.show();
         self.address(&self.now());
     }

@@ -15,7 +15,8 @@ const DOT: &str = "M8,0 L6.93,4 L4,6.93 L0,8 L-4,6.93 L-6.93,4 L-8,0 L-6.93,-4 L
 const RING: &str = "M8,0 L6.93,4 L4,6.93 L0,8 L-4,6.93 L-6.93,4 L-8,0 L-6.93,-4 L-4,-6.93 L0,-8 L4,-6.93 L6.93,-4 Z M-11,11 L11,-11";
 /// A blob of sealing wax.
 const WAX: &str = "M0,-22 L6.03,-18.55 L12.93,-17.8 L15.78,-11.46 L20.92,-6.8 L19.5,0 L20.92,6.8 L15.78,11.46 L12.93,17.8 L6.03,18.55 L0,22 L-6.03,18.55 L-12.93,17.8 L-15.78,11.46 L-20.92,6.8 L-19.5,0 L-20.92,-6.8 L-15.78,-11.46 L-12.93,-17.8 L-6.03,-18.55 Z";
-const MAX_TEXT: usize = 48;
+/// The most letters a label is drawn with, however long the field that holds it.
+pub const MAX_TEXT: usize = 48;
 /// Drawn for a character the lettering has no glyph for.
 const UNKNOWN: &str = "M1,1.5 L3,1.5 L3,4.5 L1,4.5 Z";
 /// ponytail: accented Latin letters are written without their accents, and letters of other scripts
@@ -739,7 +740,9 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
             let _ = write!(c.out, "<path d=\"{whole}\" fill=\"{fill}\"/>");
         }
         let d = c.place(frame.d, 1.0, at, at, wide / 2.0);
-        if parted.is_empty() && hatch.is_empty() {
+        // the copies behind an unfilled mark show through it, so only the front one wears the livery
+        let dressed = k == 0 || fill != "none";
+        if (parted.is_empty() && hatch.is_empty()) || !dressed {
             let _ = write!(c.out, "<path d=\"{d}\" fill=\"{fill}\" stroke=\"{ink}\" stroke-width=\"{}\"{dash}/>", round(wide));
         } else {
             if frame.d.contains('Z') {
@@ -2579,8 +2582,8 @@ mod tests {
         for (id, label) in [("", "None")].iter().chain(LIVERIES) {
             html += &head(&format!("Livery: {label}"));
             for f in &frames {
-                html += &tile(&[&f[..], &[("livery", id), ("colour2", "#7a1f1f")]].concat());
-                html += &tile(&[&f[..], &[("livery", id), ("colour2", "#7a1f1f"), ("stack", "4"), ("fill", "none")]].concat());
+                html += &tile(&[&f[..], &[("livery", id), ("colour2", "#e0b83c")]].concat());
+                html += &tile(&[&f[..], &[("livery", id), ("colour2", "#e0b83c"), ("stack", "4"), ("fill", "none")]].concat());
             }
         }
         // every rim with every hatching, the icon and its marks in a colour of their own, on a dark custom field
