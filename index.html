@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Order of Battle: Dwarf-cut unit marks</title>
-<meta name="description" content="Generate order-of-battle unit marks for Dwarfs, Manlings, Elves, Orcs, Goblins and twenty more folk, or for the Imperial Guard of Warhammer 40,000, build them into a chart, and export them as SVG or PNG.">
+<title>Order of Battle: fantasy army charts</title>
+<meta name="description" content="Draw order-of-battle charts for Dwarfs, Elves, Orcs and twenty more fantasy folk, or for the Imperial Guard of Warhammer 40,000. Export them as SVG or PNG.">
 <meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1f2023" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Order of Battle">
-<meta property="og:description" content="Build order-of-battle charts for fantasy armies or the Imperial Guard, and export them as SVG or PNG.">
+<meta property="og:description" content="Draw order-of-battle charts for fantasy armies or the Imperial Guard, and export them as SVG or PNG.">
 <meta property="og:url" content="https://vassilismythodes.github.io/OrderOfBattle/">
 <meta property="og:image" content="https://vassilismythodes.github.io/OrderOfBattle/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Order of Battle in carved capitals beside a chamfered frame, over an order-of-battle chart lying on a grey desk">
+<meta property="og:image:alt" content="The Order of Battle logo and name over a sample chart on a grey desk">
 <meta name="twitter:card" content="summary_large_image">
 <link data-trunk rel="copy-file" href="og.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='15 40 170 120'%3E%3Cpath d='M39,50 L161,50 L175,64 L175,136 L161,150 L39,150 L25,136 L25,64 Z' fill='%23d2a94b' stroke='%231c1612' stroke-width='12'/%3E%3C/svg%3E">
@@ -30,8 +30,8 @@
   <!-- the logo, and the name in the mode's own lettering: the words stay for screen readers and search -->
   <h1><link data-trunk rel="inline" type="html" href="logo.svg"><link data-trunk rel="inline" type="html" href="wordmark.svg"><link data-trunk rel="inline" type="html" href="wordmark-40k.svg"><span class="h1-words">Order of Battle</span></h1>
   <nav class="modes" aria-label="Mode">
-    <a href="." data-mode="">Fantasy: Dwarf-cut</a>
-    <a href="#mode=40k" data-mode="40k">Warhammer 40,000: Imperial Guard</a>
+    <a href="." data-mode="">Fantasy</a>
+    <a href="#mode=40k" data-mode="40k">Warhammer 40,000</a>
   </nav>
   <!-- on a phone the chart's files fold behind one button; wider, they lie open in the bar -->
   <details class="fold">
@@ -39,20 +39,20 @@
     <div class="fold-panel">
       <details class="menu" name="bar-menu">
         <summary>Examples<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-        <p class="examples" id="examples">Examples:</p>
+        <p class="examples" id="examples"></p>
       </details>
       <div class="actions">
-        <button type="button" id="open"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>Open chart JSON</button>
+        <button type="button" id="open" title="Open a chart file"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>Open…</button>
         <input type="file" id="file" accept=".json,application/json" hidden>
-        <a id="chart-json" class="primary" download><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg>Save chart JSON</a>
+        <a id="chart-json" class="primary" download title="Download the chart as a file to edit or share"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg>Save chart</a>
         <details class="menu" name="bar-menu">
           <summary><svg class="icon" aria-hidden="true"><use href="#i-export"/></svg>Export<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
           <div class="menu-items">
-            <a id="chart-svg" download>Save chart SVG</a>
-            <button type="button" id="chart-png" class="save">Save chart PNG</button>
+            <a id="chart-svg" download>Export SVG</a>
+            <button type="button" id="chart-png" class="save">Export PNG</button>
           </div>
         </details>
-        <a id="reset" href="."><svg class="icon" aria-hidden="true"><use href="#i-new"/></svg>Reset</a>
+        <a id="reset" href="."><svg class="icon" aria-hidden="true"><use href="#i-new"/></svg>New chart</a>
       </div>
     </div>
   </details>
@@ -61,22 +61,22 @@
 <!-- no names, and outside both forms: these act on units, and are no part of any chart -->
 <div class="toolbar">
   <div class="group" role="group" aria-label="Structure">
-    <button type="button" id="add" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-add-sub"/></svg>Add subordinate</button>
-    <button type="button" id="sibling"><svg class="icon" aria-hidden="true"><use href="#i-add-sibling"/></svg>Add sibling</button>
-    <button type="button" id="twin" title="A copy of the picked unit and all under it, beside it"><svg class="icon" aria-hidden="true"><use href="#i-duplicate"/></svg>Add twin</button>
-    <button type="button" id="left"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg>Move left</button>
-    <button type="button" id="right"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg>Move right</button>
-    <button type="button" id="cut"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg>Remove</button>
+    <button type="button" id="add" class="primary" title="Add subordinate"><svg class="icon" aria-hidden="true"><use href="#i-add-sub"/></svg>Add subordinate</button>
+    <button type="button" id="sibling" title="Add sibling"><svg class="icon" aria-hidden="true"><use href="#i-add-sibling"/></svg>Add sibling</button>
+    <button type="button" id="twin" title="Duplicate the selected unit and its subordinates"><svg class="icon" aria-hidden="true"><use href="#i-duplicate"/></svg>Duplicate</button>
+    <button type="button" id="left" title="Move left"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg>Move left</button>
+    <button type="button" id="right" title="Move right"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg>Move right</button>
+    <button type="button" id="cut" title="Delete the selected unit and its subordinates"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg>Delete</button>
   </div>
   <div class="group" role="group" aria-label="History">
-    <button type="button" id="undo" title="Ctrl+Z"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
-    <button type="button" id="redo" title="Ctrl+Y"><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg>Redo</button>
+    <button type="button" id="undo" title="Undo (Ctrl+Z)"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
+    <button type="button" id="redo" title="Redo (Ctrl+Y)"><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg>Redo</button>
   </div>
   <div class="group" role="group" aria-label="Style">
-    <button type="button" id="copy-look" title="Its colours and the rest of its dress, kept by this page"><svg class="icon" aria-hidden="true"><use href="#i-copy-style"/></svg>Copy look</button>
-    <button type="button" id="paste-look" title="The look copied, on the picked unit"><svg class="icon" aria-hidden="true"><use href="#i-paste-style"/></svg>Paste look</button>
-    <button type="button" id="dress-under" title="Every unit under the picked one takes its look, once"><svg class="icon" aria-hidden="true"><use href="#i-apply-down"/></svg>Dress all under it alike</button>
-    <button type="button" id="clear-look" title="The picked unit's look back to the defaults"><svg class="icon" aria-hidden="true"><use href="#i-reset-style"/></svg>Clear look</button>
+    <button type="button" id="copy-look" title="Copy the selected unit's colours, rim, hatching, lettering and badge"><svg class="icon" aria-hidden="true"><use href="#i-copy-style"/></svg>Copy style</button>
+    <button type="button" id="paste-look" title="Paste the copied style on the selected unit"><svg class="icon" aria-hidden="true"><use href="#i-paste-style"/></svg>Paste style</button>
+    <button type="button" id="dress-under" title="Give the selected unit's style to every unit under it"><svg class="icon" aria-hidden="true"><use href="#i-apply-down"/></svg>Apply to subordinates</button>
+    <button type="button" id="clear-look" title="Return the selected unit's style to the defaults"><svg class="icon" aria-hidden="true"><use href="#i-reset-style"/></svg>Reset style</button>
   </div>
   <div class="group" role="group" aria-label="Library">
     <button type="button" popovertarget="library"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg>Library</button>
@@ -84,34 +84,34 @@
 </div>
 </div>
 <section id="chart" aria-label="Order of battle chart">
-  <form id="look" class="strip" autocomplete="off" aria-label="Look of the chart">
+  <form id="look" class="strip" autocomplete="off" aria-label="Chart settings">
     <input type="hidden" name="mode" value="">
     <!-- on a phone the settings fold to one row; wider, they lie open -->
     <details class="fold">
       <summary>Chart settings</summary>
       <div class="fold-panel">
-        <label>Look <select name="style"></select></label>
+        <label>Theme <select name="style"></select></label>
         <label>Title <input type="text" name="title" maxlength="48" placeholder="e.g. The March to Hollow Pass" data-g="e.g. Taros Campaign"></label>
         <details class="more">
           <summary>More settings<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
           <div class="fields">
-            <label class="grim-only">Frames <select name="frames"><option value="">Default</option></select></label>
+            <label class="grim-only">Frame shapes <select name="frames"><option value="">Default</option></select></label>
             <label>Lettering <select name="lettering"><option value="">Default</option></select></label>
-            <label>Lines <select name="lines"><option value="">Default</option></select></label>
+            <label>Connecting lines <select name="lines"><option value="">Default</option></select></label>
             <label>Border <select name="border"><option value="">Default</option></select></label>
             <label>Crest <select name="crest"><option value="">Default</option></select></label>
-            <label class="crestown">Crest of your own <input type="text" name="crestown" maxlength="1200" placeholder="cut it on the pad, or a path"></label>
+            <label class="crestown">Custom crest <input type="text" name="crestown" maxlength="1200" placeholder="e.g. M0,0 L40,0 L20,40 Z, or use the drawing pad"></label>
             <label>Seal <select name="seal"><option value="">Default</option></select></label>
-            <label>Display <select name="display"><option value="">Situation: movement, locations and times</option></select></label>
-            <label><span data-g="Classification marking">Marking, head and foot</span> <input type="text" name="marking" maxlength="48" placeholder="e.g. For the High Thane's eyes" data-g="e.g. Vermillion level, or SECRET"></label>
-            <label>Motto under the chart <input type="text" name="footer" maxlength="48" placeholder="e.g. Stone remembers" data-g="e.g. Only in death does duty end"></label>
-            <label><span data-g="Names of the echelons">Names of the sizes of unit</span> <input type="text" name="sizenames" maxlength="120" placeholder="e.g. company=Clan, regiment=Great clan" data-g="e.g. company=Company, regiment=Chapter"></label>
-            <div class="checks"><label><input type="checkbox" name="legend" value="1" checked> Key: the symbols used, and the strength of each formation</label><label><input type="checkbox" name="wrap" value="1"> Long labels on two lines</label></div>
+            <label>Display <select name="display"><option value="">Full situation</option></select></label>
+            <label><span data-g="Classification marking">Header and footer marking</span> <input type="text" name="marking" maxlength="48" placeholder="e.g. For the High Thane's eyes" data-g="e.g. Vermillion level, or SECRET"></label>
+            <label>Motto <input type="text" name="footer" maxlength="48" placeholder="e.g. Stone remembers" data-g="e.g. Only in death does duty end"></label>
+            <label><span data-g="Echelon names">Size names</span> <input type="text" name="sizenames" maxlength="120" placeholder="e.g. company=Clan, regiment=Great clan" data-g="e.g. company=Company, regiment=Chapter"></label>
+            <div class="checks"><label><input type="checkbox" name="legend" value="1" checked> Show the key</label><label><input type="checkbox" name="wrap" value="1"> Wrap long labels</label></div>
           </div>
         </details>
         <!-- no names: these two belong to the screen, not to the chart, so no link or file carries them -->
-        <label class="limit">Max width on the page, px <input type="number" id="wide" min="200" step="50" placeholder="no limit"></label>
-        <label class="limit">Max height on the page, px <input type="number" id="tall" min="200" step="50" placeholder="no limit"></label>
+        <label class="limit">Max width (px) <input type="number" id="wide" min="200" step="50" placeholder="None"></label>
+        <label class="limit">Max height (px) <input type="number" id="tall" min="200" step="50" placeholder="None"></label>
       </div>
     </details>
   </form>
@@ -123,39 +123,99 @@
   <h2>Library</h2>
   <button type="button" class="close" popovertarget="library" popovertargetaction="hide" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
   <div class="library-actions" role="group" aria-label="Reuse">
-    <button type="button" id="keep-unit" class="primary" title="The picked unit and all under it, kept by this browser to add again">Keep this unit</button>
-    <button type="button" id="add-json" title="A unit saved as JSON, with all under it, under the picked unit">Add unit JSON</button>
-    <a id="unit-json" download title="The picked unit and all under it">Save unit JSON</a>
-    <button type="button" id="kept-open" title="A file of kept units, or one unit's, to keep">Open kept units</button>
-    <a id="kept-json" download>Save kept units</a>
+    <button type="button" id="keep-unit" class="primary" title="Save the selected unit and its subordinates in this browser, to reuse in any chart">Save to library</button>
+    <button type="button" id="add-json" title="Add a unit file, with its subordinates, under the selected unit">Insert unit file…</button>
+    <a id="unit-json" download title="Download the selected unit and its subordinates as a file">Save unit as file</a>
+    <button type="button" id="kept-open" title="Add the units of a library file or a unit file to the library">Import library…</button>
+    <a id="kept-json" download title="Download the library as a file">Export library</a>
   </div>
-  <div id="kept-units" class="kept" role="group" aria-label="Kept units"></div>
+  <div id="kept-units" class="kept" role="group" aria-label="Saved units"></div>
 </div>
 <div id="help" class="panel help" popover>
   <button type="button" class="close" popovertarget="help" popovertargetaction="hide" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-  <p data-g="Order-of-battle charts for the Astra Militarum: every regiment, company and attached adept in its place, in NATO field-manual looks or grimdark Imperial ones.">Unit marks cut the Dwarf way: straight strokes only, for kin, Manlings, Elves, Orcs, Goblins and twenty more folk.</p>
-  <h2>How the chart works</h2>
-  <p>Pick a unit in the chart to edit it below. A new subordinate or sibling starts as a copy of the picked unit, placed under it or beside it. A unit is removed or moved with all that is under it; the top unit stays and has no siblings. The chart is saved at the top unit's export size, and Save chart PNG paints it four times as fine, or as fine as the browser can paint so large a picture: a large chart takes a few seconds, while the button is dimmed. A chart holds 500 units at most.</p>
-  <p>On the page the chart has the whole width of the window, and is drawn at half size where there is room. Max width and Max height, in pixels, hold it to less: it is drawn smaller to fit, down to a quarter size, and past that it scrolls. A limit takes hold when Enter is pressed or its field is left. This browser keeps the two limits; they are no part of the chart, of its link or of a saved file.</p>
-  <p>Save chart JSON writes the whole chart, its look included, as a file to edit and to share. Each unit lists the units under it as its subordinates, and its other fields carry the names and values the form uses. Open chart JSON opens such a file in the mode it names, in place of the chart here; Back in the browser brings the chart before it back. The examples at the top of the page open the same way, and each one's JSON link saves it as such a file.</p>
-  <p>Each unit stands to the unit above it as one of its own (organic), attached to it (from elsewhere, under its command), in support of it (under its own command) or detached from it (its own, serving elsewhere), and each has a line of its own, which the key names. A unit with units attached to it is marked reinforced (+), one with units detached from it reduced (-); losses are a status instead, understrength.</p>
-  <p>A strength is drawn with what it counts: <span data-g="531 PERS, personnel">1,250 STRONG</span>. Leave it blank on a formation and the chart adds it up: what <span data-g="its HQ holds">its own command holds</span>, as the two fields for that say, and all that the units under its command hold, its own and attached ones of its standing, but not those in support or detached. Equipment written with numbers, <span data-g="3 Leman Russ">3 war engines</span>, adds up the same way. A figure that is given but does not add up is listed under the chart, and so are units alike in folk, type and <span data-g="equipment">wargear</span> that wear different marks in their frames: the mark above the icon shows the arms the <span data-g="equipment">wargear</span> names, and for a unit with vehicles or mounts the mark below shows how it moves. A unit wearing a device of its own counts as a type of its own, and a colour picked for a unit that stands too close to what lies under it to be read is listed as well.</p>
-  <p>Display: Organisational leaves out each unit's direction of movement, location and time, as an order of battle is printed; Names and strengths only leaves out every other label as well, and Situation without notes only the notes. The key shows every symbol the chart uses, and the strength of every formation, in the clear ground at the chart's foot.</p>
-  <p>Make it your own, at the foot of the form, gives the picked unit a look no other has. Its colours: a second colour and the field divided between the two, halved, quartered, a bend, a stripe, a bar or the top third; the icon and the marks inside the frame in a colour of their own, while all that stands on the paper keeps the mark's ink; a heavy or a double rim; and hatching, which tells units apart where a look prints in black and white. A name for what its colours stand for, <span data-g="2nd Company">Clan Ironhand</span>, is for the key. In a look drawn in outlines, its custom colour is the colour the mark is drawn in.</p>
-  <p>Its words: text in the slot above or below the icon where no mark is picked, <span data-g="a company's number">a clan's rune or number</span>; its <span data-g="echelon">size</span> written out in place of its marks; a motto and <span data-g="its battle honours">its deeds</span> on two more rows under the labels on the right; and a lettering of its own. <span data-g="Names of the echelons">Names of the sizes of unit</span>, in the chart's look, call each <span data-g="echelon">size</span> as the chart's own setting does, <span data-g="company=Company, regiment=Chapter">company=Clan, regiment=Great clan</span>, in the key and in the name a saved mark is given. Long labels on two lines draws every label of the chart smaller and breaks a long one in two, which makes a wide chart narrower. When a unit uses any of these rows, the key adds Reading a mark: a mark with the name of each field where it stands.</p>
-  <p>Its heraldry: a device of its own worn as its icon, in place of the unit type, or as a badge beside its frame, under the labels on the right, as a regiment's badge is worn by each of its units; and Your own under Crest, the chart's own crest. A device is cut on the drawing pad, a point at each click, a click on the first point closing a shape, which fills it; or pasted as the path of an SVG, its curves cut into straight runs; or traced from the dark shapes of a picture. It is written into its field as a path of straight lines, so the chart's link and files carry it as they carry any field. Wear a picture puts a picture there as it is, shrunk to 160 pixels: it lives in the chart's JSON file and in this browser, and a link opened in another browser shows the unit type's icon in its place, and no badge or crest. Honours are a row of up to ten <span data-g="stars, skulls or notches">stars, runes or notches</span> over the <span data-g="echelon">size</span> marks, and a tick turns the icon to face the other way, for two wings that face one another.</p>
-  <p>To use it all again: Copy look and Paste look carry a unit's colours, rim, hatching, lettering and badge to another unit, Dress all under it alike gives its look to every unit under it, once, and Clear look puts it back as the form starts. Add twin adds a copy of the picked unit and all under it beside it. Save unit JSON saves the picked unit and all under it as a file, and Add unit JSON adds a file's unit under the picked one. Keep this unit keeps it, with all under it, in this browser, a tile to add under any unit of a chart in its mode, and Keep this mark, on the pad, keeps a device or a picture to wear again; Save kept units and Open kept units take the kept units to another browser. Undo and Redo, or Ctrl+Z and Ctrl+Y, walk through the chart's last 50 changes.</p>
-  <p class="grim-only">The look dresses the whole chart. NATO looks shape each frame by standing (friend, hostile, neutral, unknown), as on a real staff map; the Imperial looks shape it by service. Commissars, priests and Navy liaisons are attached to the unit they serve; Enginseers, who answer to the Mechanicus, are in support.</p>
-  <p class="grim-only">On a regimental chart an officer leads every formation: under the Colonel stand the headquarters, its staff hung beneath it, and battalions under Majors, with companies under Captains and platoons under Lieutenants. A specialist company, such as repair and recovery, may answer to the regiment itself. Squads, led by Sergeants, lie below such a chart. Where casualties leave one officer in two posts, name the officer at both, as the Cadian example does. The headquarters staff marks the headquarters alone, which carries the echelon of the formation it commands; a Major's or a Captain's own tank and crew are held by the HQ of the battalion or company.</p>
+  <h2>Help</h2>
+  <p data-g="Draw order-of-battle charts for the Imperial Guard and Space Marines, in NATO or Imperial themes.">Draw order-of-battle charts for Dwarfs, Manlings, Elves, Orcs, Goblins and twenty more fantasy folk.</p>
+  <h3>Build a chart</h3>
+  <ul>
+    <li>Select a unit in the chart to edit it in the form below.</li>
+    <li>Add subordinate and Add sibling start from a copy of the selected unit.</li>
+    <li>Duplicate copies a unit together with its subordinates.</li>
+    <li>Move and Delete act on a unit and its subordinates. The top unit stays where it is.</li>
+  </ul>
+  <h3>Edit a unit</h3>
+  <ul>
+    <li>Relationship to the unit above is organic, attached, in support or detached. Each has its own connecting line.</li>
+    <li>A unit with units attached is marked reinforced (+), and one with units detached reduced (-).</li>
+    <li>Losses are a status, such as understrength.</li>
+  </ul>
+  <h3>Strength and totals</h3>
+  <ul>
+    <li>Leave <span data-g="Strength">Head count</span> blank on a formation and the chart totals it for you.</li>
+    <li>The total adds what is <span data-g="held by its HQ">held by its own command</span> to its units. Attached units count. Supporting and detached units don't.</li>
+    <li>A strength is drawn with what it counts, such as <span data-g="531 PERS">1,250 STRONG</span>.</li>
+    <li><span data-g="Equipment">Wargear</span> written with numbers, such as "<span data-g="3 Leman Russ">3 war engines</span>", is totalled the same way.</li>
+    <li>A figure you entered that doesn't match the total is listed under the chart.</li>
+    <li>So are similar units whose modifiers differ, and colours too close to their background to read.</li>
+  </ul>
+  <h3>Chart settings</h3>
+  <ul>
+    <li>Theme sets the paper, ink, frames and lines of the whole chart. More settings changes parts of it.</li>
+    <li>Organisational display hides each unit's direction, location and time, as a printed order of battle does.</li>
+    <li><span data-g="Echelon names">Size names</span> renames sizes in the key, such as <span data-g="company=Company, regiment=Chapter">company=Clan, regiment=Great clan</span>.</li>
+    <li>Max width and Max height shrink the chart on screen, down to a quarter size. Past that, it scrolls.</li>
+    <li>They apply when you press Enter or leave the field. This browser keeps them, but the chart doesn't.</li>
+  </ul>
+  <h3>Customise a unit</h3>
+  <ul>
+    <li>Customise, at the end of the form, gives the selected unit its own colours, text, icon and badge.</li>
+    <li>Hatching tells units apart in black-and-white themes.</li>
+    <li>Draw an icon, badge or crest on the drawing pad, paste an SVG path or trace an image.</li>
+    <li>Use an image adds an image, scaled down to 160 pixels. Links don't carry images, so share the chart file instead.</li>
+  </ul>
+  <h3>Reuse</h3>
+  <ul>
+    <li>Copy style and Paste style carry colours, rim, hatching, lettering and badge to another unit.</li>
+    <li>Apply to subordinates gives the selected unit's style to every unit under it.</li>
+    <li>Save to library stores a unit and its subordinates in this browser, to add to any chart.</li>
+    <li>Export library and Import library… move your library to another browser.</li>
+  </ul>
+  <h3>Save, share and export</h3>
+  <ul>
+    <li>Your chart is saved in the page address as you work. Bookmark or share the link to keep it.</li>
+    <li>Save chart downloads a chart file to edit or share. Open… opens one in place of this chart.</li>
+    <li>Your browser's Back button returns to the chart before.</li>
+    <li>Export SVG and Export PNG save the whole chart. Symbol SVG and Symbol PNG save the selected unit.</li>
+    <li>A chart exports at its top unit's export size. PNG is four times as fine.</li>
+  </ul>
+  <h3>Keyboard</h3>
+  <ul>
+    <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes and <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes, up to 50 changes. On a Mac, use <kbd>⌘</kbd>.</li>
+    <li>In the chart, the arrow keys move between units.</li>
+    <li>On the drawing pad, <kbd>Enter</kbd> ends a line.</li>
+  </ul>
+  <h3 class="grim-only">Conventions</h3>
+  <ul class="grim-only">
+    <li>NATO themes shape each frame by affiliation, as on a real staff map. Imperial themes shape it by service.</li>
+    <li>Commissars, priests and Navy liaisons are attached to the unit they serve.</li>
+    <li>Enginseers answer to the Mechanicus, so they are in support.</li>
+    <li>On a regimental chart an officer leads every formation. The headquarters and its staff go under the Colonel.</li>
+    <li>Battalions go under Majors, companies under Captains and platoons under Lieutenants.</li>
+    <li>A specialist company, such as repair and recovery, may answer to the regiment itself.</li>
+    <li>Squads, led by Sergeants, go below such a chart.</li>
+    <li>Where casualties leave one officer in two posts, name the officer at both, as the Cadian example does.</li>
+    <li>Only the headquarters gets Headquarters (staff). It takes the echelon of the formation it commands.</li>
+    <li>A Major's or Captain's own tank and crew belong to the HQ of their battalion or company.</li>
+  </ul>
+  <p>More in the <a href="https://github.com/VassilisMythodes/OrderOfBattle#readme">README</a>.</p>
 </div>
 <main>
   <aside>
-    <div id="preview"><noscript>This page draws with WebAssembly and needs JavaScript switched on.</noscript></div>
-    <div class="preview-actions" role="group" aria-label="Export">
-      <a id="svg" class="primary" download><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Save SVG</a>
-      <button type="button" id="png" class="save"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Save PNG</button>
+    <div id="preview"><noscript>This app needs JavaScript and WebAssembly to draw charts.</noscript></div>
+    <div class="preview-actions" role="group" aria-label="Export symbol">
+      <a id="svg" class="primary" download title="Export the selected unit's symbol as SVG"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Symbol SVG</a>
+      <button type="button" id="png" class="save" title="Export the selected unit's symbol as PNG"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Symbol PNG</button>
     </div>
-    <p class="note">The address bar always holds this exact mark, and the whole chart with it: bookmark it or share it to keep it. Reset starts both afresh.</p>
+    <p class="note">Your chart is saved in the page address as you work. Bookmark or share the link to keep it.</p>
   </aside>
 
   <form id="mark" autocomplete="off">
@@ -172,12 +232,13 @@
       </fieldset>
 
       <label><span data-g="Affiliation">Standing</span> <select name="standing"></select></label>
-      <label><span data-g="Echelon">Size of unit</span> <select name="size"><option value="">Unspecified</option></select></label>
-      <label><span data-g="Equipment (mark above)">Arms (mark above)</span> <select name="mod1"><option value="">None</option></select></label>
-      <label><span data-g="Quality or mobility (mark below)">Quality (mark below)</span> <select name="mod2"><option value="">None</option></select></label>
-      <label>Inscription (replaces the icon) <input type="text" name="inscription" maxlength="8" placeholder="e.g. IRON" data-g="e.g. HQ"></label>
-      <label>Stack (several alike)
+      <label><span data-g="Echelon">Size</span> <select name="size"><option value="">Unspecified</option></select></label>
+      <label><span data-g="Equipment, above the icon">Arms, above the icon</span> <select name="mod1"><option value="">None</option></select></label>
+      <label><span data-g="Mobility or quality, below the icon">Quality, below the icon</span> <select name="mod2"><option value="">None</option></select></label>
+      <label>Inscription <input type="text" name="inscription" maxlength="8" placeholder="e.g. IRON" data-g="e.g. HQ"> <small class="hint">Up to 8 letters, in place of the icon.</small></label>
+      <label>Stack
         <select name="stack"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        <small class="hint">2 to 4 frames, for identical units.</small>
       </label>
       <label>Status <select name="status"></select></label>
 
@@ -190,30 +251,31 @@
 
     <section class="part">
       <h2>Organisation</h2>
-      <label>Relation to the unit above <select name="relation"><option value="">Organic: its own</option></select></label>
-      <label>Reinforced or reduced, besides units attached or detached <select name="adjust"><option value="">Not applicable</option></select></label>
+      <label>Relationship to the unit above <select name="relation"><option value="">Organic: its own</option></select></label>
+      <label>Reinforced or reduced <select name="adjust"><option value="">Not applicable</option></select> <small class="hint">Adds to what attached and detached units already show.</small></label>
     </section>
 
     <section class="part">
-      <h2>Labels around the mark</h2>
+      <h2>Labels</h2>
       <label><span data-g="Designation">Unit name</span> <input type="text" name="name" maxlength="48" placeholder="e.g. Ironguard" data-g="e.g. Cadian 8th"></label>
-      <label><span data-g="Parent formation">Throng or host it serves</span> <input type="text" name="throng" maxlength="48" placeholder="e.g. 3rd Throng" data-g="e.g. 4621st Army"></label>
+      <label><span data-g="Parent formation">Parent throng or host</span> <input type="text" name="throng" maxlength="48" placeholder="e.g. 3rd Throng" data-g="e.g. 4621st Army"></label>
       <label><span data-g="Commanding officer">Commander</span> <input type="text" name="commander" maxlength="48"></label>
       <label><span data-g="Equipment">Wargear</span> <input type="text" name="wargear" maxlength="48" placeholder="e.g. 3 war engines, axes" data-g="e.g. 3 Leman Russ"></label>
       <label>Notes <input type="text" name="notes" maxlength="48"></label>
       <label>Location <input type="text" name="location" maxlength="48"></label>
       <label><span data-g="Last report">Last sighted</span> <input type="text" name="sighted" maxlength="48"></label>
-      <label><span data-g="Strength, personnel">Head count</span> <input type="text" name="count" maxlength="12" inputmode="numeric" placeholder="e.g. 250, or blank to add up" data-g="e.g. 3,000, or blank to add up"></label>
-      <label><span data-g="Direction of movement, degrees">Direction of march, degrees</span> <input type="number" name="direction" min="0" max="359" step="5" placeholder="0 is north"></label>
+      <label><span data-g="Strength, personnel">Head count</span> <input type="text" name="count" maxlength="12" inputmode="numeric" placeholder="e.g. 250" data-g="e.g. 3,000"> <small class="hint">Leave blank on a formation to total its units.</small></label>
+      <label><span data-g="Direction of movement (°)">Direction of march (°)</span> <input type="number" name="direction" min="0" max="359" step="5" placeholder="0 = north"></label>
       <div class="wide checks">
         <label><input type="checkbox" name="labels" value="1" checked> Show labels</label>
       </div>
     </section>
 
     <section class="part">
-      <h2 data-g="Held by its HQ: a formation's own, in no unit under it">Held by its own command: a formation's own, in no unit under it</h2>
+      <h2 data-g="Held by its HQ">Held by its own command</h2>
+      <small class="hint wide">People and equipment of the formation itself, in none of its units.</small>
       <label><span data-g="Personnel">Head count</span> <input type="text" name="hqcount" maxlength="12" inputmode="numeric" placeholder="e.g. 5"></label>
-      <label><span data-g="Equipment, in numbers">Wargear, in numbers</span> <input type="text" name="hqkit" maxlength="40" placeholder="e.g. 1 war altar" data-g="e.g. 1 Leman Russ"></label>
+      <label><span data-g="Equipment with numbers">Wargear with numbers</span> <input type="text" name="hqkit" maxlength="40" placeholder="e.g. 1 war altar" data-g="e.g. 1 Leman Russ"></label>
     </section>
 
     <section class="part">
@@ -223,68 +285,69 @@
     </section>
 
     <section class="part">
-      <h2>Make it your own</h2>
-      <details id="own-colours"><summary>Colours: livery, charge and rim</summary>
+      <h2>Customise</h2>
+      <details id="own-colours"><summary>Colours</summary>
         <div class="grid">
-          <label><span data-g="Icon and markings drawn in">Icon and marks drawn in</span> <select name="charge"><option value="">The mark's own ink</option></select></label>
-          <label class="charge">Their colour <input type="color" name="chargecolour" value="#f4ecd8" list="colours"></label>
+          <label>Icon colour <select name="charge"><option value="">Same as the outline</option></select></label>
+          <label class="charge">Custom icon colour <input type="color" name="chargecolour" value="#f4ecd8" list="colours"></label>
           <label>Rim <select name="rim"><option value="">Plain line</option></select></label>
           <label>Hatching <select name="hatch"><option value="">None</option></select></label>
           <label class="livery">Second colour <input type="color" name="colour2" value="#e0b83c" list="colours"></label>
-          <label>What its colours stand for <input type="text" name="colourname" maxlength="24" placeholder="e.g. Clan Ironhand" data-g="e.g. 2nd Company"></label>
+          <label>Colour name, for the key <input type="text" name="colourname" maxlength="24" placeholder="e.g. Clan Ironhand" data-g="e.g. 2nd Company"></label>
         </div>
         <fieldset>
-          <legend>Livery: the field divided, the part marked out in the second colour</legend>
+          <legend>Livery</legend>
+          <small class="hint">Divides the fill. The marked part takes the second colour.</small>
           <div id="livery" class="tiles"><label><input type="radio" name="livery" value="" checked><span class="none" aria-hidden="true">&mdash;</span><span>None</span></label></div>
         </fieldset>
         <!-- the colours the chart already wears, offered again by every colour well: the page fills it at each draw -->
         <datalist id="colours"></datalist>
       </details>
-      <details id="own-words"><summary>Words: its own number, echelon, motto and lettering</summary>
+      <details id="own-words"><summary>Text</summary>
         <div class="grid">
-          <label>Above the icon, where no mark is <input type="text" name="tag1" maxlength="4" placeholder="e.g. IX" data-g="e.g. 2"></label>
-          <label>Below the icon, where no mark is <input type="text" name="tag2" maxlength="4" placeholder="e.g. 3"></label>
-          <label><span data-g="Echelon written out, in place of its marks">Size written out, in place of its marks</span> <input type="text" name="sizetext" maxlength="6" placeholder="e.g. CLAN" data-g="e.g. COY"></label>
-          <label>Motto, under the labels <input type="text" name="motto" maxlength="40" placeholder="e.g. Stone remembers" data-g="e.g. Death before dishonour"></label>
-          <label><span data-g="Battle honours, under the motto">Deeds, under the motto</span> <input type="text" name="deeds" maxlength="40" placeholder="e.g. Hollow Pass, the Black Ford" data-g="e.g. Tanith, Hive Tarsis"></label>
-          <label>Its lettering <select name="hand"><option value="">The chart's</option></select></label>
+          <label>Text above the icon <input type="text" name="tag1" maxlength="4" placeholder="e.g. IX" data-g="e.g. 2"> <small class="hint">Shown where no modifier is set.</small></label>
+          <label>Text below the icon <input type="text" name="tag2" maxlength="4" placeholder="e.g. 3"> <small class="hint">Shown where no modifier is set.</small></label>
+          <label><span data-g="Echelon as text">Size as text</span> <input type="text" name="sizetext" maxlength="6" placeholder="e.g. CLAN" data-g="e.g. COY"></label>
+          <label>Motto <input type="text" name="motto" maxlength="40" placeholder="e.g. Stone remembers" data-g="e.g. Death before dishonour"></label>
+          <label><span data-g="Battle honours">Deeds</span> <input type="text" name="deeds" maxlength="40" placeholder="e.g. Hollow Pass, the Black Ford" data-g="e.g. Tanith, Hive Tarsis"></label>
+          <label>Lettering <select name="hand"><option value="">Same as the chart</option></select></label>
         </div>
       </details>
-      <details id="own-heraldry"><summary>Heraldry: its own icon, badge and honours</summary>
+      <details id="own-heraldry"><summary>Icon, badge and honours</summary>
         <div class="grid">
-          <label>Its own icon, in place of the unit type <input type="text" name="emblem" maxlength="1200" placeholder="e.g. M0,0 L40,20 L0,40 Z, or cut on the pad"></label>
-          <label>What its icon shows <input type="text" name="emblemname" maxlength="24" placeholder="e.g. The Ironhand" data-g="e.g. Regimental crest"></label>
-          <label>Its badge, beside the frame <input type="text" name="badge" maxlength="1200" placeholder="e.g. M0,0 L40,0 L20,40 Z, or cut on the pad"></label>
-          <label>What its badge is <input type="text" name="badgename" maxlength="24" placeholder="e.g. Clan Ironhand" data-g="e.g. Cadian 8th"></label>
-          <label><span data-g="Honours, over the echelon marks">Honours, over the size marks</span> <input type="number" name="pips" min="0" max="10" step="1" placeholder="0"></label>
-          <label>Each honour drawn as <select name="pip"></select></label>
+          <label>Custom icon <input type="text" name="emblem" maxlength="1200" placeholder="e.g. M0,0 L40,20 L0,40 Z, or use the drawing pad"></label>
+          <label>Icon name, for the key <input type="text" name="emblemname" maxlength="24" placeholder="e.g. The Ironhand" data-g="e.g. Regimental crest"></label>
+          <label>Badge <input type="text" name="badge" maxlength="1200" placeholder="e.g. M0,0 L40,0 L20,40 Z, or use the drawing pad"></label>
+          <label>Badge name, for the key <input type="text" name="badgename" maxlength="24" placeholder="e.g. Clan Ironhand" data-g="e.g. Cadian 8th"></label>
+          <label>Honours (0 to 10) <input type="number" name="pips" min="0" max="10" step="1" placeholder="0"></label>
+          <label>Honour shape <select name="pip"></select></label>
         </div>
-        <div class="checks"><label><input type="checkbox" name="mirror" value="1"> Its icon turned to face the other way</label></div>
+        <div class="checks"><label><input type="checkbox" name="mirror" value="1"> Mirror the icon</label></div>
       </details>
-      <details id="own-pad"><summary>Drawing pad: cut a mark of your own</summary>
+      <details id="own-pad"><summary>Draw an icon, badge or crest</summary>
         <!-- no names, and each tied by form= to this details, which is no form: so no chart, link or file carries them, and picking a unit does not reset them -->
         <div class="grid">
-          <label>Where it goes <select id="own-pad-to" form="own-pad"><option value="emblem">Its icon</option><option value="badge">Its badge, beside the frame</option><option value="crestown">The chart's crest</option></select></label>
+          <label>Use the drawing as <select id="own-pad-to" form="own-pad"><option value="emblem">Unit icon</option><option value="badge">Unit badge</option><option value="crestown">Chart crest</option></select></label>
         </div>
-        <div id="own-pad-grid" tabindex="0" aria-label="Drawing pad: click to add a point, Enter ends a line"></div>
-        <p class="note">A click adds a point. A click on the first point closes the shape, which fills it; a click on the last point, or Enter, ends a line. Each point is worn at once, where the choice above says.</p>
+        <div id="own-pad-grid" tabindex="0" aria-label="Drawing pad. Click to add a point. Press Enter to end a line."></div>
+        <p class="note">Click to add points. Click the first point to close and fill a shape. Click the last point, or press Enter, to end a line. The drawing is applied as you go.</p>
         <div class="pad-actions">
           <button type="button" id="own-pad-undo" form="own-pad">Undo point</button>
           <button type="button" id="own-pad-clear" form="own-pad">Clear</button>
-          <button type="button" id="own-pad-picture" form="own-pad" title="A PNG, JPEG or WebP picture, shrunk to 160 pixels"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Wear a picture</button>
-          <button type="button" id="own-pad-trace" form="own-pad" title="Its dark shapes on a light ground, traced into strokes"><svg class="icon" aria-hidden="true"><use href="#i-trace"/></svg>Trace a picture</button>
-          <button type="button" id="own-pad-keep" form="own-pad" class="primary" title="What the choice above holds now, kept by this browser to wear again">Keep this mark</button>
-          <div id="own-pad-marks" class="kept" role="group" aria-label="Kept marks"></div>
+          <button type="button" id="own-pad-picture" form="own-pad" title="A PNG, JPEG or WebP image, scaled down to 160 pixels"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Use an image…</button>
+          <button type="button" id="own-pad-trace" form="own-pad" title="Turn the dark shapes of an image on a light background into lines"><svg class="icon" aria-hidden="true"><use href="#i-trace"/></svg>Trace an image…</button>
+          <button type="button" id="own-pad-keep" form="own-pad" class="primary" title="Save the current drawing in this browser, to reuse on any unit">Save to library</button>
+          <div id="own-pad-marks" class="kept" role="group" aria-label="Saved drawings"></div>
         </div>
         <input type="file" id="own-pad-file" form="own-pad" accept="image/png,image/jpeg,image/webp" hidden>
-        <label class="pad-paste">Paste an SVG path, the d of a path <textarea id="own-pad-paste" form="own-pad" rows="3" placeholder="e.g. M10 10 h50 v30 C 40 50, 20 50, 10 40 z"></textarea></label>
-        <div class="pad-actions"><button type="button" id="own-pad-import" form="own-pad">Wear the path</button></div>
+        <label class="pad-paste">SVG path data <textarea id="own-pad-paste" form="own-pad" rows="3" placeholder="e.g. M10 10 h50 v30 C 40 50, 20 50, 10 40 z"></textarea></label>
+        <div class="pad-actions"><button type="button" id="own-pad-import" form="own-pad">Use this path</button></div>
       </details>
     </section>
 
     <section class="part">
       <h2>Export</h2>
-      <label>Export size, percent <input type="number" name="scale" value="100" min="10" max="800" step="10"></label>
+      <label>Export size (%) <input type="number" name="scale" value="100" min="10" max="800" step="10"> <small class="hint">A chart exports at its top unit's size.</small></label>
     </section>
   </form>
 </main>
