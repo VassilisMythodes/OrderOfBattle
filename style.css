@@ -180,6 +180,8 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 #checks li + li { margin-top: var(--s-1); }
 
 /* ---- editor ---- */
+/* a hint under a field: what it needs said, smaller and fainter than its label */
+.hint { display: block; color: var(--ink-3); font-size: var(--t-1); font-weight: var(--w-1); line-height: var(--lh-tight); }
 #preview { display: flex; height: var(--preview-h); padding: var(--s-4); background: var(--paper); color: var(--paper-ink); outline: var(--line) solid var(--sheet-edge); outline-offset: calc(-1 * var(--line)); }
 #preview svg { width: 100%; height: 100%; }
 .preview-actions, .pad-actions, .library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
