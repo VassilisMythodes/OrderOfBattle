@@ -84,6 +84,9 @@ form:not(:has(select[name=fill] option[value=custom]:checked)) .custom { display
 /* so do the charge's colour while the icon has a colour of its own, and the second colour while a livery is picked */
 form:not(:has(select[name=charge] option[value=custom]:checked)) .charge { display: none; }
 form:not(:has(#livery input:not([value=""]):checked)) .livery { display: none; }
+/* and the chart's own crest while the Crest list says Your own */
+form:not(:has(select[name=crest] option[value=own]:checked)) .crestown { display: none; }
+#own-heraldry > * + * { margin-top: 14px; }
 #own-colours > * + * { margin-top: 14px; }
 /* the drawing pad: the icon's box on the mark's paper, a point at every step of its grid */
 #own-pad > * + * { margin-top: 14px; }
@@ -142,6 +145,7 @@ html:not(.grim) .grim-only { display: none; }
     <label>Lines <select name="lines"><option value="">Default</option></select></label>
     <label>Border <select name="border"><option value="">Default</option></select></label>
     <label>Crest <select name="crest"><option value="">Default</option></select></label>
+    <label class="crestown">Crest of your own <input type="text" name="crestown" maxlength="1200" placeholder="cut it on the pad, or a path"></label>
     <label>Seal <select name="seal"><option value="">Default</option></select></label>
     <label>Display <select name="display"><option value="">Situation: movement, locations and times</option></select></label>
     <label>Title <input type="text" name="title" maxlength="48" placeholder="e.g. The March to Hollow Pass" data-g="e.g. Taros Campaign"></label>
@@ -297,7 +301,17 @@ html:not(.grim) .grim-only { display: none; }
           <label>Its lettering <select name="hand"><option value="">The chart's</option></select></label>
         </div>
       </details>
-      <details id="own-heraldry"><summary>Heraldry: its own icon, badge and honours</summary></details>
+      <details id="own-heraldry"><summary>Heraldry: its own icon, badge and honours</summary>
+        <div class="grid">
+          <label>Its own icon, in place of the unit type <input type="text" name="emblem" maxlength="1200" placeholder="e.g. M0,0 L40,20 L0,40 Z, or cut on the pad"></label>
+          <label>What its icon shows <input type="text" name="emblemname" maxlength="24" placeholder="e.g. The Ironhand" data-g="e.g. Regimental crest"></label>
+          <label>Its badge, beside the frame <input type="text" name="badge" maxlength="1200" placeholder="e.g. M0,0 L40,0 L20,40 Z, or cut on the pad"></label>
+          <label>What its badge is <input type="text" name="badgename" maxlength="24" placeholder="e.g. Clan Ironhand" data-g="e.g. Cadian 8th"></label>
+          <label><span data-g="Honours, over the echelon marks">Honours, over the size marks</span> <input type="number" name="pips" min="0" max="10" step="1" placeholder="0"></label>
+          <label>Each honour drawn as <select name="pip"></select></label>
+        </div>
+        <div class="checks"><label><input type="checkbox" name="mirror" value="1"> Its icon turned to face the other way</label></div>
+      </details>
       <details id="own-pad"><summary>Drawing pad: cut a mark of your own</summary>
         <!-- no names, and each tied by form= to this details, which is no form: so no chart, link or file carries them, and picking a unit does not reset them -->
         <div class="grid">
