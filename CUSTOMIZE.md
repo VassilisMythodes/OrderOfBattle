@@ -671,7 +671,12 @@ row, dark shapes on a light ground, traced into a device that fits a field, or w
 - Learnt in waves 2 and 3: G1 counts 23 tests and takes about 40 s, most of it `layout_holds`. A pad's
   controls carry `form="own-pad"`, the id of something that is no form, which keeps them out of every
   form and out of `fill`'s reset (T12). `Canvas::device` draws every device and picture.
-- [ ] Wave 4: K Key, checks, examples, words
-- [ ] G5 and G6 in Chrome and Firefox
-- [ ] Optional lanes, as the user decided: L, P
-- [ ] The user asked about merging to `main` and pushing
+- [x] Wave 4: K, run as two lanes side by side: K1, the key and the checks (b17cb6c with its second
+  round), and K2, the two new examples, the README and the page's words (f7ce88e); reviewed, with
+  fixes in 1030eb8 and c2e3b5c
+- [x] G5 and G6 in Chrome 159 and Firefox 162, headless, on a release build from `trunk build
+  --release --public-url ./`: 58 checks each, all passing, nothing from the app in either console
+- [x] Optional lanes, as the user decided: P built in wave 3; L not run
+- [x] The user asked about merging to `main` and pushing (2026-12-19)
+- At the end: G1 counts 26 tests and 6 ignored, about 40 s. T9's widths gain the Muster of Emberdeep,
+  4373, and Halvardine 61st Rifles, 3673.
