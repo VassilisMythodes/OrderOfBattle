@@ -3,8 +3,9 @@
   color-scheme: light dark;
   --desk:    #e4e5e7;   /* behind the sheet */
   --surface: #f6f6f7;   /* bars, panels, the page */
-  --field:   #ffffff;   /* inputs */
+  --field:   #ffffff;   /* inputs, library cards */
   --hover:   #e9eaec;   /* a quiet control or a tile under the pointer */
+  --press:   #dcdee1;   /* a quiet control held down */
   --ink:     #1b1d21;   /* text, the primary button */
   --ink-hover: #3a3e46;
   --on-ink:  #f6f6f7;   /* text on the primary button */
@@ -17,7 +18,8 @@
   --warn-ink: #7a4d00;  --warn-bg: #fff4d6;   /* the checks; semantic, not the accent */
   --paper:   #e8e8e5;   /* the pad's ground, the same in both themes (T11) */
   --paper-ink: #141414;   /* what is drawn on --paper: the preview's text, as the pad's own ink */
-  --sheet-edge: #a3a7ae;   /* round the chart and the preview: a white paper on the desk still has an edge */
+  --sheet-edge: #878c96;   /* round the chart and the preview: 3.4 to 1 on a white paper, 5.6 on the darkest */
+  --thumb-ground: transparent;   /* under a tile's picture: the marks are drawn in dark ink, so the dark theme lays paper under them */
   /* on the chart's own paper, which is the look's and not the theme's: one magenta for both themes */
   --pick: #d4207f;  --pick-veil: rgb(212 32 127 / .10);
   --ring-1: #ffffff;  --ring-2: #000000;   /* the keyboard's ring in the chart: white over black, seen on any paper */
@@ -34,191 +36,282 @@
   --h-small: 28px;  /* the buttons on a library card */
   --r: 2px;         /* corners; the chamfer is --cut */
   --cut: 6px;
-  --line: 1px;  --underline: 3px;  --stripe: 3px;  --ring: 2px;  --chev: 6px;  --chev-line: 1.5px;
+  --line: 1px;  --stripe: 3px;  --ring: 2px;  --chev: 6px;  --chev-line: 1.5px;
   --shadow: 0 1px 2px rgb(0 0 0 / .10), 0 2px 6px rgb(0 0 0 / .08);   /* the chart's sheet: small, rule 9 */
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / .08), 0 8px 24px rgb(0 0 0 / .12);   /* menus and panels, which hold no chart */
   --band: 100vmax;  /* how far the desk reaches each side of the sheet */
   --ease: 120ms ease-out;   /* colour and opacity only, and the chevron's turn */
   --page: 1160px;  --gutter: 20px;  --col: 220px;  --aside: 340px;  --aside-min: 260px;
   --bar-h: calc(var(--h) + var(--s-4));  --tool-h: calc(var(--h) + var(--s-2));  --icon: 20px;   /* the app bar, the toolbar, an icon */
   --logo: 24px;  --wordmark: 18px;  --wordmark-40k: 20px;   /* the logo's height, and each mode's wordmark in the app bar */
-  --tile: 96px;  --thumb-w: 62px;  --thumb-h: 46px;  --card: 150px;  --preview-h: 260px;  --pad-w: 456px;  --measure: 65ch;
+  --tile: 96px;  --thumb-w: 62px;  --thumb-h: 46px;  --card: 150px;  --preview-h: 260px;  --preview-sm: 112px;  --pad-w: 456px;  --measure: 65ch;
+  --field-w: 240px;  --limit-w: 96px;   /* Theme and Title in the settings strip; a Max width or height */
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --desk: #17181a;  --surface: #1f2023;  --field: #121315;  --hover: #2a2c30;
+    --desk: #17181a;  --surface: #1f2023;  --field: #121315;  --hover: #2a2c30;  --press: #34363b;
     --ink: #e8e9ec;  --ink-hover: #ffffff;  --on-ink: #17181a;  --ink-2: #a9adb6;  --ink-3: #858a94;
     --rule: #2e3034;  --edge: #6b707a;  --signal: #f06ba8;  --signal-tint: #5a2540;
     --warn-ink: #ffd27a;  --warn-bg: #3a2c08;
-    --sheet-edge: #4a4d54;
+    --sheet-edge: #6b707a;  --thumb-ground: var(--paper);
     --shadow: 0 1px 2px rgb(0 0 0 / .40), 0 2px 6px rgb(0 0 0 / .30);
+    --shadow-pop: 0 1px 2px rgb(0 0 0 / .40), 0 8px 24px rgb(0 0 0 / .45);
   }
 }
-@media (pointer: coarse) { :root { --h: 44px; --h-row: 44px; --h-small: 36px; } }
+@media (pointer: coarse) { :root { --h: 44px; --h-row: 44px; --h-small: 44px; } }
 @media (prefers-reduced-motion: reduce) { :root { --ease: 0s; } }
 
 /* ---- base ---- */
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
-h1 { margin: 0; font-size: 15px; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.note, .help, #checks { margin: 12px 0 0; color: var(--ink-2); font-size: 12px; }
-.help p { max-width: 96ch; margin: 8px 0 0; }
+html { scrollbar-color: var(--edge) var(--surface); }
+body { margin: 0; background: var(--surface); color: var(--ink); font: var(--w-1) var(--t-3)/var(--lh) var(--font); }
+h1, h2 { margin: 0; font-weight: var(--w-2); line-height: var(--lh-tight); }
+h2 { font-size: var(--t-4); }
+p { margin: 0; }
+::selection { background: var(--signal-tint); color: var(--ink); }
+:focus-visible { outline: var(--ring) solid var(--signal); outline-offset: var(--line); }
+a { color: var(--ink); text-decoration-color: var(--edge); text-underline-offset: var(--s-1); }
+a:hover { text-decoration-color: currentColor; }
+.note { max-width: var(--measure); color: var(--ink-2); font-size: var(--t-2); }
 
 /* ---- controls ---- */
-.preview-actions, .pad-actions, .library-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-:is(.actions, .toolbar, .panel, .preview-actions, .pad-actions) :is(a, button), .appbar > button { padding: 5px 12px; background: none; color: var(--ink); border: 1px solid var(--edge); font: inherit; text-decoration: none; cursor: pointer; }
-:is(.actions, .toolbar, .panel, .preview-actions, .pad-actions) :is(a[href], button:not([aria-disabled=true])):hover, .appbar > button:hover { border-color: var(--ink); }
-/* the saves are what the page is for */
-:is(.actions, .toolbar, .panel, .preview-actions, .pad-actions) :is([download], .save) { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-:is(.actions, .toolbar, .panel, .preview-actions, .pad-actions) :is([download][href], .save:not([aria-disabled=true])):hover { background: #fff; }
-/* the units kept in this browser, each drawn as it would join the chart, with a button to add it and one to forget it */
-.kept { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 6px; }
-.kept > span { display: grid; justify-items: center; gap: 4px; max-width: 150px; padding: 6px; border: 1px solid var(--rule); color: var(--ink-2); font-size: 11px; line-height: 1.25; text-align: center; }
-.kept svg { width: 62px; height: 46px; }
-.kept span span:last-child { display: flex; gap: 4px; }
-.kept button { padding: 2px 8px; }
-summary { width: max-content; cursor: pointer; }
-summary:hover { color: var(--ink); }
-select, input[type=text], input[type=number], input[type=color] { width: 100%; height: 32px; padding: 0 8px; background: var(--field); color: var(--ink); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; }
-input[type=color] { padding: 2px; }
-::placeholder { color: var(--ink-2); opacity: 1; }
-.checks { display: flex; flex-wrap: wrap; gap: 10px 24px; }
-.checks label { display: flex; align-items: center; gap: 8px; }
-input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
-.tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px 6px; border: 1px solid transparent; color: var(--ink-2); cursor: pointer; font-size: 11px; line-height: 1.25; text-align: center; }
-.tiles svg { width: 62px; height: 46px; }
-.tiles label:hover { border-color: var(--edge); }
-.tiles label:has(input:checked) { border-color: var(--ink); color: var(--ink); }
-.tiles label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
-.none { display: grid; place-items: center; width: 62px; height: 46px; font-size: 18px; }
+/* every button, every download link and every menu's own button, drawn as one. Quiet is the resting kind: no edge
+   until the pointer comes (the edge is there, transparent, so a forced-colours theme still draws it) */
+:where(.actions, .menu-items, .toolbar .group, .library-actions, .preview-actions, .pad-actions) > :is(a, button), .help-button, .close, .kept button, .menu > summary, .more > summary, .appbar .fold > summary {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1); min-height: var(--h); padding: 0 var(--s-3);
+  background: transparent; color: var(--ink); border: var(--line) solid transparent; border-radius: var(--r);
+  font: inherit; font-size: var(--t-3); line-height: var(--lh-tight); text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--ease), border-color var(--ease), color var(--ease);
+}
+:where(.actions, .menu-items, .toolbar .group, .library-actions, .preview-actions, .pad-actions) > :is(a[href], button:not([aria-disabled=true])):hover, .help-button:hover, .close:hover, .kept button:hover, :is(.menu, .more, .appbar .fold) > summary:hover { background: var(--hover); }
+:where(.actions, .menu-items, .toolbar .group, .library-actions, .preview-actions, .pad-actions) > :is(a[href], button:not([aria-disabled=true])):active, .help-button:active, .close:active, .kept button:active, :is(.menu, .more, .appbar .fold) > summary:active { background: var(--press); }
+:is(.menu, .more, .appbar .fold)[open] > summary { background: var(--hover); }
+/* default: an edge of its own. The chart's files, the library's, the exports, the pad's tools, and Delete, which must not pass for one of its neighbours */
+:where(.actions, .library-actions, .preview-actions, .pad-actions) > :is(a, button), .actions > .menu > summary, .appbar .fold > summary, #cut { border-color: var(--edge); }
+:where(.actions, .library-actions, .preview-actions, .pad-actions) > :is(a[href], button:not([aria-disabled=true])):hover, .actions > .menu > summary:hover, .appbar .fold > summary:hover, #cut:not([aria-disabled=true]):hover { border-color: var(--ink-2); }
+/* primary: one to a group, ink, its corners cut as the marks' are */
+.primary {
+  background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: var(--w-2);
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+.primary:is([href], button):not([aria-disabled=true]):hover { background: var(--ink-hover); border-color: var(--ink-hover); }
+.primary:is([href], button):not([aria-disabled=true]):active { background: var(--ink-2); border-color: var(--ink-2); }
+/* the cut corners would clip an outline: the ring is drawn inside (T13); a forced-colours theme drops shadows, so there it is an outline inside the cut */
+.primary:focus-visible { outline: none; box-shadow: inset 0 0 0 var(--ring) var(--signal), inset 0 0 0 calc(var(--ring) * 2) var(--on-ink); }
+@media (forced-colors: active) { .primary:focus-visible { outline: var(--ring) solid; outline-offset: calc(-1 * var(--cut)); } }
+.icon { flex: none; width: var(--icon); height: var(--icon); }
+
+/* fields */
+select, input[type=text], input[type=number], input[type=color], textarea {
+  width: 100%; height: var(--h); padding: 0 var(--s-2); background: var(--field); color: var(--ink);
+  border: var(--line) solid var(--edge); border-radius: var(--r); font: inherit; font-size: var(--t-3);
+  transition: border-color var(--ease);
+}
+:is(select, input, textarea):hover { border-color: var(--ink-2); }
+select { cursor: pointer; }
+input[type=number] { font-variant-numeric: tabular-nums; }
+input[type=color] { padding: var(--s-1); cursor: pointer; }
+input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type=color]::-webkit-color-swatch { border: 0; border-radius: var(--line); }
+input[type=color]::-moz-color-swatch { border: 0; border-radius: var(--line); }
+input:is([name=emblem], [name=badge], [name=crestown]), textarea { font-family: var(--mono); font-size: var(--t-2); }
+textarea { height: auto; padding: var(--s-2); resize: vertical; }
+::placeholder { color: var(--ink-3); opacity: 1; }
+/* a label above its control; the label's words sit on the control, so controls side by side line up when a label runs to two lines */
+:is(.part, .grid, .fields) > label, .pad-paste { display: grid; grid-template-rows: 1fr auto; align-items: end; gap: var(--s-1); min-width: 0; color: var(--ink-2); font-size: var(--t-2); line-height: var(--lh-tight); }
+/* a path is long: its field has the row to itself */
+:is(.grid, .fields) > label:has(> input:is([name=emblem], [name=badge], [name=crestown])) { grid-column: 1 / -1; }
+legend { padding: 0; margin-bottom: var(--s-2); color: var(--ink-2); font-size: var(--t-2); }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+/* tick boxes: the whole row is the target */
+.checks { display: flex; flex-wrap: wrap; gap: 0 var(--s-5); }
+.checks label { display: flex; align-items: center; gap: var(--s-2); min-height: var(--h); color: var(--ink); font-size: var(--t-3); cursor: pointer; }
+input[type=checkbox] { flex: none; width: var(--s-4); height: var(--s-4); margin: 0; accent-color: var(--ink); cursor: pointer; }
+
+/* summaries: one marker each. A menu's is its chevron icon, turned over while open; a disclosure row's a drawn chevron that turns */
+summary { display: flex; align-items: center; gap: var(--s-2); max-width: 100%; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary:not(:has(.icon))::before { content: ""; flex: none; width: var(--chev); height: var(--chev); margin: 0 var(--s-1); border-right: var(--chev-line) solid currentColor; border-bottom: var(--chev-line) solid currentColor; transform: rotate(-45deg); transition: transform var(--ease); }
+details[open] > summary:not(:has(.icon))::before { transform: rotate(45deg); }
+summary > .icon:last-child { transition: transform var(--ease); }
+details[open] > summary > .icon:last-child { transform: rotate(180deg); }
+/* disclosure rows: full width, the whole row the target, ruled off below */
+:is(#mark, #look) details:not(.more) > summary { min-height: var(--h-row); color: var(--ink); font-weight: var(--w-2); border-bottom: var(--line) solid var(--rule); transition: background-color var(--ease); }
+:is(#mark, #look) details:not(.more) > summary:hover { background: var(--hover); }
+
+/* picker tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); gap: var(--s-1); align-items: start; }
+.tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: var(--s-1); padding: var(--s-2) var(--s-1); border-radius: var(--r); color: var(--ink-2); cursor: pointer; font-size: var(--t-1); line-height: var(--lh-tight); text-align: center; transition: background-color var(--ease); }
+.tiles svg { width: var(--thumb-w); height: var(--thumb-h); background: var(--thumb-ground); border-radius: var(--r); }
+.tiles label:hover { background: var(--hover); }
+.tiles label:has(input:checked) { box-shadow: inset 0 0 0 var(--ring) var(--signal); color: var(--ink); font-weight: var(--w-2); }
+.tiles label:has(input:focus-visible) { outline: var(--ring) solid var(--signal); outline-offset: var(--ring); }
+@media (forced-colors: active) { .tiles label:has(input:checked) { outline: var(--ring) solid Highlight; outline-offset: calc(-1 * var(--ring)); } }
+.none { display: grid; place-items: center; width: var(--thumb-w); height: var(--thumb-h); color: var(--ink-3); font-size: var(--t-5); }
 .tiles details { grid-column: 1 / -1; }
-.tiles summary { padding: 6px 0; color: var(--ink-2); font-size: 12px; }
+.tiles details > summary { color: var(--ink-2); }
 .tiles details[open] > summary { color: var(--ink); }
+.tiles details[open] > .tiles { padding: var(--s-2) 0 var(--s-3); }
+
+/* the library: each kept unit on a card, drawn on its own paper */
+.kept { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--s-2); }
+.kept > span { display: grid; justify-items: center; gap: var(--s-1); max-width: var(--card); padding: var(--s-2); border: var(--line) solid var(--rule); border-radius: var(--r); background: var(--field); color: var(--ink-2); font-size: var(--t-1); line-height: var(--lh-tight); text-align: center; }
+.kept svg { width: var(--thumb-w); height: var(--thumb-h); outline: var(--line) solid var(--rule); }
+.kept span span:last-child { display: flex; gap: var(--s-1); }
+.kept button { min-height: var(--h-small); padding: 0 var(--s-2); font-size: var(--t-2); }
 
 /* ---- chart ---- */
-/* every look lays its own paper under the chart, so the sheet around it stays dark; the picked unit shows by a veil and a mid-grey rule */
-#tree label:hover { background: rgb(128 128 128 / .25); }
-#tree label:has(:checked) { background: rgb(255 255 255 / .22); outline: 2px dashed #9a9a9a; }
-/* a ring of white over black, seen on any paper */
-#tree label:has(:focus-visible) { outline: 2px solid #fff; box-shadow: 0 0 0 4px #000; }
-/* what does not add up in the chart: listed only when something does not */
-#checks ul { max-width: 96ch; margin: 4px 0 0; padding-left: 20px; color: var(--ink); }
+/* the desk: a band the window wide behind the sheet, drawn by a hard shadow clipped to the sheet's height, so no markup is needed */
+#chart > .sheet { background: var(--desk); box-shadow: 0 0 0 var(--band) var(--desk), 0 0 0 calc(var(--band) + var(--line)) var(--rule); clip-path: inset(calc(-1 * var(--line)) calc(-1 * var(--band))); scrollbar-color: var(--edge) var(--desk); }
+/* the chart lies on the desk as a sheet of paper: its paper is the look's, its edge the page's */
+#tree { outline: var(--line) solid var(--sheet-edge); box-shadow: var(--shadow); }
+#tree:empty { min-height: var(--s-7); padding: var(--s-3); color: var(--ink-2); outline: 0; box-shadow: none; }
+#tree:empty::before { content: "Loading…"; }
+/* a chart of one unit: what to do next, beside it */
+#chart > .sheet:has(> #tree > label:only-of-type)::after { content: "Select the unit to edit it, or open an example."; display: block; margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-align: center; }
+#tree label { transition: background-color var(--ease); }
+#tree label:hover { outline: var(--line) dashed var(--pick); }
+#tree label:has(:checked) { background: var(--pick-veil); outline: var(--ring) solid var(--pick); }
+#tree label:has(:focus-visible) { outline: var(--ring) solid var(--ring-1); box-shadow: 0 0 0 calc(var(--ring) * 2) var(--ring-2); }
+/* what does not add up in the chart: a warning, listed only when something does not */
+#checks { margin-top: var(--s-5); padding: var(--s-3) var(--s-4); background: var(--warn-bg); border-left: var(--stripe) solid var(--warn-ink); color: var(--ink); font-size: var(--t-3); }
+#checks p { color: var(--warn-ink); font-weight: var(--w-2); }
+#checks ul { max-width: var(--measure); margin: var(--s-1) 0 0; padding-left: var(--s-5); }
+#checks li + li { margin-top: var(--s-1); }
 
 /* ---- editor ---- */
-#preview { display: flex; height: 260px; padding: 16px; background: var(--paper); color: var(--paper-ink); }
+#preview { display: flex; height: var(--preview-h); padding: var(--s-4); background: var(--paper); color: var(--paper-ink); outline: var(--line) solid var(--sheet-edge); outline-offset: calc(-1 * var(--line)); }
 #preview svg { width: 100%; height: 100%; }
-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
-fieldset, .wide { grid-column: 1 / -1; }
-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-legend { padding: 0; margin-bottom: 10px; }
-form > label, .part > label, .fields > label, .grid > label { display: grid; gap: 6px; color: var(--ink-2); font-size: 12px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
-#own-heraldry > * + * { margin-top: 14px; }
-#own-colours > * + * { margin-top: 14px; }
-/* the drawing pad: the icon's box on the mark's paper, a point at every step of its grid */
-#own-pad > * + * { margin-top: 14px; }
-#own-pad-grid svg { display: block; width: 100%; max-width: 456px; height: auto; background: var(--paper); cursor: crosshair; }
-.pad-paste { display: grid; gap: 6px; color: var(--ink-2); font-size: 12px; }
-.pad-paste textarea { width: 100%; padding: 6px 8px; background: var(--field); color: var(--ink); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; resize: vertical; }
-#own-words > * + * { margin-top: 14px; }
+.preview-actions, .pad-actions, .library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.preview-actions { margin-top: var(--s-3); }
+aside .note { margin-top: var(--s-3); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-3) var(--s-4); }
+/* Customise: four disclosure rows, each opening onto its fields */
+#mark details[open] { padding-bottom: var(--s-4); }
+:is(#own-colours, #own-words, #own-heraldry, #own-pad) > :not(summary) { margin-top: var(--s-4); }
+/* the drawing pad: the icon's box on the mark's paper, a point at every step of its grid; its ground is light in both themes (T11) */
+#own-pad-grid { max-width: var(--pad-w); }
+#own-pad-grid svg { display: block; width: 100%; height: auto; background: var(--paper); outline: var(--line) solid var(--sheet-edge); cursor: crosshair; }
 
 /* ---- layout ---- */
 /* the logo and the wordmark in the app bar; the title's words are read out, not shown */
-h1 { display: flex; align-items: center; gap: var(--s-3); }
+h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 .logo { flex: none; width: calc(var(--logo) * 1.5); height: var(--logo); }
 .wordmark { flex: none; width: auto; height: var(--wordmark); }
 .wordmark.grim-only { height: var(--wordmark-40k); }
 .h1-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 760px) { :root { --wordmark: 14px; --wordmark-40k: 16px; } }
 /* top to bottom: the bars, the chart's settings, the chart, its checks, the unit editor, the footer (improvement.md 6.5) */
 #chart > *, main, footer { width: min(var(--page), 100% - 2 * var(--gutter)); margin-left: auto; margin-right: auto; }
-/* the app bar and the toolbar span the window and stick to its top together */
-.bars { position: sticky; top: 0; z-index: 2; background: var(--bg); }
-.appbar, .toolbar { display: flex; align-items: center; gap: var(--s-2) var(--s-4); padding: var(--s-1) var(--gutter); }
-.appbar { flex-wrap: wrap; min-height: var(--bar-h); }
+/* the app bar and the toolbar span the window and stick to its top together, each one row of its own height */
+.bars { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+.appbar, .toolbar { display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--gutter); border-bottom: var(--line) solid var(--rule); }
+.appbar { height: var(--bar-h); gap: var(--s-2) var(--s-3); }
+.toolbar { height: var(--tool-h); overflow: auto hidden; scrollbar-width: thin; }
+@media (pointer: coarse) { .toolbar { scrollbar-width: none; } }
+.toolbar .group { display: flex; flex: none; align-items: center; gap: var(--s-1); }
+/* groups: a step and a rule apart */
+.toolbar .group + .group { padding-left: var(--s-2); border-left: var(--line) solid var(--rule); }
+/* Delete ends its group, a step apart from the rest */
+#cut { margin-left: var(--s-2); }
+/* where the toolbar's words would not fit, a group shows its icons alone: the words stay in the page, as each button's name */
+@media (max-width: 1679px) { .toolbar .group:nth-child(-n+2) > button { width: var(--h); padding: 0; gap: 0; font-size: 0; } }
+@media (max-width: 1099px) { .toolbar .group:nth-child(3) > button { width: var(--h); padding: 0; gap: 0; font-size: 0; } }
+/* the two modes: a segmented control, the current one filled */
+.modes { display: flex; flex: none; border: var(--line) solid var(--edge); border-radius: var(--r); }
+.modes a { display: flex; align-items: center; min-height: calc(var(--h) - 2 * var(--line)); padding: 0 var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-decoration: none; white-space: nowrap; transition: background-color var(--ease), color var(--ease); }
+.modes a + a { border-left: var(--line) solid var(--edge); }
+.modes a:hover { background: var(--hover); color: var(--ink); }
+.modes a[aria-current] { background: var(--ink); color: var(--on-ink); font-weight: var(--w-2); }
+.modes a:focus-visible { outline-offset: calc(-1 * var(--ring)); box-shadow: inset 0 0 0 calc(var(--ring) * 2) var(--on-ink); }
 /* a fold: one closed row that opens, where the window is narrow; wider, its contents lie open and its row is gone.
-   The chart's settings fold under 761 px, the app bar's files under 1,200 px, where they would wrap to a second row.
+   The chart's settings fold under 761 px, the app bar's files where they would not fit beside the wordmark.
    A browser without ::details-content keeps the row at every width */
 @supports selector(::details-content) {
   @media (min-width: 761px) {
     #look .fold > summary { display: none; }
     #look .fold::details-content { display: contents; content-visibility: visible; }
   }
-  @media (min-width: 1200px) {
+  @media (min-width: 1260px) {
     .appbar .fold > summary { display: none; }
     .appbar .fold::details-content { display: contents; content-visibility: visible; }
   }
 }
-.fold > summary, .more > summary { line-height: var(--h); }
 .fold-panel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
-@media (min-width: 1200px) {
+.appbar .fold { margin-left: auto; }
+@media (min-width: 1260px) {
   .appbar .fold { display: flex; flex: 1 1 auto; }
-  .appbar .fold-panel { flex: 1 1 auto; }
+  .appbar .fold-panel { flex: 1 1 auto; flex-wrap: nowrap; }
 }
-@media (max-width: 1199px) {
+/* a menu or a folded panel opens under its button, over the page, on a ground and an edge of its own */
+.menu { position: relative; }
+.menu > :not(summary), .appbar .fold-panel { background: var(--surface); border: var(--line) solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow-pop); }
+.menu > :not(summary) { position: absolute; top: calc(100% + var(--s-1)); left: 0; z-index: 3; width: max-content; max-width: calc(100vw - 2 * var(--gutter)); margin: 0; padding: var(--s-2); }
+.actions .menu > :not(summary) { left: auto; right: 0; }
+.menu-items { display: grid; gap: var(--s-1); }
+.menu-items > * { justify-content: flex-start; }
+@media (max-width: 1259px) {
   /* the folded files open under the bar, at its right, and never past the window's left edge */
   .appbar { position: relative; }
-  .appbar .fold { margin-left: auto; }
-  .appbar .fold-panel { position: absolute; top: 100%; right: var(--gutter); z-index: 3; display: grid; justify-items: start; width: max-content; max-width: calc(100% - 2 * var(--gutter)); padding: var(--s-2); background: var(--bg); }
-  .appbar .fold-panel .actions { display: grid; justify-items: start; margin-left: 0; }
-  .fold-panel .menu > :not(summary) { position: static; padding: 0 0 0 var(--s-4); }
+  .appbar .fold-panel { position: absolute; top: calc(100% + var(--s-1)); right: var(--gutter); z-index: 3; display: grid; justify-items: start; width: max-content; max-width: calc(100% - 2 * var(--gutter)); padding: var(--s-2); }
+  .appbar .fold-panel .actions { display: grid; justify-items: stretch; width: 100%; margin-left: 0; }
+  .appbar .fold-panel .actions > :is(a, button), .appbar .fold-panel .actions > .menu > summary { justify-content: flex-start; }
+  .fold-panel .menu > :not(summary) { position: static; padding: 0 0 0 var(--s-4); background: none; border: 0; box-shadow: none; }
 }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-left: auto; }
-/* the toolbar is one row, and scrolls sideways where the window is too narrow for it */
-.toolbar { min-height: var(--tool-h); overflow-x: auto; }
-.toolbar .group { display: flex; flex: none; gap: var(--s-1); }
-/* Delete ends its group, a step apart from the rest */
-#cut { margin-left: var(--s-4); }
-:is(.actions, .toolbar, .preview-actions, .pad-actions, .library-actions) :is(a, button), .appbar > button, .menu > summary { display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap; }
-.icon { flex: none; width: var(--icon); height: var(--icon); }
-/* a long summary wraps inside its column, never past the window */
-summary { max-width: 100%; }
-/* a menu that belongs to its button opens under it, over the page */
-.menu { position: relative; }
-.menu > summary { min-height: var(--h); }
-.menu > :not(summary) { position: absolute; top: 100%; left: 0; z-index: 3; width: max-content; max-width: calc(100vw - 2 * var(--gutter)); margin: 0; padding: var(--s-2); background: var(--bg); }
-.actions .menu > :not(summary) { left: auto; right: 0; }
-.menu > .examples, .menu-items { display: grid; gap: var(--s-2); }
-.modes { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-.modes a { color: var(--ink-2); text-decoration: none; }
-.modes a:hover, .modes a[aria-current] { color: var(--ink); }
-.modes a[aria-current] { text-decoration: underline; text-underline-offset: 5px; }
+@media (min-width: 1260px) { .appbar .fold-panel { background: none; border: 0; border-radius: 0; box-shadow: none; } }
+.actions { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; }
 /* the example charts: each one's name opens it, and its JSON link saves its file */
-.examples a { color: var(--ink); text-underline-offset: 3px; }
-.examples a[download] { color: var(--ink-2); }
-.examples a:hover { color: #fff; }
-/* the chart's settings: Look and Title in sight, the rest folded, the two limits at the end of the row */
+.examples { display: grid; gap: 0 var(--s-2); color: var(--ink-2); font-size: var(--t-2); }
+.examples > span { display: flex; align-items: center; gap: var(--s-2); }
+.examples a { display: inline-flex; align-items: center; min-height: var(--h); color: var(--ink); font-size: var(--t-3); }
+.examples a[download] { color: var(--ink-2); font-size: var(--t-2); }
+/* the chart's settings: Theme and Title in sight, the rest folded, the two limits at the end of the row */
 /* the bars, the strip and the desk span the window; the checks and the editor keep to the page's column */
 #chart > #look.strip { display: block; width: auto; margin: var(--s-2) var(--gutter) 0; }
-#look .fold-panel > label { display: flex; flex: 0 1 var(--col); align-items: center; gap: var(--s-2); min-width: 0; white-space: nowrap; }
-#look .fold-panel > label > :is(select, input) { flex: 1 1 auto; width: auto; min-width: 0; }
-#look .fold-panel > .limit { flex: none; }
-#look .fold-panel > .limit > input { flex: none; width: calc(2 * var(--s-7)); }
+#look .fold-panel > label { display: flex; flex: 0 1 auto; align-items: center; gap: var(--s-2); min-width: 0; color: var(--ink-2); font-size: var(--t-2); white-space: nowrap; }
+#look .fold-panel > label > :is(select, input) { flex: 0 1 var(--field-w); width: var(--field-w); min-width: 0; }
+#look .fold-panel > .limit > input { flex: none; width: var(--limit-w); }
 .more[open] { flex-basis: 100%; }
-.more > .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-3) var(--s-4); margin-top: var(--s-2); }
+.more > .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-3) var(--s-4); margin: var(--s-2) 0 var(--s-2); }
 .more .checks { grid-column: 1 / -1; }
 .more + .limit { margin-left: auto; }
 /* the unit editor: the preview beside the form, the form in headed sections */
-main { display: grid; grid-template-columns: minmax(var(--aside-min), var(--aside)) minmax(0, 1fr); gap: var(--s-6); align-items: start; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--rule); }
-/* below the bars, and below the toolbar's scrollbar where it has one */
+main { display: grid; grid-template-columns: minmax(var(--aside-min), var(--aside)) minmax(0, 1fr); gap: var(--s-6); align-items: start; margin-top: var(--s-6); padding-top: var(--s-6); border-top: var(--line) solid var(--rule); }
+/* below the bars */
 aside { position: sticky; top: calc(var(--bar-h) + var(--tool-h) + var(--s-5)); }
-#mark { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
-.part { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-4); align-items: start; }
+#mark { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-7); }
+.part { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-3) var(--s-4); }
 .part > :is(h2, fieldset, .wide, details) { grid-column: 1 / -1; }
-.part > h2 { margin: 0; }
+.part > h2 + * { margin-top: var(--s-1); }
 /* panels opened from the bars float over the page */
-.panel { width: min(var(--page), 100vw - 2 * var(--gutter)); margin: auto; max-height: calc(100vh - 2 * var(--gutter)); overflow: auto; }
-.help { width: min(var(--measure), 100vw - 2 * var(--gutter)); }
-.panel > h2 { margin: 0; }
-.panel > .close { float: right; }
-footer { margin-top: 40px; padding: 16px 0 32px; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 12px; }
-footer a { color: var(--ink); }
+.panel { width: min(var(--page), 100vw - 2 * var(--gutter)); max-height: calc(100vh - 2 * var(--gutter)); margin: auto; padding: var(--s-5); overflow: auto; background: var(--surface); color: var(--ink); border: var(--line) solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow-pop); }
+.panel > h2 { margin-bottom: var(--s-4); }
+.panel > .close { float: right; width: var(--h); padding: 0; margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-2)) 0 var(--s-2); }
+.library-actions + .kept { margin-top: var(--s-4); }
+/* help: a reading width, short paragraphs */
+.help { width: min(var(--measure) + 2 * var(--s-5), 100vw - 2 * var(--gutter)); line-height: var(--lh-read); }
+.help h2 { margin: var(--s-5) 0 var(--s-2); }
+.help p { color: var(--ink-2); }
+.help p + p { margin-top: var(--s-3); }
+.help > p:first-of-type { color: var(--ink); font-size: var(--t-4); }
+footer { margin-top: var(--s-7); padding: var(--s-4) 0 var(--s-6); border-top: var(--line) solid var(--rule); color: var(--ink-2); font-size: var(--t-2); }
 @media (max-width: 760px) {
+  :root { --wordmark: 14px; --wordmark-40k: 16px; --gutter: 16px; }
   .bars { position: static; }
+  /* the name on a row of its own; under it the modes, the files and Help */
+  .appbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); gap: var(--s-2); padding-top: var(--s-2); padding-bottom: var(--s-2); }
+  .appbar h1 { flex-basis: 100%; }
+  .modes a { padding: 0 var(--s-2); }
+  .help-button { width: var(--h); padding: 0; gap: 0; font-size: 0; }
+  /* the toolbar scrolls sideways, its scrollbar under the buttons; a finger swipes it, so there it has none */
+  .toolbar { height: auto; min-height: var(--tool-h); padding-top: var(--s-1); padding-bottom: var(--s-1); }
   main { grid-template-columns: minmax(0, 1fr); }
-  #preview { height: 26vh; padding: 8px; }
+  /* the small sticky preview: the mark beside its two exports */
+  aside { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2); align-items: center; border-bottom: var(--line) solid var(--rule); }
+  #preview { height: var(--preview-sm); padding: var(--s-2); }
+  .preview-actions { flex-direction: column; align-items: stretch; margin-top: 0; }
+  #look .fold-panel { padding: var(--s-2) 0; }
   #look .fold-panel > :is(label, .limit) { flex: 1 1 100%; white-space: normal; }
+  #look .fold-panel > label > :is(select, input) { flex: 1 1 auto; }
   .more + .limit { margin-left: 0; }
 }
 
@@ -259,7 +352,7 @@ html { scroll-padding-top: calc(var(--bar-h) + var(--tool-h) + var(--s-4)); }
 @media (max-width: 760px) {
   aside { top: 0; z-index: 1; background: var(--bg); padding: 8px 0; }
   aside .note { display: none; }
-  html { scroll-padding-top: calc(26vh + 90px); }
+  html { scroll-padding-top: calc(var(--preview-sm) + var(--s-6)); }
 }
 @media (max-width: 760px) and (max-height: 420px) {
   aside { position: static; }
