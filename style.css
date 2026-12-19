@@ -1,0 +1,134 @@
+/* ---- tokens ---- */
+:root { color-scheme: dark; --bg: #0f0f0f; --fg: #e4e4e4; --dim: #8c8c8c; --line: #262626; --edge: #636363; --field: #161616; --paper: #e8e8e5; --ink: #141414; }
+
+/* ---- base ---- */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.5 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+h1 { margin: 0; font-size: 15px; }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.hint { margin: 12px 0 0; color: var(--dim); font-size: 12px; }
+.hint p { max-width: 96ch; margin: 8px 0 0; }
+
+/* ---- controls ---- */
+.export { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.export a, .export button { padding: 5px 12px; background: none; color: var(--fg); border: 1px solid var(--edge); font: inherit; text-decoration: none; cursor: pointer; }
+.export :is(a[href], button:not([aria-disabled=true])):hover { border-color: var(--fg); }
+/* the saves are what the page is for */
+.export :is([download], .save) { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.export :is([download][href], .save:not([aria-disabled=true])):hover { background: #fff; }
+/* the units kept in this browser, each drawn as it would join the chart, with a button to add it and one to forget it */
+.kept { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 6px; }
+.kept > span { display: grid; justify-items: center; gap: 4px; max-width: 150px; padding: 6px; border: 1px solid var(--line); color: var(--dim); font-size: 11px; line-height: 1.25; text-align: center; }
+.kept svg { width: 62px; height: 46px; }
+.kept span span:last-child { display: flex; gap: 4px; }
+.kept button { padding: 2px 8px; }
+/* the files of the chart keep together, at the far end of the row or on a row of their own */
+.saves { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+summary { width: max-content; cursor: pointer; }
+summary:hover { color: var(--fg); }
+select, input[type=text], input[type=number], input[type=color] { width: 100%; height: 32px; padding: 0 8px; background: var(--field); color: var(--fg); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; }
+input[type=color] { padding: 2px; }
+::placeholder { color: var(--dim); opacity: 1; }
+.checks { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.checks label { display: flex; align-items: center; gap: 8px; }
+input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--fg); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
+.tiles label { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px 6px; border: 1px solid transparent; color: var(--dim); cursor: pointer; font-size: 11px; line-height: 1.25; text-align: center; }
+.tiles svg { width: 62px; height: 46px; }
+.tiles label:hover { border-color: var(--edge); }
+.tiles label:has(input:checked) { border-color: var(--fg); color: var(--fg); }
+.tiles label:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: 2px; }
+.none { display: grid; place-items: center; width: 62px; height: 46px; font-size: 18px; }
+.tiles details { grid-column: 1 / -1; }
+.tiles summary { padding: 6px 0; color: var(--dim); font-size: 12px; }
+.tiles details[open] > summary { color: var(--fg); }
+
+/* ---- chart ---- */
+/* every look lays its own paper under the chart, so the sheet around it stays dark; the picked unit shows by a veil and a mid-grey rule */
+#tree label:hover { background: rgb(128 128 128 / .25); }
+#tree label:has(:checked) { background: rgb(255 255 255 / .22); outline: 2px dashed #9a9a9a; }
+/* a ring of white over black, seen on any paper */
+#tree label:has(:focus-visible) { outline: 2px solid #fff; box-shadow: 0 0 0 4px #000; }
+/* what does not add up in the chart: listed only when something does not */
+#checks ul { max-width: 96ch; margin: 4px 0 0; padding-left: 20px; color: var(--fg); }
+
+/* ---- editor ---- */
+#preview { display: flex; height: 260px; padding: 16px; background: var(--paper); color: var(--ink); }
+#preview svg { width: 100%; height: 100%; }
+form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+fieldset, .wide { grid-column: 1 / -1; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 10px; }
+form > label, .grid > label { display: grid; gap: 6px; color: var(--dim); font-size: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
+#own-heraldry > * + * { margin-top: 14px; }
+#own-colours > * + * { margin-top: 14px; }
+/* the drawing pad: the icon's box on the mark's paper, a point at every step of its grid */
+#own-pad > * + * { margin-top: 14px; }
+#own-pad-grid svg { display: block; width: 100%; max-width: 456px; height: auto; background: var(--paper); cursor: crosshair; }
+.pad-paste { display: grid; gap: 6px; color: var(--dim); font-size: 12px; }
+.pad-paste textarea { width: 100%; padding: 6px 8px; background: var(--field); color: var(--fg); border: 1px solid var(--edge); border-radius: 0; font: inherit; font-size: 13px; resize: vertical; }
+#own-words > * + * { margin-top: 14px; }
+
+/* ---- layout ---- */
+header, #chart > *, main, footer { width: min(1160px, 100% - 40px); margin-left: auto; margin-right: auto; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 20px 0; }
+header p { flex-basis: 100%; margin: 0; color: var(--dim); }
+/* the example charts: each one's name opens it, and its JSON link saves its file */
+.examples { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 6px; }
+.examples a { color: var(--fg); text-underline-offset: 3px; }
+.examples a[download] { color: var(--dim); }
+.examples a:hover { color: #fff; }
+.modes { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-left: auto; }
+.modes a { color: var(--dim); text-decoration: none; }
+.modes a:hover, .modes a[aria-current] { color: var(--fg); }
+.modes a[aria-current] { text-decoration: underline; text-underline-offset: 5px; }
+main { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 32px; align-items: start; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--line); }
+aside { position: sticky; top: 16px; }
+footer { margin-top: 40px; padding: 16px 0 32px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; }
+footer a { color: var(--fg); }
+#look { margin-bottom: 18px; }
+@media (max-width: 760px) {
+  main { grid-template-columns: 1fr; }
+  #preview { height: 26vh; padding: 8px; }
+}
+
+/* ---- behaviour (improvement.md 3.3): these rules do work that would otherwise be code. Restyle around them; keep what they do ---- */
+/* a PNG being painted */
+.export .save[aria-disabled=true] { cursor: progress; }
+.export a:not([href]) { opacity: .35; transition: opacity .2s .2s; }
+/* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
+.export [aria-disabled=true] { opacity: .35; cursor: default; }
+.kept:empty { display: none; }
+#checks:empty { display: none; }
+/* the mark, the chart and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
+#preview, .sheet, .tiles label, .kept svg, #own-pad-grid svg { forced-color-adjust: none; }
+/* the sheet alone leaves the page's column: it lies close round the chart, with the whole window to grow into, so a wide chart has room. Max width and Max height (--wide and --tall) hold the chart to less, and the sheet scrolls where the chart cannot be drawn that small */
+#chart > .sheet { width: fit-content; max-width: min(var(--wide, 100%) + 32px, 100% - 40px); max-height: calc(var(--tall) + 32px); margin-top: 12px; padding: 16px; overflow: auto; }
+/* held to a Max height, the sheet may come to scroll downward, and keeps the room for that scrollbar from the start: Firefox would take it from the chart, and scroll sideways as well */
+#chart > .sheet[style*="--tall"] { scrollbar-gutter: stable; }
+/* the chart: its picture lies over the targets that pick a unit, and lets a click through to them. It is drawn at half size (--half is its width at that) where the sheet has room and Max height allows (a million pixels stand for no Max height), and never under a quarter, so that a unit stays easy to hit */
+#tree { position: relative; width: min(var(--half), var(--tall, 1000000px) * var(--ratio)); min-width: calc(var(--half) / 2); max-width: 100%; margin: 0 auto; }
+/* the picture's own width and height are whole pixels: at the chart's true shape it comes out as tall as Max height to a hair, and the sheet has nothing to scroll */
+#tree svg { position: relative; display: block; width: 100%; height: auto; aspect-ratio: var(--ratio); pointer-events: none; }
+#tree label { position: absolute; cursor: pointer; }
+.tiles input, #tree input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+/* the colour well only matters, and only shows, while Colour is set to Custom colour */
+form:not(:has(select[name=fill] option[value=custom]:checked)) .custom { display: none; }
+/* so do the charge's colour while the icon has a colour of its own, and the second colour while a livery is picked */
+form:not(:has(select[name=charge] option[value=custom]:checked)) .charge { display: none; }
+form:not(:has(#livery input:not([value=""]):checked)) .livery { display: none; }
+/* and the chart's own crest while the Crest list says Your own */
+form:not(:has(select[name=crest] option[value=own]:checked)) .crestown { display: none; }
+/* the choice of frames, and what speaks of it, belong to the 40k mode */
+html:not(.grim) .grim-only { display: none; }
+/* on a phone the preview sticks to the top as the form scrolls under it */
+@media (max-width: 760px) {
+  aside { top: 0; z-index: 1; background: var(--bg); padding: 8px 0; }
+  aside .hint { display: none; }
+  html { scroll-padding-top: calc(26vh + 90px); }
+}
+@media (max-width: 760px) and (max-height: 420px) {
+  aside { position: static; }
+  html { scroll-padding-top: 0; }
+}
