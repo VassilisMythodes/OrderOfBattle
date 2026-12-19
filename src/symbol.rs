@@ -1460,7 +1460,8 @@ fn faint(get: &dyn Fn(&str) -> String) -> Vec<(&'static str, &'static str, f64)>
         pairs.push(("its colour", ink, "the paper", look.paper));
     }
     if charged.is_some() || own_field || own_ink {
-        pairs.push(("its icon", charge, on, field));
+        // where a colour of its own is the ink of all it draws, and nothing in the frame has another, it is all one colour
+        pairs.push((if charged.is_none() && own_ink { "its colour" } else { "its icon" }, charge, on, field));
     }
     if LIVERIES.iter().any(|l| l.0 == get("livery")) {
         // with none given, the standing's dark tone, as `render` draws it
@@ -2469,7 +2470,9 @@ mod tests {
             let arts = [kit.icons, kit.mod1, kit.mod2, kit.pips].into_iter().flatten().map(|a| a.label);
             let tables = [kit.standings, kit.statuses, RELATIONS].into_iter().flatten().map(|t| t.1).chain(kit.crests.iter().map(|c| c.1));
             let words = arts.chain(tables).chain(kit.frames.iter().map(|f| f.label)).chain(kit.sizes.iter().map(|s| s.1.split_once(' ').unwrap().1));
-            for words in words.chain(ADJUST.iter().map(|a| a.1)).chain(kit.marks).chain(kit.heads).chain([ORGANIC, "Key", "Strength", kit.pers]) {
+            // and the words of what a unit makes its own, as the key puts them
+            let own = [LIVERIES, RIMS, HATCHES].into_iter().flatten().map(|t| t.1).chain(READS.iter().flat_map(|r| [r.1, r.2])).chain(OWN).chain([READING, "Livery:", "rim", "hatching", "honours"]);
+            for words in words.chain(own).chain(ADJUST.iter().map(|a| a.1)).chain(kit.marks).chain(kit.heads).chain([ORGANIC, "Key", "Strength", kit.pers]) {
                 let missing: Vec<char> = letters(words, true).into_iter().filter(|&c| c != ' ' && !FONT.iter().any(|g| g.0 == c)).collect();
                 assert!(missing.is_empty(), "{words:?} has {missing:?}, which no lettering draws");
             }
@@ -2551,6 +2554,23 @@ mod tests {
                     assert!(!svg.contains("<script") && !drawing.contains("1e999") && !drawing.contains("NaN") && !drawing.contains("<image") && !svg.chars().any(char::is_control), "{key}: {svg:.300}");
                 }
             }
+        }
+        // the names a unit gives its colours, its device and its badge reach the key only as outlines, capped as labels are,
+        // and a name in other letters is drawn as the box; and the checks name the unit only as text, which the page escapes
+        for name in [bad, &bad.repeat(300), "\u{1F525}\u{4e2d}\u{6587}"] {
+            let get = |k: &str| match k {
+                "legend" | "labels" => "1".into(),
+                "fill" | "charge" => "custom".into(),
+                "colour" | "chargecolour" => "#2a3f7e".into(),
+                "emblem" | "badge" => BADGE.into(),
+                "colourname" | "emblemname" | "badgename" | "name" => name.into(),
+                _ => String::new(),
+            };
+            let (svg, size, _) = chart(&[(0, &get as &dyn Fn(&str) -> String)]);
+            let drawing: String = svg.split("<title>").map(|part| part.split_once("</title>").map_or(part, |t| t.1)).collect();
+            assert!(!svg.contains("<script") && !drawing.contains("1e999") && !drawing.contains("NaN") && !svg.chars().any(char::is_control), "{svg:.300}");
+            assert!(size[0] < 4000.0, "names are capped: {size:?}");
+            assert!(checks(&[(0, &get as &dyn Fn(&str) -> String)]).len() == 1);
         }
         // a unit wears a colour of its own only while its choice is made: the wells always send one
         let worn_by = |pairs: &[(&str, &str)]| worn(&|k| pairs.iter().find(|p| p.0 == k).map_or(String::new(), |p| p.1.into()));
@@ -3456,5 +3476,158 @@ mod tests {
         let badged: Vec<(usize, &str)> = badged.iter().map(|u| (u.0, u.1.as_str())).collect();
         html += &grim_chart("title=The Throng of Duragrim&scale=40", &badged).3;
         std::fs::write("target/own-heraldry.html", html).unwrap();
+    }
+
+    /// The key's words for a chart of `tree` (depth, fields), every unit with the chart-wide fields `look`, and what
+    /// its checks list.
+    fn keyed(look: &str, tree: &[(usize, &str)]) -> (Vec<Item>, Vec<String>) {
+        let maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| look.split('&').chain(u.1.split('&')).filter_map(|p| p.split_once('=')).collect()).collect();
+        let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
+        let units: Vec<Unit> = tree.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
+        (legend(&units, style(units[0].1)), checks(&units))
+    }
+
+    /// What a unit makes its own the key shows, each once, in the order the chart first shows it: each livery,
+    /// rim and hatching, a swatch for each named colour, its own device in place of the icon it covers and its
+    /// badge, by their names or plainly, each kind of honour, an echelon as it is written out, and last, only
+    /// where the chart uses a row a unit writes of its own, a mark that reads out its fields. Its title names its
+    /// device in place of the icon.
+    #[test]
+    fn key_knows_its_own() {
+        let device = "M0,0 L30,0 L30,20 Z";
+        let dressed = "folk=dwarf&icon=lord&size=army&fill=custom&colour=#2a3f7e&colourname=Clan Ironhand&livery=perpale&colour2=#7a1f1f&rim=double&hatch=crossed&charge=custom&chargecolour=#f4ecd8";
+        let anvil = format!("folk=dwarf&icon=foot&size=regiment&sizetext=CLAN&pips=3&pip=rune&emblem={device}&emblemname=The Anvil");
+        let badged = format!("folk=dwarf&icon=crossbows&badge={BADGE}&badgename=Clan Ironhand&pips=2&pip=rune&rim=heavy");
+        let unnamed = format!("folk=dwarf&icon=spears&emblem=M0,0 L9,9 L0,9 Z&livery=perpale&colour2=#e0b83c");
+        let pictured = format!("folk=dwarf&icon=foot&emblem={PNG}&emblemname=Banner&hatch=upright");
+        let tree = [(0, dressed), (1, anvil.as_str()), (1, badged.as_str()), (1, unnamed.as_str()), (1, pictured.as_str())];
+        let (items, checked) = keyed("", &tree);
+        let words: Vec<&str> = items.iter().map(|i| i.3.as_str()).collect();
+        let at = |w: &str| words.iter().position(|v| *v == w).unwrap_or_else(|| panic!("no {w:?} in {words:?}"));
+        for w in ["Livery: halved, left and right", "Double rim", "Heavy rim", "Crossed hatching", "Upright hatching", "The Anvil", "Its own device", "Banner", "Rune honours", "Regiment", "Reading a mark"] {
+            assert_eq!(words.iter().filter(|v| **v == w).count(), 1, "{w} in {words:?}");
+        }
+        // a colour and a badge of one name are each shown, the swatch in the colour itself
+        assert_eq!(words.iter().filter(|v| **v == "Clan Ironhand").count(), 2, "{words:?}");
+        assert!(items.iter().any(|i| i.3 == "Clan Ironhand" && i.0.contains("fill=\"#2a3f7e\"") && paths(&i.0).len() == 1));
+        // in the order the chart shows them: the frames' dress, then the icons and the devices in theirs, the echelons,
+        // honours, badges, and the mark read out last
+        assert!(at("Livery: halved, left and right") < at("The Anvil") && at("The Anvil") < at("Regiment") && at("Regiment") < at("Rune honours"));
+        assert_eq!(*words.last().unwrap(), READING);
+        // the icons a device covers are not named, the one it does not cover is; a picture is worn as a device is
+        let label = |id: &str| ICONS.iter().find(|a| a.id == id).unwrap().label;
+        assert!(words.contains(&label("lord")) && words.contains(&label("crossbows")) && !words.contains(&label("foot")) && !words.contains(&label("spears")), "{words:?}");
+        assert!(items[at("Banner")].0.contains("<image href=\"data:image/png;base64,"));
+        // the echelon as the unit writes it out
+        let plain = keyed("", &[(0, "folk=dwarf&size=regiment")]).0;
+        let regiment = |items: &[Item]| items.iter().find(|i| i.3 == "Regiment").unwrap().0.clone();
+        assert_ne!(regiment(&plain), regiment(&keyed("", &[(0, "folk=dwarf&size=regiment&sizetext=CLAN")]).0));
+        assert_eq!(items[at("Regiment")].0, regiment(&keyed("", &[(0, "folk=dwarf&size=regiment&sizetext=CLAN")]).0));
+        assert!(checked.is_empty(), "{checked:?}");
+        // the mark read out only for a chart that uses a row of a unit's own, in its mode's words, and drawn under the grid
+        for row in ["tag1=IX", "tag2=3", "sizetext=COY", "labels=1&motto=Stone remembers", "labels=1&deeds=Hollow Pass", &format!("badge={BADGE}")] {
+            let (items, _) = keyed("", &[(0, &format!("icon=foot&{row}"))]);
+            assert_eq!(items.last().unwrap().3, READING, "{row}");
+        }
+        for not in ["tag1=IX&mod1=shields", "motto=Stone remembers", "labels=1&display=names&motto=Stone remembers", "labels=1&name=Ironguard&commander=Borri"] {
+            assert!(keyed("", &[(0, &format!("icon=foot&{not}"))]).0.iter().all(|i| i.3 != READING), "{not}");
+        }
+        let read = |mode: &str| keyed(&format!("mode={mode}"), &[(0, "labels=1&name=Ironguard&motto=Stone remembers")]).0.pop().unwrap().0;
+        let (fantasy, grim) = (read(""), read("40k"));
+        assert!(fantasy != grim && paths(&fantasy).len() == 1 + 2, "a frame, and the name and the motto: {fantasy}");
+        let (svg, ..) = grim_chart("legend=1", &[(0, "folk=dwarf&icon=foot&labels=1&name=Ironguard")]);
+        let (read_out, ..) = grim_chart("legend=1", &[(0, "folk=dwarf&icon=foot&labels=1&name=Ironguard&motto=Stone remembers")]);
+        assert!(viewbox(&read_out)[3] > viewbox(&svg)[3] + 150.0, "{:?} {:?}", viewbox(&read_out), viewbox(&svg));
+        // its title names its device in place of the icon it covers, by its name or not at all, and an inscription still covers both
+        let named = |pairs: &str| describe(&|k| pairs.split('&').filter_map(|p| p.split_once('=')).find(|p| p.0 == k).map_or(String::new(), |p| p.1.to_string()));
+        assert_eq!(named(&format!("folk=dwarf&icon=foot&emblem={device}&emblemname=The Anvil")), "Dwarf, The Anvil");
+        assert_eq!(named(&format!("folk=dwarf&icon=foot&emblem={device}")), "Dwarf");
+        assert_eq!(named(&format!("folk=dwarf&icon=foot&emblem={device}&inscription=Iron")), "Dwarf, Iron");
+        assert_eq!(named("folk=dwarf&icon=foot&emblem=picture:0123456789abcdef&emblemname=Gone"), "Dwarf, Warriors (foot)");
+    }
+
+    /// What does not add up, for what a unit makes its own: a unit with its own device is a type of its own, and a
+    /// colour the user picked that stands too close to what lies behind it is named, never a look's own tones.
+    #[test]
+    fn checks_know_its_own() {
+        let alike = |a: &str, b: &str| keyed("mode=40k&style=app6", &[(0, "folk=guard&icon=armour&size=company"), (1, &format!("folk=guard&icon=armour&wargear=3 Leman Russ&mod2=tracked&labels=1&name=A{a}")), (1, &format!("folk=guard&icon=armour&wargear=3 Leman Russ&mod2=wheeled&labels=1&name=B{b}"))]).1;
+        assert_eq!(alike("", "").len(), 1);
+        assert!(alike("", "&emblem=M0,0 L9,9 L0,9 Z").is_empty());
+        assert_eq!(alike("&emblem=M0,0 L9,9 L0,9 Z", "&emblem=M0,0 L9,9 L0,9 Z").len(), 1, "the same device is the same type");
+        assert_eq!(alike("&emblem=M0,0 L9,9 L0,9 Z&inscription=IX", "").len(), 1, "an inscription covers its device");
+        // the contrast of WCAG: black on white is 21 to 1, a colour on itself 1 to 1
+        assert!((contrast("#000000", "#FFFFFF") - 21.0).abs() < 1e-9 && (contrast("#2a3f7e", "#2a3f7e") - 1.0).abs() < 1e-9);
+        assert!(hues_differ("#d9503f", "#4f8fcf") && !hues_differ("#4f8fcf", "#2d5f93") && !hues_differ("#777777", "#eeeeee") && hues_differ("#777777", "#4f8fcf"));
+        let faint = |pairs: &str| keyed("", &[(0, &format!("labels=1&name=Ironguard&{pairs}"))]).1;
+        // the mark's ink on a dark field of its own, a light charge of its own on a light field, and on a livery's second
+        // colour; its two fills of one hue; in an outline look its own colour, its ink there, on the paper
+        let cases = [
+            ("fill=custom&colour=#2a3f7e", "Ironguard: its icon on its field is too faint to read (1.8 to 1, where 3 to 1 is wanted)."),
+            ("charge=custom&chargecolour=#c3d3ec", "Ironguard: its icon on its field is too faint to read (1.2 to 1, where 3 to 1 is wanted)."),
+            ("fill=custom&colour=#f4ecd8&livery=pale&colour2=#1c1612", "Ironguard: its icon on its second colour is too faint to read (1.0 to 1, where 3 to 1 is wanted)."),
+            ("fill=custom&colour=#4f8fcf&livery=pale&colour2=#5a96d0", "Ironguard: its second colour on its field is too faint to read (1.1 to 1, where 3 to 1 is wanted)."),
+            ("style=ranger&fill=custom&colour=#e0e4c8", "Ironguard: its colour on the paper is too faint to read (1.0 to 1, where 3 to 1 is wanted)."),
+            ("style=ranger&fill=custom&colour=#e0e4c8&charge=custom&chargecolour=#000000", "Ironguard: its colour on the paper is too faint to read (1.0 to 1, where 3 to 1 is wanted)."),
+        ];
+        for (pairs, said) in cases {
+            assert_eq!(faint(pairs), [said], "{pairs}");
+        }
+        // clean: a colour that reads, colours of two hues side by side, the look's own tones however close, and the
+        // wells' colours while their choices are not made; and a stranger's colour that is none
+        for pairs in ["fill=custom&colour=#c9a227", "fill=custom&colour=#4f8fcf&livery=pale&colour2=#d9503f", "fill=dark", "fill=dark&livery=pale", "colour=#000000&colour2=#000000&chargecolour=#000000", "fill=custom&colour=\"><script>&charge=custom&chargecolour=NaN", "style=ranger&fill=custom&colour=#28509a"] {
+            assert!(faint(pairs).is_empty(), "{pairs}: {:?}", faint(pairs));
+        }
+        // a stack of them names each
+        assert_eq!(keyed("", &[(0, "fill=custom&colour=#2a3f7e&labels=1&name=A"), (1, "fill=custom&colour=#2a3f7e")]).1.len(), 2);
+    }
+
+    /// `cargo test gallery -- --ignored` also writes target/own-key.html: a chart of each mode that uses everything a
+    /// unit can make its own, with its key, and charts that trip each new check, their lines listed under them.
+    #[test]
+    #[ignore]
+    fn gallery_key() {
+        let mut html = String::from("<body style='margin:8px;background:#777;font:14px sans-serif;color:#fff'>");
+        let shield = "M0,0 L40,0 L40,26 L20,44 L0,26 Z M8,6 L32,6 L32,24 L20,34 L8,24 Z";
+        let mut show = |title: &str, look: &str, tree: &[(usize, String)]| {
+            let tree: Vec<(usize, &str)> = tree.iter().map(|u| (u.0, u.1.as_str())).collect();
+            let (.., dressed) = grim_chart(&format!("legend=1&scale=40&{look}"), &tree);
+            let checked = keyed(look, &tree).1;
+            html += &format!("<h3>{}</h3>{dressed}<ul>{}</ul>", esc(title), checked.iter().map(|c| format!("<li>{}</li>", esc(c))).collect::<String>());
+        };
+        let own = |s: &str| s.to_string();
+        let fantasy = [
+            (0, own("folk=dwarf&icon=lord&size=army&command=1&labels=1&name=Throng of Duragrim&motto=Stone remembers&fill=custom&colour=#2a3f7e&colourname=Clan Ironhand&livery=chief&colour2=#7a1f1f&rim=double&charge=custom&chargecolour=#f4ecd8&pips=3&pip=rune")),
+            (1, format!("folk=dwarf&icon=foot&size=regiment&sizetext=CLAN&labels=1&name=Hearthguard&deeds=Hollow Pass&emblem={shield}&emblemname=The Anvil&tag1=IX")),
+            (2, format!("folk=dwarf&icon=crossbows&size=company&badge={shield}&badgename=Clan Ironhand&rim=heavy&hatch=diagonal&pips=2&pip=star&tag2=3")),
+            (2, format!("folk=dwarf&icon=foot&size=company&emblem={PNG}&emblemname=Banner&livery=bend&colour2=#e0b83c&hatch=crossed")),
+            (1, own("folk=manling&icon=cavalry&size=regiment&labels=1&name=Westmark Lances&fill=custom&colour=#c9a227&colourname=Gold of the March&mirror=1&livery=perpale&colour2=#57a85a&hatch=upright")),
+        ];
+        show("Every new thing, fantasy: the key shows each and reads out a mark", "title=The Throng of Duragrim", &fantasy);
+        let grim = [
+            (0, own("folk=guard&icon=aquila&size=regiment&command=1&labels=1&name=Cadian 8th&motto=Death before dishonour&fill=custom&colour=#3d5a3a&colourname=8th Regiment&charge=custom&chargecolour=#f2f2e6&rim=heavy")),
+            (1, format!("folk=guard&icon=infantry&size=company&sizetext=COY&labels=1&name=A Coy&emblem={shield}&emblemname=Regimental crest&badge={shield}&badgename=Cadian 8th&pips=3&pip=skull")),
+            (1, own("folk=guard&icon=armour&size=company&labels=1&name=B Coy&livery=quarterly&colour2=#c9a227&hatch=crossed&rim=double&tag1=2&deeds=Tanith, Hive Tarsis")),
+            (2, format!("folk=guard&icon=armour&size=platoon&emblem={PNG}&pips=1&pip=star&livery=pale&colour2=#c9a227")),
+        ];
+        show("Every new thing, 40k", "mode=40k&title=Taros Campaign", &grim);
+        show("Every new thing, 40k, in a NATO look", "mode=40k&style=app6&title=Taros Campaign", &grim);
+        // each check trips
+        let faint = [
+            (0, own("folk=dwarf&icon=lord&size=army&labels=1&name=Dark field&fill=custom&colour=#2a3f7e")),
+            (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Pale charge&charge=custom&chargecolour=#c3d3ec")),
+            (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Dark bar&fill=custom&colour=#f4ecd8&livery=fess&colour2=#1c1612")),
+            (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Blue on blue&fill=custom&colour=#4f8fcf&livery=perpale&colour2=#5a96d0")),
+            (1, own("folk=dwarf&icon=foot&size=regiment&labels=1&name=Blue and red&fill=custom&colour=#4f8fcf&livery=perpale&colour2=#d9503f")),
+        ];
+        show("Colours too faint to read, and one pair of two hues that is not", "", &faint);
+        show("In an outline look, its own colour on the paper", "style=ranger", &[(0, own("folk=dwarf&icon=lord&labels=1&name=Pale ink&fill=custom&colour=#e0e4c8")), (1, own("folk=dwarf&icon=foot&labels=1&name=Pale ink, dark charge&fill=custom&colour=#e0e4c8&charge=custom&chargecolour=#000000"))]);
+        let alike = [
+            (0, own("folk=guard&icon=armour&size=company&labels=1&name=Squadron")),
+            (1, own("folk=guard&icon=armour&size=platoon&wargear=3 Leman Russ&mod2=tracked&labels=1&name=1 Sqn")),
+            (1, own("folk=guard&icon=armour&size=platoon&wargear=3 Leman Russ&mod2=wheeled&labels=1&name=2 Sqn")),
+            (1, format!("folk=guard&icon=armour&size=platoon&wargear=3 Leman Russ&mod2=wheeled&labels=1&name=3 Sqn, its own device&emblem={shield}")),
+        ];
+        show("Units alike that wear different marks; one with its own device is a type of its own", "mode=40k&style=app6", &alike);
+        std::fs::write("target/own-key.html", html).unwrap();
     }
 }
