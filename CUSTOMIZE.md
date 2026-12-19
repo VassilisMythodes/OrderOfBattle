@@ -656,12 +656,21 @@ row, dark shapes on a light ground, traced into a device that fits a field, or w
   whenever a worktree under `.claude\` builds: serve with `--ignore .claude` while lanes run.
 - Settled for W4 and H3: the motto and the deeds take the two rows under the right-hand labels; the
   badge takes a corner of the frame, or the rows below the motto and the deeds.
-- [ ] Wave 2: W Words
-- [ ] Wave 2: E0 Device engine
-- [ ] Wave 2 reviewed; shown to the user
-- [ ] Wave 3: E1 Devices on the mark
-- [ ] Wave 3: E2 Pad and import
-- [ ] Wave 3 reviewed; shown to the user
+- [x] Wave 2: W Words, merged in 27fd9cf; its second round (with `wrap`, every label of a mark at one
+  small size, the motto and the deeds too) in 499721d
+- [x] Wave 2: E0 Device engine, merged in 82b7dd1
+- [x] Wave 2 reviewed: W's pictures (the second round answers them); its code review rides with wave 3's
+- [x] Wave 3: E2 Pad and import, with the page side of pictures and R6, merged in 7e9b745 (it ran
+  beside W, as it shares no file with it)
+- [x] Wave 3: E1 Devices on the mark, with the drawing side of pictures, merged in 222e4bc. The badge
+  takes the rows under the motto and the deeds.
+- [x] Wave 3 reviewed (code, pictures, the page): fixes in 8d28c00 and the second rounds of E2
+  (2ef05a1: the pad takes up what its field holds; only `DEVICES` fields give a picture to storage)
+  and E1 (fd89daf: the badge under the last row shown on the right; honours 18 clear of the size marks,
+  a rune and a notch that do not point); shown to the user
+- Learnt in waves 2 and 3: G1 counts 23 tests and takes about 40 s, most of it `layout_holds`. A pad's
+  controls carry `form="own-pad"`, the id of something that is no form, which keeps them out of every
+  form and out of `fill`'s reset (T12). `Canvas::device` draws every device and picture.
 - [ ] Wave 4: K Key, checks, examples, words
 - [ ] G5 and G6 in Chrome and Firefox
 - [ ] Optional lanes, as the user decided: L, P
