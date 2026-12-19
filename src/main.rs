@@ -36,6 +36,12 @@ const MARKS_KEPT: usize = 40;
 /// What the ids of the two pairs of download links start with: the mark's, then the chart's.
 const LINKS: [&str; 2] = ["", "chart-"];
 
+/// A PNG is painted at four times its export size, or as near to that as `PIXELS` pixels in all and
+/// `SIDE` on a side allow: canvases that Chrome and Firefox paint on any desktop.
+const SHARP: f64 = 4.0;
+const PIXELS: f64 = 120e6;
+const SIDE: f64 = 32767.0;
+
 /// The chart's buttons, by their ids: each id is also what the button asks of `symbol::edit`.
 const BUTTONS: [&str; 6] = ["add", "sibling", "twin", "cut", "left", "right"];
 
@@ -70,10 +76,6 @@ struct Page {
     at: Cell<usize>,
     /// The chart as last drawn, and the name to save it under: its downloads catch up with this.
     drawn: RefCell<(String, String)>,
-    /// PNG export: the browser rasterises an SVG into one of these, and its load handler paints it onto
-    /// a canvas. One image to each pair of links for the page's whole life, so a newer drawing always
-    /// replaces an older one.
-    images: [HtmlImageElement; 2],
     timer: Cell<i32>,
     save: Closure<dyn FnMut()>,
     /// The look last copied, as a unit's fields have it: the page's own, and never the system's clipboard.
@@ -147,6 +149,9 @@ fn main() {
         *page.marks.borrow_mut() = kept_marks(&page.win);
         page.shelve(false);
     });
+    for (which, link) in LINKS.iter().enumerate() {
+        on(&format!("{link}png"), "click", move |page| page.paint(which));
+    }
     // a limit is taken once it is whole, not at every digit of it: half a number would squeeze the chart flat
     for limit in LIMITS {
         on(limit, "change", |page| page.fit(false));
@@ -559,6 +564,46 @@ fn hear(target: &web_sys::EventTarget, event: &str, act: impl Fn(&Page, web_sys:
     heard.forget();
 }
 
+/// Paints `img` at `k` times its own size and saves it as the PNG `file`. Where the browser cannot paint
+/// so large a canvas, it tries again with half the pixels, down to the picture's own size, and says so
+/// past that. The `button` that asked is lit again either way.
+fn png(img: HtmlImageElement, k: f64, file: String, button: Element) {
+    let win = web_sys::window().unwrap();
+    let doc = win.document().unwrap();
+    let canvas: HtmlCanvasElement = doc.create_element("canvas").unwrap().unchecked_into();
+    let (w, h) = ((f64::from(img.natural_width()) * k).floor(), (f64::from(img.natural_height()) * k).floor());
+    canvas.set_width(w as u32);
+    canvas.set_height(h as u32);
+    // an SVG is drawn afresh at the size it is drawn to, so it comes out as sharp as the canvas is fine
+    let ctx = canvas.get_context("2d").ok().flatten().map(JsCast::unchecked_into::<CanvasRenderingContext2d>);
+    let painted = ctx.is_some_and(|ctx| ctx.draw_image_with_html_image_element_and_dw_and_dh(&img, 0.0, 0.0, w, h).is_ok());
+    let saved = move |blob: Option<web_sys::Blob>| {
+        match blob.and_then(|blob| web_sys::Url::create_object_url_with_blob(&blob).ok()) {
+            Some(url) => {
+                let a: web_sys::HtmlElement = doc.create_element("a").unwrap().unchecked_into();
+                a.set_attribute("href", &url).unwrap();
+                a.set_attribute("download", &file).unwrap();
+                a.click();
+                // the browser reads the file in its own time, so it is let go of only well after
+                let forget = Closure::once_into_js(move || {
+                    let _ = web_sys::Url::revoke_object_url(&url);
+                });
+                let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(forget.unchecked_ref(), 60_000);
+            }
+            None if k > 1.0 => return png(img, (k * std::f64::consts::FRAC_1_SQRT_2).max(1.0), file, button),
+            None => {
+                let _ = win.alert_with_message("This picture is too large for the browser to paint as a PNG: a smaller export size, or a smaller chart, helps.");
+            }
+        }
+        button.set_attribute("aria-disabled", "false").unwrap();
+    };
+    if painted {
+        let _ = canvas.to_blob(Closure::once_into_js(saved).unchecked_ref());
+    } else {
+        saved(None);
+    }
+}
+
 /// Where the branch of unit `at` ends: all under it follows it, up to the next unit that is no deeper.
 fn branch(units: &[(usize, String)], at: usize) -> usize {
     (at + 1..units.len()).find(|&j| units[j].0 <= units[at].0).unwrap_or(units.len())
@@ -687,26 +732,6 @@ impl Page {
             }
         }
 
-        let images = LINKS.map(|link| {
-            let image = HtmlImageElement::new().unwrap();
-            let (img, d) = (image.clone(), doc.clone());
-            let paint = Closure::<dyn FnMut()>::new(move || {
-                let canvas: HtmlCanvasElement = d.create_element("canvas").unwrap().unchecked_into();
-                canvas.set_width(img.natural_width());
-                canvas.set_height(img.natural_height());
-                let Ok(Some(ctx)) = canvas.get_context("2d") else { return };
-                if ctx.unchecked_into::<CanvasRenderingContext2d>().draw_image_with_html_image_element(&img, 0.0, 0.0).is_ok() {
-                    // a canvas too large for the browser gives back an empty picture: better no link than that
-                    if let Some(url) = canvas.to_data_url().ok().filter(|u| u.starts_with("data:image/png")) {
-                        d.get_element_by_id(&format!("{link}png")).unwrap().set_attribute("href", &url).unwrap();
-                    }
-                }
-            });
-            image.set_onload(Some(paint.as_ref().unchecked_ref()));
-            paint.forget();
-            image
-        });
-
         let kept = stored(&win);
         let marks = kept_marks(&win);
 
@@ -729,7 +754,6 @@ impl Page {
             form,
             look,
             grim,
-            images,
         }
     }
 
@@ -766,7 +790,7 @@ impl Page {
     }
 
     /// Draws the chart, with a target over each unit to pick it by. Its downloads follow a moment after
-    /// the last change: a large chart is too much to paint afresh at every keystroke.
+    /// the last change: a large chart's files are too much to write afresh at every keystroke.
     fn chart(&self) {
         let units = self.units.borrow();
         let saved: Vec<UrlSearchParams> = units.iter().map(|u| UrlSearchParams::new_with_str(&u.1).unwrap()).collect();
@@ -1373,19 +1397,32 @@ impl Page {
         self.doc.get_element_by_id("examples").unwrap().insert_adjacent_html("beforeend", &html).unwrap();
     }
 
-    /// Points one pair of download links, the mark's or the chart's, at a new picture.
+    /// Points the SVG link of one pair, the mark's or the chart's, at a new picture. Its PNG button
+    /// paints whatever that link holds.
     fn export(&self, which: usize, svg: &str, file: &str) {
+        let link = self.doc.get_element_by_id(&format!("{}svg", LINKS[which])).unwrap();
+        link.set_attribute("href", &format!("data:image/svg+xml;charset=utf-8,{}", String::from(js_sys::encode_uri_component(svg)))).unwrap();
+        link.set_attribute("download", &format!("{file}.svg")).unwrap();
+    }
+
+    /// Saves the picture one pair's SVG link holds as a PNG, painted only now: a large chart takes some
+    /// seconds, while its button is dimmed and a second click does nothing.
+    fn paint(&self, which: usize) {
         let link = |kind: &str| self.doc.get_element_by_id(&format!("{}{kind}", LINKS[which])).unwrap();
-        let href = format!("data:image/svg+xml;charset=utf-8,{}", String::from(js_sys::encode_uri_component(svg)));
-        let (svg_link, png_link, image) = (link("svg"), link("png"), &self.images[which]);
-        svg_link.set_attribute("href", &href).unwrap();
-        svg_link.set_attribute("download", &format!("{file}.svg")).unwrap();
-        png_link.set_attribute("download", &format!("{file}.png")).unwrap();
-        if image.src() != href {
-            // no PNG link until the new picture is painted, so an old picture can never be saved under a new name
-            png_link.remove_attribute("href").unwrap();
-            image.set_src(&href);
+        let (svg, button) = (link("svg"), link("png"));
+        let (Some(href), Some(file)) = (svg.get_attribute("href"), svg.get_attribute("download")) else { return };
+        if button.get_attribute("aria-disabled").as_deref() == Some("true") {
+            return;
         }
+        button.set_attribute("aria-disabled", "true").unwrap();
+        let (img, file) = (HtmlImageElement::new().unwrap(), format!("{}.png", file.trim_end_matches(".svg")));
+        let loaded = img.clone();
+        let paint = Closure::once_into_js(move || {
+            let (w, h) = (f64::from(loaded.natural_width()), f64::from(loaded.natural_height()));
+            png(loaded, SHARP.min((PIXELS / (w * h)).sqrt()).min(SIDE / w.max(h)).max(1.0), file, button);
+        });
+        img.set_onload(Some(paint.unchecked_ref()));
+        img.set_src(&href);
     }
 
     /// The fragment is the save file, packed: bookmark or share the address to keep this exact chart. It

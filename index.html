@@ -29,8 +29,10 @@ header p { flex-basis: 100%; margin: 0; color: var(--dim); }
 .export a, .export button { padding: 5px 12px; background: none; color: var(--fg); border: 1px solid var(--edge); font: inherit; text-decoration: none; cursor: pointer; }
 .export :is(a[href], button:not([aria-disabled=true])):hover { border-color: var(--fg); }
 /* the saves are what the page is for */
-.export [download] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-.export [download][href]:hover { background: #fff; }
+.export :is([download], .save) { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.export :is([download][href], .save:not([aria-disabled=true])):hover { background: #fff; }
+/* a PNG being painted */
+.export .save[aria-disabled=true] { cursor: progress; }
 .export a:not([href]) { opacity: .35; transition: opacity .2s .2s; }
 /* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
 .export [aria-disabled=true] { opacity: .35; cursor: default; }
@@ -169,7 +171,7 @@ html:not(.grim) .grim-only { display: none; }
     <span class="saves">
       <button type="button" id="open">Open chart JSON</button>
       <a id="chart-svg" download>Save chart SVG</a>
-      <a id="chart-png" download>Save chart PNG</a>
+      <button type="button" id="chart-png" class="save">Save chart PNG</button>
       <a id="chart-json" download>Save chart JSON</a>
     </span>
     <input type="file" id="file" accept=".json,application/json" hidden>
@@ -193,7 +195,7 @@ html:not(.grim) .grim-only { display: none; }
   <div id="checks" class="hint"></div>
   <details class="hint">
     <summary>How the chart works</summary>
-    <p>Pick a unit in the chart to edit it below. A new subordinate or sibling starts as a copy of the picked unit, placed under it or beside it. A unit is removed or moved with all that is under it; the top unit stays and has no siblings. The chart is saved at the top unit's export size. A large size slows editing, and if Save chart PNG stays dim, the picture is too large for the browser: a smaller size, or a smaller chart, helps with both. A chart holds 500 units at most.</p>
+    <p>Pick a unit in the chart to edit it below. A new subordinate or sibling starts as a copy of the picked unit, placed under it or beside it. A unit is removed or moved with all that is under it; the top unit stays and has no siblings. The chart is saved at the top unit's export size, and Save chart PNG paints it four times as fine, or as fine as the browser can paint so large a picture: a large chart takes a few seconds, while the button is dimmed. A chart holds 500 units at most.</p>
     <p>On the page the chart has the whole width of the window, and is drawn at half size where there is room. Max width and Max height, in pixels, hold it to less: it is drawn smaller to fit, down to a quarter size, and past that it scrolls. A limit takes hold when Enter is pressed or its field is left. This browser keeps the two limits; they are no part of the chart, of its link or of a saved file.</p>
     <p>Save chart JSON writes the whole chart, its look included, as a file to edit and to share. Each unit lists the units under it as its subordinates, and its other fields carry the names and values the form uses. Open chart JSON opens such a file in the mode it names, in place of the chart here; Back in the browser brings the chart before it back. The examples at the top of the page open the same way, and each one's JSON link saves it as such a file.</p>
     <p>Each unit stands to the unit above it as one of its own (organic), attached to it (from elsewhere, under its command), in support of it (under its own command) or detached from it (its own, serving elsewhere), and each has a line of its own, which the key names. A unit with units attached to it is marked reinforced (+), one with units detached from it reduced (-); losses are a status instead, understrength.</p>
@@ -212,7 +214,7 @@ html:not(.grim) .grim-only { display: none; }
     <div id="preview"><noscript>This page draws with WebAssembly and needs JavaScript switched on.</noscript></div>
     <nav class="export" aria-label="Export">
       <a id="svg" download>Save SVG</a>
-      <a id="png" download>Save PNG</a>
+      <button type="button" id="png" class="save">Save PNG</button>
       <a id="reset" href=".">Reset</a>
     </nav>
     <p class="hint">The address bar always holds this exact mark, and the whole chart with it: bookmark it or share it to keep it. Reset starts both afresh.</p>

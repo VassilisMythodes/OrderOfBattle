@@ -88,7 +88,8 @@ field `footer`), key.
     view time.
 11. **What a chart adds up.** `tallies` (strengths), `checks` (what does not add up, listed under
     the chart; every example must come out clean), and the key, which shows each thing the chart uses.
-12. **Exports.** SVG as a data URL; PNG by painting that SVG onto a canvas; JSON; the address bar.
+12. **Exports.** SVG as a data URL; PNG by painting that SVG onto a canvas at four times its size,
+    only when its button is clicked (`png` in `main.rs`); JSON; the address bar.
 
 Already here, to use before writing anything new:
 
