@@ -1859,10 +1859,11 @@ pub fn from_link(link: &str) -> Vec<(usize, String)> {
     units
 }
 
-/// Every value of a link's fields, as the link writes it, given to `to`, which returns a new value
-/// written so, or none to leave it. Nothing else of the link is touched.
+/// Every value of a link's `DEVICES` fields, the only ones that wear a picture, as the link writes it,
+/// given to `to`, which returns a new value written so, or none to leave it. Nothing else of the link
+/// is touched: a picture a stranger's file puts in a unit's notes is never kept by the browser.
 fn swap(link: &str, to: &mut dyn FnMut(&str) -> Option<String>) -> String {
-    let fields: Vec<String> = link.split('&').map(|f| f.split_once('=').and_then(|(k, v)| Some(format!("{k}={}", to(v)?))).unwrap_or_else(|| f.into())).collect();
+    let fields: Vec<String> = link.split('&').map(|f| f.split_once('=').filter(|(k, _)| DEVICES.contains(k)).and_then(|(k, v)| Some(format!("{k}={}", to(v)?))).unwrap_or_else(|| f.into())).collect();
     fields.join("&")
 }
 
@@ -3015,7 +3016,7 @@ mod tests {
         let pic = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
         // as the form writes it: every letter but the safe ones escaped
         let enc: String = pic.bytes().map(|b| if b.is_ascii_alphanumeric() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
-        let link = format!("mode=&name=A+b%26c&emblem={enc}&sub=1&badge={enc}&notes=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%");
+        let link = format!("mode=&title={enc}&name=A+b%26c&emblem={enc}&sub=1&badge={enc}&notes={enc}&crestown=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%");
         let store = RefCell::new(HashMap::new());
         let stowed = stow(&link, &mut |hex, p| {
             store.borrow_mut().insert(hex.to_string(), p.to_string());
@@ -3023,22 +3024,26 @@ mod tests {
         });
         assert_eq!(store.borrow().len(), 1, "one picture kept once, however many units wear it");
         let hex = store.borrow().keys().next().unwrap().clone();
-        assert_eq!(stowed, format!("mode=&name=A+b%26c&emblem=picture%3A{hex}&sub=1&badge=picture%3A{hex}&notes=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%"));
+        // only the fields that wear a picture give theirs up: one in the title or the notes stays where it is
+        assert_eq!(stowed, format!("mode=&title={enc}&name=A+b%26c&emblem=picture%3A{hex}&sub=1&badge=picture%3A{hex}&notes={enc}&crestown=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%"));
         assert_eq!(unstow(&stowed, &|h| store.borrow().get(h).cloned()), link, "found again, byte for byte");
         // nowhere to keep it: the picture stays in the link
         assert_eq!(stow(&link, &mut |_, _| false), link);
         // a link without pictures, or with nothing kept, passes untouched
-        let plain = "mode=40k&style=night&title=%3Cscript%3E&sub=2&picture=1&=&&x";
+        let plain = "mode=40k&style=night&title=%3Cscript%3E&sub=2&picture=1&=&&x&emblem=&badge&crestown=M0,0+L4,4";
         assert_eq!(stow(plain, &mut |_, _| panic!("no picture here")), plain);
         assert_eq!(unstow(plain, &|_| panic!("no reference here")), plain);
         // a reference not found, not of 16 hex digits, or found to be no picture or another one, stays
-        let refs = format!("emblem=picture%3A{hex}&badge=picture:{hex}&crestown=picture%3A{}&a=picture%3AZZ&b=picture%3A{}", hex.to_uppercase(), "0".repeat(17));
+        let refs = format!("emblem=picture%3A{hex}&badge=picture:{hex}&crestown=picture%3A{}&emblem=picture%3AZZ&badge=picture%3A{}", hex.to_uppercase(), "0".repeat(17));
         assert_eq!(unstow(&refs, &|_| None), refs);
         for spoilt in ["<script>alert(1)</script>", "data:image/png;base64,AAAA\"><x", "data:image/png;base64,AAAA"] {
             assert_eq!(unstow(&refs, &|_| Some(spoilt.into())), refs, "{spoilt}");
         }
         // the unescaped spelling of a reference is found as well
         assert!(unstow(&format!("badge=picture:{hex}"), &|h| store.borrow().get(h).cloned()).ends_with(&enc));
+        // and a reference in a field that wears no picture is left a reference
+        let notes = format!("notes=picture%3A{hex}&name=picture:{hex}");
+        assert_eq!(unstow(&notes, &|h| store.borrow().get(h).cloned()), notes);
     }
 
     /// `cargo test gallery -- --ignored` also writes target/own-words.html: slot text, an echelon written
