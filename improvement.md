@@ -1018,12 +1018,39 @@ word.
 
 Tick as each lands, with the commit.
 
-- [ ] F1 branch `polish`, G1 run, G2 baseline copied
-- [ ] F2 this file committed on the branch
-- [ ] F3 `shots` and `parity` written and run on the untouched page
-- [ ] F4 the hooks test
-- [ ] F5 `style.css`, inlined, pixel for pixel as before
+- [x] F1 branch `polish`, G1 run (26 passed, 6 ignored), G2 baseline copied
+- [x] F2 this file committed on the branch (`1fc1894`)
+- [x] F3 `shots` and `parity` written and run on the untouched page
+- [x] F4 the hooks test (`d6891d9`; 27 passed)
+- [x] F5 `style.css`, inlined, pixel for pixel as before (`41bcf94`)
 - [ ] F6 mock-ups shown; decisions D1 to D4 put to the user, and the answers written here
+
+Where things are (the session's scratchpad, `C:\Users\Vassilis\AppData\Local\Temp\claude\s\433033326761\scratchpad`,
+which a reboot can clear):
+- `tools\`: `drive.mjs` (Chrome over CDP, Firefox over BiDi), `shots.mjs`, `parity.mjs` (also `--compare`), `tile.py`,
+  `samepix.py`, `sheet.py` (contact sheets), `cssdecl.py` (two stylesheets compared declaration by declaration).
+- `baseline\`: `gallery\` (G2), `shots\` (the full matrix of 80), `parity-chrome\` and `parity-firefox\` (G3). Parity
+  gives the same result twice, and the same in Firefox as in Chrome.
+- `mockup-a\style.css`, `mockup-b\style.css`, their last pictures in `shots4\`, notes in `notes\mockup-*.md`;
+  the pictures put to the user in `pick\`.
+
+Measured on the untouched page: at 390 px the page is 422 px wide, so it already scrolls sideways on a phone (G6).
+One full-matrix run in 80 showed a single pixel inside a chart differ, and a re-run matched: Chrome's rasteriser,
+not the page.
+
+Found by the mock-ups, to apply in lane S:
+- Rule 9 forbids a large blurred shadow on what holds the chart, so 6.2's 24 px `--shadow` is not for `#tree`: a
+  2 px and 6 px shadow, or a hairline alone.
+- The tiles' hover cannot be `--surface`, the page's own ground: a `--hover` token.
+- `--rule` is too faint to edge a white paper on the light desk: a `--sheet-edge` token in each theme.
+- Selection and hover inside `#tree` lie on the look's paper, not on the theme: one colour in both themes that
+  passes 3 to 1 on white and on the darkest paper (A's `--pick` `#d4207f`, 4.9 and 3.8; `#c2410c` gives 5.2 and 3.6).
+- The behaviour section paints the phone's sticky preview with `var(--bg)`: keep `--bg` as an alias of `--surface`.
+- `.export` has five jobs, not four: the pad has two rows. Moving Delete to the end of its group needs markup;
+  CSS `order` would break the tab order.
+- For B: Bahnschrift with `font-stretch: 87.5%` stood in for Barlow Semi Condensed. Its orange and an amber warning
+  are close, so the warning stays yellow-brown.
+- 6.5 puts D2's docked editor at 1,640 px, section 8 at 1,600: 1,640 is the one T10's sum allows.
 - [ ] F7 tokens written; foundation committed
 - [ ] Wave 1: L Structure merged
 - [ ] Wave 1: I Identity merged, its snippets placed
