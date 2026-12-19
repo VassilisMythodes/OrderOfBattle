@@ -4,22 +4,22 @@
     "title": "The Muster of Emberdeep", "marking": "Hold record, second copy", "footer": "Deep roots, hard stone", "sizenames": "army=Muster, regiment=Clan, company=Kin-band" },
   "unit": {
     "folk": "dwarf", "icon": "highking", "mod1": "runic", "mod2": "royal", "size": "army", "command": true,
-    "fill": "custom", "colour": "#2a4f8f", "livery": "quarterly", "colour2": "#8a2a20", "charge": "custom", "chargecolour": "#f2dc9b", "colourname": "Emberdeep", "rim": "double",
+    "fill": "custom", "colour": "#2a4f8f", "livery": "quarterly", "colour2": "#c8402e", "charge": "custom", "chargecolour": "#f2dc9b", "colourname": "Emberdeep", "rim": "double",
     "pips": 3, "pip": "star", "motto": "What is delved is ours", "deeds": "Ashen Stair, the Fell Gate",
     "name": "Muster of Emberdeep", "throng": "Emberdeep Hold", "commander": "High Thane Asgrim", "wargear": "Ember crown", "notes": "Marching on the Ashen Stair",
     "hqcount": "30", "location": "Kingsgate", "sighted": "Third bell", "direction": 45,
     "subordinates": [
       { "folk": "dwarf", "icon": "clanwarriors", "mod1": "runic", "mod2": "oathbound", "size": "regiment", "command": true,
-        "fill": "custom", "colour": "#8a2a20", "livery": "chief", "colour2": "#1b1b1b", "charge": "custom", "chargecolour": "#f2dc9b", "colourname": "Clan Ironhand",
+        "fill": "custom", "colour": "#c8402e", "livery": "chief", "colour2": "#1b1b1b", "charge": "custom", "chargecolour": "#f2dc9b", "colourname": "Clan Ironhand",
         "badge": "M30,99 L30,50 L20,40 L20,30 L30,38 L30,10 L38,10 L38,40 L42,40 L42,4 L50,4 L50,40 L54,40 L54,8 L62,8 L62,42 L66,42 L66,16 L74,16 L74,60 L66,80 L66,99 Z", "badgename": "The Iron Hand",
         "name": "Clan Ironhand", "commander": "Thane Hrefna", "wargear": "Iron gauntlets", "notes": "The right of the line", "location": "East stair", "sighted": "Third bell", "hqcount": "12",
         "subordinates": [
           { "folk": "dwarf", "icon": "hammerers", "mod1": "greatweapons", "mod2": "elite", "size": "company",
-            "fill": "custom", "colour": "#8a2a20", "livery": "chief", "colour2": "#1b1b1b", "charge": "custom", "chargecolour": "#f2dc9b", "colourname": "Clan Ironhand",
+            "fill": "custom", "colour": "#c8402e", "livery": "chief", "colour2": "#1b1b1b", "charge": "custom", "chargecolour": "#f2dc9b", "colourname": "Clan Ironhand",
             "badge": "M30,99 L30,50 L20,40 L20,30 L30,38 L30,10 L38,10 L38,40 L42,40 L42,4 L50,4 L50,40 L54,40 L54,8 L62,8 L62,42 L66,42 L66,16 L74,16 L74,60 L66,80 L66,99 Z", "badgename": "The Iron Hand",
             "name": "Ironhand Hammers", "commander": "Brannoc", "wargear": "Great hammers", "notes": "Sworn to the Thane", "location": "East stair", "sighted": "Third bell", "count": "120" },
           { "folk": "dwarf", "icon": "crossbows", "mod1": "crossbow", "mod2": "regular", "size": "company",
-            "fill": "custom", "colour": "#8a2a20", "livery": "chief", "colour2": "#1b1b1b", "charge": "custom", "chargecolour": "#f2dc9b", "colourname": "Clan Ironhand",
+            "fill": "custom", "colour": "#c8402e", "livery": "chief", "colour2": "#1b1b1b", "charge": "custom", "chargecolour": "#f2dc9b", "colourname": "Clan Ironhand",
             "badge": "M30,99 L30,50 L20,40 L20,30 L30,38 L30,10 L38,10 L38,40 L42,40 L42,4 L50,4 L50,40 L54,40 L54,8 L62,8 L62,42 L66,42 L66,16 L74,16 L74,60 L66,80 L66,99 Z", "badgename": "The Iron Hand",
             "name": "Ironhand Bolts", "commander": "Sigrun", "wargear": "Crossbows", "notes": "On the high ledges", "location": "East stair", "sighted": "Third bell", "count": "150" }
         ] },
