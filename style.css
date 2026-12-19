@@ -18,7 +18,7 @@
   --warn-ink: #7a4d00;  --warn-bg: #fff4d6;   /* the checks; semantic, not the accent */
   --paper:   #e8e8e5;   /* the pad's ground, the same in both themes (T11) */
   --paper-ink: #141414;   /* what is drawn on --paper: the preview's text, as the pad's own ink */
-  --sheet-edge: #878c96;   /* round the chart and the preview: 3.4 to 1 on a white paper, 5.6 on the darkest */
+  --sheet-edge: #7d828c;   /* round the chart, the preview and the pad: 3 to 1 or more on the desk, on --paper, on white and on the darkest paper */
   --thumb-ground: transparent;   /* under a tile's picture: the marks are drawn in dark ink, so the dark theme lays paper under them */
   /* on the chart's own paper, which is the look's and not the theme's: one magenta for both themes */
   --pick: #d4207f;  --pick-veil: rgb(212 32 127 / .10);
@@ -45,7 +45,7 @@
   --bar-h: calc(var(--h) + var(--s-4));  --tool-h: calc(var(--h) + var(--s-2));  --icon: 20px;   /* the app bar, the toolbar, an icon */
   --logo: 24px;  --wordmark: 18px;  --wordmark-40k: 20px;   /* the logo's height, and each mode's wordmark in the app bar */
   --tile: 96px;  --thumb-w: 62px;  --thumb-h: 46px;  --card: 150px;  --preview-h: 260px;  --preview-sm: 112px;  --pad-w: 456px;  --measure: 65ch;
-  --field-w: 240px;  --limit-w: 96px;   /* Theme and Title in the settings strip; a Max width or height */
+  --field-w: 240px;  --theme-w: 300px;  --limit-w: 96px;   /* Title, and Theme, whose names are long, in the settings strip; a Max width or height */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -217,11 +217,15 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 @media (max-width: 1679px) { .toolbar .group:nth-child(-n+2) > button { width: var(--h); padding: 0; gap: 0; font-size: 0; } }
 @media (max-width: 1099px) { .toolbar .group:nth-child(3) > button { width: var(--h); padding: 0; gap: 0; font-size: 0; } }
 /* the two modes: a segmented control, the current one filled */
-.modes { display: flex; flex: none; border: var(--line) solid var(--edge); border-radius: var(--r); }
-.modes a { display: flex; align-items: center; min-height: calc(var(--h) - 2 * var(--line)); padding: 0 var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-decoration: none; white-space: nowrap; transition: background-color var(--ease), color var(--ease); }
-.modes a + a { border-left: var(--line) solid var(--edge); }
+.modes { display: flex; flex: none; }
+.modes a { display: flex; align-items: center; min-height: var(--h); padding: 0 var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-decoration: none; white-space: nowrap; border: var(--line) solid var(--edge); transition: background-color var(--ease), color var(--ease); }
+.modes a:first-child { border-radius: var(--r) 0 0 var(--r); }
+.modes a:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.modes a + a { margin-left: calc(-1 * var(--line)); }
+.modes a[aria-current] { position: relative; border-color: var(--ink); }
 .modes a:hover { background: var(--hover); color: var(--ink); }
 .modes a[aria-current] { background: var(--ink); color: var(--on-ink); font-weight: var(--w-2); }
+@media (forced-colors: active) { .modes a[aria-current] { background: SelectedItem; color: SelectedItemText; forced-color-adjust: none; } }
 .modes a:focus-visible { outline-offset: calc(-1 * var(--ring)); box-shadow: inset 0 0 0 calc(var(--ring) * 2) var(--on-ink); }
 /* a fold: one closed row that opens, where the window is narrow; wider, its contents lie open and its row is gone.
    The chart's settings fold under 761 px, the app bar's files where they would not fit beside the wordmark.
@@ -261,7 +265,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 .actions { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; }
 /* the example charts: each one's name opens it, and its JSON link saves its file */
 .examples { display: grid; gap: 0 var(--s-2); color: var(--ink-2); font-size: var(--t-2); }
-.examples > span { display: flex; align-items: center; gap: var(--s-2); }
+.examples > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
 .examples a { display: inline-flex; align-items: center; min-height: var(--h); color: var(--ink); font-size: var(--t-3); }
 .examples a[download] { color: var(--ink-2); font-size: var(--t-2); }
 /* the chart's settings: Theme and Title in sight, the rest folded, the two limits at the end of the row */
@@ -269,6 +273,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 #chart > #look.strip { display: block; width: auto; margin: var(--s-2) var(--gutter) 0; }
 #look .fold-panel > label { display: flex; flex: 0 1 auto; align-items: center; gap: var(--s-2); min-width: 0; color: var(--ink-2); font-size: var(--t-2); white-space: nowrap; }
 #look .fold-panel > label > :is(select, input) { flex: 0 1 var(--field-w); width: var(--field-w); min-width: 0; }
+#look .fold-panel > label > select[name=style] { flex-basis: var(--theme-w); width: var(--theme-w); }
 #look .fold-panel > .limit > input { flex: none; width: var(--limit-w); }
 .more[open] { flex-basis: 100%; }
 .more > .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-3) var(--s-4); margin: var(--s-2) 0 var(--s-2); }
@@ -300,7 +305,8 @@ footer { margin-top: var(--s-7); padding: var(--s-4) 0 var(--s-6); border-top: v
   /* the name on a row of its own; under it the modes, the files and Help */
   .appbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); gap: var(--s-2); padding-top: var(--s-2); padding-bottom: var(--s-2); }
   .appbar h1 { flex-basis: 100%; }
-  .modes a { padding: 0 var(--s-2); }
+  .modes { flex: 0 1 auto; min-width: 0; }
+  .modes a { padding: 0 var(--s-2); white-space: normal; }
   .help-button { width: var(--h); padding: 0; gap: 0; font-size: 0; }
   /* the toolbar scrolls sideways, its scrollbar under the buttons; a finger swipes it, so there it has none */
   .toolbar { height: auto; min-height: var(--tool-h); padding-top: var(--s-1); padding-bottom: var(--s-1); }
