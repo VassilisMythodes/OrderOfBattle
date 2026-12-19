@@ -185,8 +185,13 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 #checks p { color: var(--warn-ink); font-weight: var(--w-2); }
 #checks ul { max-width: var(--measure); margin: var(--s-1) 0 0; padding-left: var(--s-5); }
 #checks li + li { margin-top: var(--s-1); }
+/* a message about the last step: a warning, as the checks are, at the foot of the window over every panel. Empty, it is nothing */
+#message { inset: auto var(--gutter) var(--gutter); max-width: var(--measure); margin: 0 auto; padding: var(--s-3) var(--s-4); background: var(--warn-bg); color: var(--ink); border: 0; border-left: var(--stripe) solid var(--warn-ink); border-radius: 0; box-shadow: var(--shadow-pop); font-size: var(--t-3); }
+#message:empty { padding: 0; border: 0; box-shadow: none; }
 
 /* ---- editor ---- */
+/* the selected unit's name and type, over the preview and the form */
+#unit-name { grid-column: 1 / -1; font-size: var(--t-5); }
 /* a hint under a field: what it needs said, smaller and fainter than its label */
 .hint { display: block; color: var(--ink-3); font-size: var(--t-1); font-weight: var(--w-1); line-height: var(--lh-tight); }
 #preview { display: flex; height: var(--preview-h); padding: var(--s-4); background: var(--paper); color: var(--paper-ink); outline: var(--line) solid var(--sheet-edge); outline-offset: calc(-1 * var(--line)); }
@@ -341,6 +346,9 @@ footer { margin-top: var(--s-7); padding: var(--s-4) 0 var(--s-6); border-top: v
 /* ---- behaviour (improvement.md 3.3): these rules do work that would otherwise be code. Restyle around them; keep what they do ---- */
 /* a PNG being painted */
 button.save[aria-disabled=true] { cursor: progress; }
+/* and says so: its own words give way to "Exporting…" until it is done, in both modes */
+button.save[aria-disabled=true] { font-size: 0; }
+button.save[aria-disabled=true]::after { content: "Exporting…"; font-size: var(--t-3); }
 a[download]:not([href]) { opacity: .35; transition: opacity .2s .2s; }
 /* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
 :is(a, button)[aria-disabled=true] { opacity: .35; cursor: default; }

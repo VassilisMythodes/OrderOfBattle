@@ -127,6 +127,7 @@ fn main() {
         page.record(&page.now());
         page.shelve(false);
         page.ruled();
+        page.raise();
     });
     // the pad's own controls lie inside the mark's form, so a change to where it goes is heard here too
     on("mark", "input", |page| {
@@ -197,6 +198,12 @@ fn main() {
     on("undo", "click", |page| page.walk(true));
     on("redo", "click", |page| page.walk(false));
     let doc = PAGE.with(|page| page.doc.clone());
+    // a message lasts until the next click or edit: heard on the way down, before the handler that may say the next one
+    for event in ["click", "input"] {
+        let heard = Closure::<dyn FnMut()>::new(|| PAGE.with(Page::hush));
+        doc.add_event_listener_with_callback_and_bool(event, heard.as_ref().unchecked_ref(), true).unwrap();
+        heard.forget();
+    }
     hear(&doc, "keydown", |page, event| {
         let Some(key) = event.dyn_ref::<web_sys::KeyboardEvent>() else { return };
         // in a field of text or numbers the keys undo the typing, as they do anywhere
@@ -216,7 +223,7 @@ fn main() {
     on("unit-json", "click", |page| page.offer_unit());
     on("keep-unit", "click", |page| {
         if page.kept.borrow().length() >= KEEPS {
-            let _ = page.win.alert_with_message(&format!("The library is full ({KEEPS} units). Delete one to save another."));
+            page.say(&format!("The library is full ({KEEPS} units). Delete one to save another."));
             return;
         }
         let file = {
@@ -304,7 +311,7 @@ fn main() {
         match own::import(&pasted) {
             Ok(device) => page.put(&device),
             Err(why) => {
-                let _ = page.win.alert_with_message(&why);
+                page.say(&why);
             }
         }
     });
@@ -319,7 +326,7 @@ fn main() {
         let input: web_sys::HtmlInputElement = page.doc.get_element_by_id("own-pad-file").unwrap().unchecked_into();
         if let Some(file) = input.files().and_then(|files| files.get(0)) {
             if !["image/png", "image/jpeg", "image/webp"].contains(&file.type_().as_str()) {
-                let _ = page.win.alert_with_message("That file isn't a PNG, JPEG or WebP image.");
+                page.say("That file isn't a PNG, JPEG or WebP image.");
             } else if let Ok(url) = web_sys::Url::create_object_url_with_blob(&file) {
                 page.picture.set_src(&url);
             }
@@ -330,7 +337,7 @@ fn main() {
     hear(&picture, "load", |page, _| page.took());
     hear(&picture, "error", |page, _| {
         let _ = web_sys::Url::revoke_object_url(&page.picture.src());
-        let _ = page.win.alert_with_message("This image couldn't be read. Try another file.");
+        page.say("This image couldn't be read. Try another file.");
     });
     // Your marks: what the pad's choice holds now is kept, to be worn again on any unit
     on("own-pad-keep", "click", |page| {
@@ -346,7 +353,7 @@ fn main() {
             page.rack(true);
             return;
         };
-        let _ = page.win.alert_with_message(&why);
+        page.say(&why);
     });
     let rack = PAGE.with(|page| page.doc.get_element_by_id("own-pad-marks").unwrap());
     hear(&rack, "click", |page, event| {
@@ -449,6 +456,20 @@ fn ruling(pad: &[(Vec<[i32; 2]>, bool)], pen: bool) -> String {
         }
     }
     svg + "</svg>"
+}
+
+/// What the page calls a unit: its name, then its type, as the editor's heading and the library's cards
+/// show it. A unit with neither is called by its whole description, as a screen reader hears it in the chart.
+fn called(get: &dyn Fn(&str) -> String) -> String {
+    let name: String = get("name").trim().chars().take(symbol::MAX_TEXT).collect();
+    let icon = get("icon");
+    let kind = symbol::choices(&get("mode")).into_iter().find(|c| c.0 == "icon").and_then(|c| c.1.into_iter().find(|o| o.0 == icon)).map(|o| o.1);
+    match (name.is_empty(), kind) {
+        (false, Some(kind)) => format!("{name} · {kind}"),
+        (false, None) => name,
+        (true, Some(kind)) => kind.into(),
+        (true, None) => symbol::describe(get),
+    }
 }
 
 /// The tick boxes of a form, by name, each with whether it starts ticked.
@@ -591,9 +612,7 @@ fn png(img: HtmlImageElement, k: f64, file: String, button: Element) {
                 let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(forget.unchecked_ref(), 60_000);
             }
             None if k > 1.0 => return png(img, (k * std::f64::consts::FRAC_1_SQRT_2).max(1.0), file, button),
-            None => {
-                let _ = win.alert_with_message("This chart is too large to export as a PNG here. Lower the export size, or export SVG.");
-            }
+            None => PAGE.with(|page| page.say("This chart is too large to export as a PNG here. Lower the export size, or export SVG.")),
         }
         button.set_attribute("aria-disabled", "false").unwrap();
     };
@@ -786,6 +805,9 @@ impl Page {
         let preview = self.doc.get_element_by_id("preview").unwrap();
         preview.set_inner_html(&svg);
         preview.set_attribute("style", &format!("background:{}", symbol::paper(&get))).unwrap();
+        if let Some(heading) = self.doc.get_element_by_id("unit-name") {
+            heading.set_text_content(Some(&called(&get)));
+        }
         self.export(0, &symbol::dress(&svg, &get), &symbol::slug(&symbol::describe(&get)));
     }
 
@@ -820,8 +842,9 @@ impl Page {
         // the stylesheet sizes the chart on the page, from its width at half size and its shape
         tree.set_attribute("style", &format!("--half:{}px;--ratio:{};background:{}", w / 2.0, w / h, symbol::paper(list[0].1))).unwrap();
         // what does not add up is listed under the chart, and a chart that adds up lists nothing
-        let problems: String = symbol::checks(&list).iter().map(|p| format!("<li>{}</li>", symbol::esc(p))).collect();
-        let heading = "<p>Check these</p>";
+        let problems = symbol::checks(&list);
+        let heading = format!("<p>{} {} to check</p>", problems.len(), if problems.len() == 1 { "issue" } else { "issues" });
+        let problems: String = problems.iter().map(|p| format!("<li>{}</li>", symbol::esc(p))).collect();
         self.doc.get_element_by_id("checks").unwrap().set_inner_html(&if problems.is_empty() { String::new() } else { format!("{heading}<ul>{problems}</ul>") });
         swatches(&self.doc, &list);
         *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(&list)));
@@ -1002,9 +1025,35 @@ impl Page {
         self.inked();
     }
 
+    /// Shows a message on the page, where the browser's own alert would stop it: over every panel, read out
+    /// once by a screen reader, and kept until the next click or edit. A second in the same step joins the first.
+    fn say(&self, text: &str) {
+        let Some(region) = self.doc.get_element_by_id("message") else { return };
+        let had = region.text_content().unwrap_or_default();
+        self.raise();
+        region.set_text_content(Some(&if had.is_empty() { text.into() } else { format!("{had} {text}") }));
+    }
+
+    /// Clears the message. The region stays open and empty, so a screen reader hears the next one.
+    fn hush(&self) {
+        if let Some(region) = self.doc.get_element_by_id("message").filter(|r| r.has_child_nodes()) {
+            region.set_text_content(None);
+        }
+    }
+
+    /// Opens the message's region, or brings it above a panel opened since. A browser without popovers
+    /// shows it where it lies in the page, under the chart.
+    fn raise(&self) {
+        if let Some(region) = self.doc.get_element_by_id("message") {
+            let region: &web_sys::HtmlElement = region.unchecked_ref();
+            let _ = region.hide_popover();
+            let _ = region.show_popover();
+        }
+    }
+
     /// Says that the pad holds no more.
     fn full(&self) {
-        let _ = self.win.alert_with_message(&format!("A drawing can have up to {} points in {} shapes.", own::MAX_POINTS, own::MAX_SUBPATHS));
+        self.say(&format!("A drawing can have up to {} points in {} shapes.", own::MAX_POINTS, own::MAX_SUBPATHS));
     }
 
     /// Ends the line being drawn on the pad, as Enter does: a single point is dropped.
@@ -1080,7 +1129,7 @@ impl Page {
         match worn {
             Ok(worn) => self.put(&worn),
             Err(why) => {
-                let _ = self.win.alert_with_message(&why);
+                self.say(&why);
             }
         }
     }
@@ -1092,7 +1141,7 @@ impl Page {
         if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
             let list: Array = marks.iter().map(|m| JsValue::from(m.as_str())).collect();
             if storage.set_item(MARKS, &JSON::stringify(&list).map(String::from).unwrap_or_default()).is_err() {
-                let _ = self.win.alert_with_message("Browser storage is full. Your saved drawings will be lost when this page closes.");
+                self.say("Browser storage is full. Your saved drawings will be lost when this page closes.");
             }
         }
         let look = reader("", &query(&self.look));
@@ -1181,7 +1230,7 @@ impl Page {
         let url = match self.link(text) {
             Ok(url) => url,
             Err(why) => {
-                let _ = self.win.alert_with_message(&why);
+                self.say(&why);
                 return;
             }
         };
@@ -1221,7 +1270,7 @@ impl Page {
         let new = match new {
             Ok(new) => new,
             Err(why) => {
-                let _ = self.win.alert_with_message(&why);
+                self.say(&why);
                 return;
             }
         };
@@ -1247,7 +1296,7 @@ impl Page {
         let file = match parse(text, "a unit") {
             Ok(file) => file,
             Err(why) => {
-                let _ = self.win.alert_with_message(&why);
+                self.say(&why);
                 return;
             }
         };
@@ -1288,7 +1337,7 @@ impl Page {
             why.push("This file has no new units for the library.".into());
         }
         if !why.is_empty() {
-            let _ = self.win.alert_with_message(&why.join(" "));
+            self.say(&why.join(" "));
         }
     }
 
@@ -1299,7 +1348,7 @@ impl Page {
         if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
             // a browser without room for them keeps them only while the page is open, which is worth knowing
             if storage.set_item(KEPT, &JSON::stringify(&kept).map(String::from).unwrap_or_default()).is_err() {
-                let _ = self.win.alert_with_message("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
+                self.say("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
             }
         }
         let look = query(&self.look);
@@ -1312,10 +1361,11 @@ impl Page {
             }
             let get = reader(&fields(&unit, &self.form), &look);
             let svg = symbol::render(&get).replacen("<svg ", &format!("<svg aria-hidden=\"true\" style=\"background:{}\" ", symbol::paper(&get)), 1);
-            let name = symbol::esc(&symbol::describe(&get));
+            // the card's caption is short, the buttons read out the whole description, and the pointer finds it in the title
+            let (name, caption) = (symbol::esc(&symbol::describe(&get)), symbol::esc(&called(&get)));
             let _ = write!(
                 html,
-                "<span>{svg}<span>{name}</span><span><button type=\"button\" data-add=\"{i}\" aria-label=\"Add {name} under the selected unit\">Add</button><button type=\"button\" data-forget=\"{i}\" aria-label=\"Delete {name} from the library\">Delete</button></span></span>"
+                "<span>{svg}<span title=\"{name}\">{caption}</span><span><button type=\"button\" data-add=\"{i}\" aria-label=\"Add {name} under the selected unit\">Add</button><button type=\"button\" data-forget=\"{i}\" aria-label=\"Delete {name} from the library\">Delete</button></span></span>"
             );
         }
         self.doc.get_element_by_id("kept-units").unwrap().set_inner_html(&html);

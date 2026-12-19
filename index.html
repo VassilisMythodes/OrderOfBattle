@@ -117,6 +117,8 @@
   </form>
   <div class="sheet"><div id="tree" role="radiogroup" aria-label="Unit to edit"></div></div>
   <div id="checks"></div>
+  <!-- what the page has to say about the last step, over every panel until the next click or edit: the page fills it -->
+  <div id="message" role="alert" popover="manual"></div>
 </section>
 <!-- panels opened from the bars; where a browser has no popover, they lie here in the page -->
 <div id="library" class="panel" popover>
@@ -210,6 +212,8 @@
   <p>More in the <a href="https://github.com/VassilisMythodes/OrderOfBattle#readme">README</a>.</p>
 </div>
 <main>
+  <!-- the selected unit's name and type: the page fills it -->
+  <h2 id="unit-name"></h2>
   <aside>
     <div id="preview"><noscript>This app needs JavaScript and WebAssembly to draw charts.</noscript></div>
     <div class="preview-actions" role="group" aria-label="Export symbol">

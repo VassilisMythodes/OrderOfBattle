@@ -302,9 +302,11 @@ mod tests {
         let sheet = html.find("class=\"sheet").expect("no .sheet");
         let tree = html.find(" id=\"tree\"").expect("no #tree");
         assert!(sheet < tree && !html[sheet..tree].contains("</"), "#tree is not inside .sheet");
-        for id in ["tree", "preview", "checks", "examples", "colours", "kept-units", "own-pad-grid", "own-pad-marks"] {
+        for id in ["tree", "preview", "checks", "examples", "colours", "kept-units", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
             tag(id);
         }
+        // the page's messages: read out as they come, and shown over every panel, which a manual popover alone is
+        assert!(attr(tag("message"), "role") == Some("alert") && attr(tag("message"), "popover") == Some("manual"), "#message is not role=\"alert\" popover=\"manual\"");
         for id in ["wide", "tall"] {
             assert!(tag(id).starts_with("input ") && attr(tag(id), "name").is_none(), "#{id} is not an <input> without a name");
         }
