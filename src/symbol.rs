@@ -4,7 +4,8 @@
 //! Layout follows military map symbols: a frame for the folk, an icon and two small marks inside,
 //! size marks above, labels left and right. Everything is drawn on a 200 x 200 canvas around (100, 100).
 
-use crate::art::{Art, Frame, FONT, FRAMES, ICONS, ICON_GROUPS, MOD1, MOD2};
+use crate::art::{Art, Frame, FONT, FRAMES, ICONS, ICON_GROUPS, MOD1, MOD2, PIPS};
+use crate::own;
 use crate::imperial::{self, Style};
 use crate::typefaces::{BLOCKLETTER, STONECRAFT, VELTHOVEN};
 use std::fmt::Write;
@@ -88,7 +89,7 @@ pub const FILLS: &[(&str, &str)] = &[
 
 /// The fields that are a unit's look, as against what it is, what it is called and where it stands:
 /// what copying a look carries from one unit to another. Every field that dresses a unit is listed here.
-pub const APPEARANCE: &[&str] = &["fill", "colour", "charge", "chargecolour", "livery", "colour2", "rim", "hatch", "colourname", "hand"];
+pub const APPEARANCE: &[&str] = &["fill", "colour", "charge", "chargecolour", "livery", "colour2", "rim", "hatch", "colourname", "hand", "badge", "badgename"];
 
 /// (id, label) of what the icon, the marks inside the frame and the inscription are drawn in; the page
 /// lists the first, the mark's own ink, itself, with no id.
@@ -156,8 +157,8 @@ pub const LOOKS: &[Style] = &[
         tones: [["#ffffff", "#d0d0d0", "#909090"]; 4], outline: false, lines: "solid", border: "rule", crest: "none", seal: "none" },
 ];
 
-/// (id, label, the icon drawn as the crest)
-pub const CRESTS: &[(&str, &str, &str)] = &[("none", "None", ""), ("crown", "Crown", "lord"), ("axes", "Crossed axes", "foot"), ("anvil", "Anvil", "smith"), ("book", "Open book", "priest"), ("hold", "Hold", "garrison")];
+/// (id, label, the icon drawn as the crest). Your own is the look's `crestown`, a device or a picture.
+pub const CRESTS: &[(&str, &str, &str)] = &[("none", "None", ""), ("crown", "Crown", "lord"), ("axes", "Crossed axes", "foot"), ("anvil", "Anvil", "smith"), ("book", "Open book", "priest"), ("hold", "Hold", "garrison"), ("own", "Your own", "")];
 
 /// The tables one mode draws from.
 pub struct Kit {
@@ -167,6 +168,8 @@ pub struct Kit {
     icon_groups: &'static [(&'static str, &'static str)],
     mod1: &'static [Art],
     mod2: &'static [Art],
+    /// The kinds of honours, drawn in a row over the size marks.
+    pips: &'static [Art],
     standings: &'static [(&'static str, &'static str)],
     sizes: &'static [(&'static str, &'static str, char, usize)],
     statuses: &'static [(&'static str, &'static str)],
@@ -183,7 +186,7 @@ pub struct Kit {
 }
 
 #[rustfmt::skip]
-const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, icon_groups: ICON_GROUPS, mod1: MOD1, mod2: MOD2, standings: STANDINGS, sizes: SIZES, statuses: STATUSES, looks: LOOKS, crests: CRESTS, letterings: LETTERINGS, lettering: "stonecraft",
+const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, icon_groups: ICON_GROUPS, mod1: MOD1, mod2: MOD2, pips: PIPS, standings: STANDINGS, sizes: SIZES, statuses: STATUSES, looks: LOOKS, crests: CRESTS, letterings: LETTERINGS, lettering: "stonecraft",
     pers: "STRONG",
     marks: ["Commander present (banner pole)", "Warband, gathered for the task (bracket)", "Feint or decoy (dashed chevron)", "Several alike (stacked)", "Direction of march", "STRONG: head count, all under its command"],
     heads: ["Formation", "Head count", "Its own command holds", "Wargear in numbers"] };
@@ -193,6 +196,7 @@ const GRIM: Kit = Kit {
     icon_groups: &[],
     mod1: imperial::MOD1,
     mod2: imperial::MOD2,
+    pips: imperial::PIPS,
     standings: imperial::STANDINGS,
     sizes: imperial::SIZES,
     statuses: imperial::STATUSES,
@@ -297,6 +301,7 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
         ("hatch", HATCHES.to_vec()),
         // a unit's own lettering; the page lists the first, the chart's, itself, with no id
         ("hand", kit.letterings.to_vec()),
+        ("pip", art(kit.pips)),
     ];
     // the fantasy folk keep their own frames in every look
     if mode == "40k" {
@@ -617,13 +622,38 @@ impl Canvas<'_> {
     }
 
     /// Art `a` at `s` times its size around (x, y), its strokes `width` wide, its span on a field
-    /// reaching `field` (half-width, half-height) round the same middle.
-    fn art(&mut self, a: &Art, s: f64, x: f64, y: f64, width: f64, field: (f64, f64)) {
-        self.stroke(a.stroke, s, x, y, width, "");
-        self.solid(a.fill, s, x, y);
+    /// reaching `field` (half-width, half-height) round the same middle; with `flip`, turned to face the
+    /// other way, as two wings that face one another do.
+    fn art(&mut self, a: &Art, s: f64, x: f64, y: f64, width: f64, field: (f64, f64), flip: bool) {
+        let (turn, sx) = (|d: &str| if flip { stretch(d, -1.0, 1.0) } else { d.to_string() }, if flip { -1.0 } else { 1.0 });
+        self.stroke(&turn(a.stroke), s, x, y, width, "");
+        self.solid(&turn(a.fill), s, x, y);
         if !a.span.is_empty() {
-            self.stroke(&stretch(a.span, field.0 / 100.0, field.1 / 100.0), 1.0, x, y, width, "");
+            self.stroke(&stretch(a.span, sx * field.0 / 100.0, field.1 / 100.0), 1.0, x, y, width, "");
         }
+    }
+
+    /// A device or a picture as a field holds it, fitted with its shape kept into the box `w` by `h` round
+    /// (x, y), its strokes `width` wide, and with `flip` turned to face the other way: a picture is not, as
+    /// nothing but a transform could turn it. Whether it drew anything: what is no device and no picture,
+    /// a picture's reference among them, draws nothing.
+    fn device(&mut self, v: &str, x: f64, y: f64, (w, h): (f64, f64), width: f64, flip: bool) -> bool {
+        if let Some(href) = picture(v) {
+            let (x0, y0, x1, y1) = (x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0);
+            self.bb = [self.bb[0].min(x0), self.bb[1].min(y0), self.bb[2].max(x1), self.bb[3].max(y1)];
+            let _ = write!(self.out, "<image href=\"{href}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"xMidYMid meet\"/>", round(x0), round(y0), round(w), round(h));
+            return true;
+        }
+        // fitted to the box, or where it has strokes to a box smaller by their width, so that they keep inside it
+        let (mut solid, mut strokes) = own::parse(v, w, h);
+        if !strokes.is_empty() {
+            (solid, strokes) = own::parse(v, w - width, h - width);
+        }
+        let turn = |d: &str| if flip { stretch(d, -1.0, 1.0) } else { d.to_string() };
+        // bevelled, as the arrow is: a sharp corner drawn by hand would reach far past its point, and out of the picture
+        self.stroke(&turn(&strokes), 1.0, x, y, width, " stroke-linejoin=\"bevel\"");
+        self.solid(&turn(&solid), 1.0, x, y);
+        !(solid.is_empty() && strokes.is_empty())
     }
 
     /// A label on its row, its middle at `y`, as `text` sets it: capitals 20 tall, or with `wrap`, if it is
@@ -702,6 +732,12 @@ fn strength(get: &dyn Fn(&str) -> String) -> String {
 /// Draws the mark described by `get` (field name to value, empty when unset) as a standalone SVG document.
 /// An organisational chart's mark leaves out the direction of movement, the location and the time.
 pub fn render(get: &dyn Fn(&str) -> String) -> String {
+    draw(get, false)
+}
+
+/// The mark as `render` draws it, or with `corner` its badge outside the frame's top right corner: the
+/// other place tried for it, which its gallery shows beside the one taken.
+fn draw(get: &dyn Fn(&str) -> String, corner: bool) -> String {
     let kit = kit(&get("mode"));
     let org = get("display") == "org";
     let find = |table: &'static [Art], key: &str| {
@@ -809,22 +845,26 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     }
 
     // Inside the frame, in the charge's own colour if it has one: an inscription takes the place of the
-    // icon. All that stands on the paper keeps the mark's ink, or a light charge on a dark field would
-    // vanish from white paper around it.
+    // icon, and of its own device (its emblem) as well, which takes the icon's place in the icon's box. An
+    // emblem that draws nothing leaves the icon. All that stands on the paper keeps the mark's ink, or a
+    // light charge on a dark field would vanish from white paper around it.
     c.ink = hex(&chargecolour).filter(|_| get("charge") == "custom").unwrap_or(ink);
     let inscription = get("inscription");
     let (run, length) = set(&inscription, c.hand);
+    let mirror = on("mirror");
     if !run.is_empty() {
         // as tall as fits a line 66 wide, and no taller than 26
         c.text(&inscription, cx, cy, (6.0 * 66.0 / length).min(26.0), 0.0);
-    } else if let Some(a) = find(kit.icons, "icon") {
-        c.art(a, 1.0, cx, cy, 4.5, (frame.bx, frame.by));
+    } else if !c.device(&get("emblem"), cx, cy, (72.0, 48.0), 4.5, mirror) {
+        if let Some(a) = find(kit.icons, "icon") {
+            c.art(a, 1.0, cx, cy, 4.5, (frame.bx, frame.by), mirror);
+        }
     }
     if let Some(a) = find(kit.mod1, "mod1") {
-        c.art(a, 1.0, cx, cy - 34.0, 3.5, (0.0, 0.0));
+        c.art(a, 1.0, cx, cy - 34.0, 3.5, (0.0, 0.0), false);
     }
     if let Some(a) = find(kit.mod2, "mod2") {
-        c.art(a, 1.0, cx, cy + 34.0, 3.5, (0.0, 0.0));
+        c.art(a, 1.0, cx, cy + 34.0, 3.5, (0.0, 0.0), false);
     }
     // text in a slot no mark is picked for, fitted to the mark's box, 32 by 14, as the inscription is to its line
     for (table, key, tag, dy) in [(kit.mod1, "mod1", "tag1", -34.0), (kit.mod2, "mod2", "tag2", 34.0)] {
@@ -868,6 +908,16 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
         }
         half = ((n - 1) as f64 * step + w) / 2.0;
         top = y - h / 2.0;
+    }
+    // its honours, a row of up to ten over the size marks, of the kind it names or its mode's first
+    let pips = get("pips").trim().parse::<f64>().ok().filter(|n| n.is_finite()).map_or(0, |n| n.clamp(0.0, 10.0) as usize);
+    if let Some(a) = find(kit.pips, "pip").or(kit.pips.first()).filter(|_| pips > 0) {
+        let y = top - 9.0 - 7.0;
+        for i in 0..pips {
+            c.art(a, 1.0, cx + (i as f64 - (pips - 1) as f64 / 2.0) * 15.0, y, 0.0, (0.0, 0.0), false);
+        }
+        half = f64::max(half, ((pips - 1) as f64 * 15.0 + 13.0) / 2.0);
+        top = y - 7.0;
     }
     if on("warband") {
         let w = (half + 12.0).max(38.0);
@@ -939,6 +989,10 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
             c.label(&get(key), right, row(i + 1), 1.0, wrap && i < 3);
         }
     }
+    // Its badge, the regiment's that all its units wear, on the two rows under the motto and the deeds,
+    // whose ground is as clear as theirs: in the mark's ink, as all that stands on the paper is.
+    let at = if corner { (fx1 + 24.0, fy0 - 24.0, 40.0) } else { (right + 24.0, (row(6) + row(7)) / 2.0, 48.0) };
+    c.device(&get("badge"), at.0, at.1, (at.2, at.2), 3.0, false);
 
     let [x0, y0, x1, y1] = c.bb;
     let (w, h, k) = (x1 - x0 + 8.0, y1 - y0 + 8.0, scale(get));
@@ -1127,8 +1181,12 @@ fn decorate(c: &mut Canvas<'_>, get: &dyn Fn(&str) -> String, s: &Style) -> f64 
     }
     let (kit, crest) = (kit(&get("mode")), get("crest"));
     let crest = kit.crests.iter().find(|t| t.0 == crest).or_else(|| kit.crests.iter().find(|t| t.0 == s.crest));
-    if let Some(art) = crest.and_then(|t| kit.icons.iter().find(|a| a.id == t.2)) {
-        c.art(art, 1.8, mid, top - 20.0 - 24.0 * 1.8, 6.0, (0.0, 0.0));
+    // the chart's own crest, a device or a picture, fills the box a crest of the tables is drawn in
+    let (y, own) = (top - 20.0 - 24.0 * 1.8, crest.is_some_and(|t| t.0 == "own"));
+    if own && c.device(&get("crestown"), mid, y, (72.0 * 1.8, 48.0 * 1.8), 6.0, false) {
+        top -= 20.0 + 48.0 * 1.8;
+    } else if let Some(art) = crest.and_then(|t| kit.icons.iter().find(|a| a.id == t.2)) {
+        c.art(art, 1.8, mid, y, 6.0, (0.0, 0.0), false);
         top -= 20.0 + 48.0 * 1.8;
     }
     // a classification marking stands at the head and the foot of the sheet, as on a staff document
@@ -1907,12 +1965,24 @@ mod tests {
         render(&|k| m.get(k).copied().unwrap_or("").to_string())
     }
 
-    /// The drawing part must be a single well-formed element with finite numbers and a real size.
+    /// The drawing part must be a single well-formed element with finite numbers and a real size: paths,
+    /// and of anything else only a picture as `render` writes one, whose `href` `picture` passes.
     fn check(svg: &str) -> Vec<f64> {
         assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>"), "{svg}");
         let drawing = svg.split("</title>").nth(1).expect("title");
-        assert!(!drawing.contains("NaN") && !drawing.contains("inf"), "{svg}");
-        assert_eq!(drawing.matches('<').count(), drawing.matches("<path d=\"").count() + 1, "{svg}");
+        let mut images = 0;
+        let mut bare = drawing.to_string();
+        for image in drawing.split("<image href=\"").skip(1) {
+            let (href, rest) = image.split_once('"').unwrap();
+            let numbers: Vec<&str> = rest.split('"').skip(1).step_by(2).take(4).collect();
+            let written = format!(" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"xMidYMid meet\"/>", numbers[0], numbers[1], numbers[2], numbers[3]);
+            assert!(picture(href).is_some() && rest.starts_with(&written) && numbers.iter().all(|n| n.parse::<f64>().is_ok_and(f64::is_finite)), "{svg:.300}");
+            // the picture's letters may spell anything, NaN among them
+            bare = bare.replacen(href, "", 1);
+            images += 1;
+        }
+        assert!(!bare.contains("NaN") && !bare.contains("inf"), "{svg}");
+        assert_eq!(drawing.matches('<').count(), drawing.matches("<path d=\"").count() + images + 1, "{svg:.300}");
         let vb: Vec<f64> = svg.split("viewBox=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|v| v.parse().unwrap()).collect();
         assert!(vb.len() == 4 && vb[2] > 100.0 && vb[3] > 80.0, "{svg}");
         vb
@@ -1981,6 +2051,9 @@ mod tests {
         hit
     }
 
+    /// A badge of a solid and a stroke, wider than tall, for the tests to wear.
+    const BADGE: &str = "M0,0 L40,0 L40,30 L20,48 L0,30 Z M8,8 L32,8 L20,24";
+
     /// The picture is cut to fit what is painted, and nothing drawn around a frame lands inside one,
     /// on every frame, stacked or not, with and without the banner pole.
     #[test]
@@ -1994,11 +2067,19 @@ mod tests {
         extras.extend([vec![("rim", "heavy")], vec![("rim", "double")], vec![("livery", "quarterly"), ("hatch", "crossed"), ("rim", "double"), ("colour2", "#123456")]]);
         // a unit's own words: an echelon written out, alone and under a chevron and a strength, the motto and the
         // deeds under the labels on two lines, and the labels in the letterings that are no mode's own
-        let words = [&labels[..], &[("motto", "Stone remembers all"), ("deeds", "Hollow Pass, the Black Ford")]].concat();
+        // and its badge under them, whose ground is proven with theirs
+        let words = [&labels[..], &[("motto", "Stone remembers all"), ("deeds", "Hollow Pass, the Black Ford"), ("badge", BADGE)]].concat();
         let long = [("wrap", "1"), ("name", "Ironguard of the Eastern Gate"), ("wargear", "Great axes and crossbows"), ("commander", "Thane Borri Stonefist"), ("throng", "3rd Throng of the Hold"), ("notes", "Oath-sworn to the High King")];
         let wrapped = [&words[..], &long[..]].concat();
         extras.extend([vec![("sizetext", "REGT")], vec![("sizetext", "WWWWWW"), ("feint", "1"), ("labels", "1"), ("count", "1,250")], wrapped.clone()]);
         extras.extend(["military", "stonecraft"].map(|h| [&labels[..], &[("hand", h)]].concat()));
+        // its badge alone, and ten honours of every kind of both modes alone, or under all that stacks over them (the
+        // bracket first, whose legs stand on the outline)
+        extras.push(vec![("badge", BADGE)]);
+        for pip in ["star", "rune", "notch", "skull"] {
+            extras.extend([vec![("pips", "10"), ("pip", pip)], vec![("warband", "1"), ("pips", "10"), ("pip", pip), ("size", "alliance"), ("feint", "1"), ("labels", "1"), ("count", "1,250")]]);
+        }
+        extras.push(vec![("warband", "1"), ("pips", "1"), ("sizetext", "WWWWWW")]);
         // every frame: the fantasy folk, the 40k services, and the NATO frames a look shapes by standing
         let mut looks: Vec<(&str, Vec<(&str, &str)>)> = FRAMES.iter().map(|f| (f.id, vec![("folk", f.id), ("icon", "foot")])).collect();
         looks.extend(imperial::SERVICES.iter().map(|f| (f.id, vec![("mode", "40k"), ("folk", f.id), ("icon", "infantry")])));
@@ -2097,7 +2178,7 @@ mod tests {
     #[test]
     fn every_choice_renders() {
         let frames = [FRAMES, imperial::SERVICES, imperial::APP6].into_iter().flatten().map(|f| f.d);
-        let arts = [ICONS, MOD1, MOD2, imperial::ICONS, imperial::MOD1, imperial::MOD2].into_iter().flatten().flat_map(|a| [a.span, a.stroke, a.fill]);
+        let arts = [ICONS, MOD1, MOD2, PIPS, imperial::ICONS, imperial::MOD1, imperial::MOD2, imperial::PIPS].into_iter().flatten().flat_map(|a| [a.span, a.stroke, a.fill]);
         let faces = [VELTHOVEN, BLOCKLETTER, STONECRAFT].into_iter().flatten().map(|g| g.2);
         let drawn = frames.chain(arts).chain(FONT.iter().map(|g| g.1)).chain(faces).chain([DOT, RING, WAX]);
         for d in drawn.filter(|d| !d.is_empty()) {
@@ -2113,7 +2194,7 @@ mod tests {
                 assert!(at.as_ref().is_some_and(|a| a.is_empty() || (a[0] == 0 && a.windows(2).all(|w| w[0] < w[1]))), "{mode:?} {name}: {at:?}");
             }
         }
-        let busy = [("labels", "1"), ("name", "Ironguard"), ("throng", "3rd Throng"), ("count", "1,250"), ("command", "1"), ("warband", "1"), ("feint", "1"), ("direction", "135"), ("stack", "3")];
+        let busy = [("labels", "1"), ("name", "Ironguard"), ("throng", "3rd Throng"), ("count", "1,250"), ("command", "1"), ("warband", "1"), ("feint", "1"), ("direction", "135"), ("stack", "3"), ("pips", "3")];
         for mode in ["", "40k"] {
             for (name, items) in choices(mode) {
                 for (id, _) in items {
@@ -2182,8 +2263,8 @@ mod tests {
         assert!(mark(&[("folk", "dwarf"), ("icon", "foot"), ("inscription", "Iron")]).contains("<title>Dwarf, Iron</title>"));
         // every word a key may draw has its letters in every lettering: the labels of the tables, and the key's own
         for kit in [&FANTASY, &GRIM] {
-            let arts = [kit.icons, kit.mod1, kit.mod2].into_iter().flatten().map(|a| a.label);
-            let tables = [kit.standings, kit.statuses, RELATIONS].into_iter().flatten().map(|t| t.1);
+            let arts = [kit.icons, kit.mod1, kit.mod2, kit.pips].into_iter().flatten().map(|a| a.label);
+            let tables = [kit.standings, kit.statuses, RELATIONS].into_iter().flatten().map(|t| t.1).chain(kit.crests.iter().map(|c| c.1));
             let words = arts.chain(tables).chain(kit.frames.iter().map(|f| f.label)).chain(kit.sizes.iter().map(|s| s.1.split_once(' ').unwrap().1));
             for words in words.chain(ADJUST.iter().map(|a| a.1)).chain(kit.marks).chain(kit.heads).chain([ORGANIC, "Key", "Strength", kit.pers]) {
                 let missing: Vec<char> = letters(words, true).into_iter().filter(|&c| c != ' ' && !FONT.iter().any(|g| g.0 == c)).collect();
@@ -2240,6 +2321,31 @@ mod tests {
                     // all but the titles, where text is written as text, escaped
                     let drawing: String = svg.split("<title>").map(|part| part.split_once("</title>").map_or(part, |t| t.1)).collect();
                     assert!(!svg.contains("<script") && !drawing.contains("1e999") && !drawing.contains("NaN") && !svg.chars().any(char::is_control), "{key}: {svg}");
+                }
+            }
+        }
+        // its own devices, the chart's crest, honours and the mirror: what is no device and no picture draws
+        // nothing, a device far past its caps draws no more than they let through, and a picture's reference
+        // that was never found, as a stranger's link brings it, is a gap
+        let far = format!("M0,0 {}Z", "L1e999,5 LNaN,3 L9,1 L-7,4 ".repeat(400));
+        let refs = ["picture:0123456789abcdef", "picture%3A0123456789abcdef", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,\"/><script>", "data:text/html,<script>"];
+        for key in ["emblem", "emblemname", "badge", "badgename", "crestown", "pips", "pip", "mirror"] {
+            for value in [bad, &bad.repeat(300), &far, "1e999", "NaN", "-1e999", "99"].into_iter().chain(refs) {
+                let get = |k: &str| match k {
+                    _ if k == key => value.to_string(),
+                    "labels" | "legend" => "1".into(),
+                    "crest" => "own".into(),
+                    "icon" => "foot".into(),
+                    _ => String::new(),
+                };
+                let svg = render(&get);
+                let vb = check(&svg);
+                assert!(vb[2] < 2000.0 && vb[3] < 1000.0, "{key}: {vb:?}");
+                assert!(!svg.contains("<image") && svg.matches(" L").count() <= mark(&[("icon", "foot")]).matches(" L").count() + own::MAX_POINTS, "{key}: {svg:.300}");
+                let (chart, ..) = chart(&[(0, &get as &dyn Fn(&str) -> String)]);
+                for svg in [svg, chart] {
+                    let drawing: String = svg.split("<title>").map(|part| part.split_once("</title>").map_or(part, |t| t.1)).collect();
+                    assert!(!svg.contains("<script") && !drawing.contains("1e999") && !drawing.contains("NaN") && !drawing.contains("<image") && !svg.chars().any(char::is_control), "{key}: {svg:.300}");
                 }
             }
         }
@@ -2500,7 +2606,8 @@ mod tests {
         // a fantasy chart lies on the paper of a look of its own mode, and every crest of either mode is drawn
         assert!(dress(&svg, &|_| String::new()).contains(&format!("Z\" fill=\"{}\"/>", LOOKS[0].paper)));
         for (mode, tree) in [("40k", &ARMY[..]), ("", &THRONG[..])] {
-            let drawn = |crest: &str| paths(&grim_chart(&format!("mode={mode}&crest={crest}"), tree).0).len();
+            // your own crest is the look's own device
+            let drawn = |crest: &str| paths(&grim_chart(&format!("mode={mode}&crest={crest}&crestown=M0,0 L10,0 L10,10 Z"), tree).0).len();
             for (crest, _) in choices(mode).into_iter().find(|c| c.0 == "crest").unwrap().1.into_iter().skip(1) {
                 assert!(drawn(crest) > drawn("none"), "{mode:?} draws no {crest}");
             }

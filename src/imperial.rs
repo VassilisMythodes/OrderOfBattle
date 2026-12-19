@@ -146,6 +146,15 @@ pub const MOD2: &[Art] = &[
     a("desert", "Desert, ash waste", "", "", "M-15,7 L-15,5 L-13.75,4.45 L-12.5,3.37 L-11.25,2.07 L-10,0.68 L-8.75,-0.61 L-7.5,-1.56 L-6.25,-1.99 L-5,-1.8 L-3.75,-1.04 L-2.5,0.14 L-1.25,1.52 L0,2.87 L1.25,1.81 L2.5,-0.69 L3.75,-3.33 L5,-5.46 L6.25,-6.47 L7.5,-6.03 L8.75,-4.28 L10,-1.76 L11.25,0.86 L12.5,3.07 L13.75,4.64 L15,5 L15,7 Z"),
 ];
 
+/// The honours a unit has won, drawn in a row over its echelon marks, each in a box 13 wide and 14 tall:
+/// solid only, as the fantasy folk's are.
+#[rustfmt::skip]
+pub const PIPS: &[Art] = &[
+    a("star", "Star", "", "", "M0,-7 L1.65,-2.27 L6.66,-2.16 L2.66,0.87 L4.11,5.66 L0,2.8 L-4.11,5.66 L-2.66,0.87 L-6.66,-2.16 L-1.65,-2.27 Z"),
+    a("skull", "Skull", "", "", "M-4,-7 L4,-7 L6.5,-4 L6.5,0 L4,2.5 L4,7 L-4,7 L-4,2.5 L-6.5,0 L-6.5,-4 Z M-4.5,-3.5 L-1,-3.5 L-1,0 L-4.5,0 Z M1,-3.5 L4.5,-3.5 L4.5,0 L1,0 Z M-0.8,4 L0.8,4 L0.8,7 L-0.8,7 Z"),
+    a("notch", "Notch", "", "", "M-3.5,-7 L3.5,-7 L0,7 Z"),
+];
+
 /// (id, label). Each look has its own colours for them, in this order: NATO APP-6's are the app6 look's.
 pub const STANDINGS: &[(&str, &str)] = &[
     ("friend", "Friendly (Imperial)"),
@@ -252,5 +261,5 @@ pub const FRAMINGS: &[(&str, &str)] = &[("app6", "NATO APP-6, shaped by standing
 pub const LINES: &[(&str, &str)] = &[("solid", "Solid"), ("dashed", "Dashed"), ("dotted", "Dotted"), ("chain", "Chain (dash and dot)"), ("double", "Double rule"), ("barbed", "Barbed wire")];
 pub const BORDERS: &[(&str, &str)] = &[("none", "None"), ("rule", "Single rule"), ("double", "Double rule"), ("gothic", "Gothic (double rule, corner studs)")];
 /// (id, label, the icon drawn as the crest)
-pub const CRESTS: &[(&str, &str, &str)] = &[("none", "None", ""), ("aquila", "Aquila", "aquila"), ("skull", "Skull", "mortuary"), ("cog", "Cog Mechanicus", "enginseer"), ("inquisition", "Inquisitorial I", "inquisition")];
+pub const CRESTS: &[(&str, &str, &str)] = &[("none", "None", ""), ("aquila", "Aquila", "aquila"), ("skull", "Skull", "mortuary"), ("cog", "Cog Mechanicus", "enginseer"), ("inquisition", "Inquisitorial I", "inquisition"), ("own", "Your own", "")];
 pub const SEALS: &[(&str, &str)] = &[("none", "None"), ("wax", "Wax seal and ribbons")];
