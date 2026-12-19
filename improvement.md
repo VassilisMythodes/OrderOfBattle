@@ -1062,9 +1062,21 @@ Found by the mock-ups, to apply in lane S:
   are close, so the warning stays yellow-brown.
 - 6.5 puts D2's docked editor at 1,640 px, section 8 at 1,600: 1,640 is the one T10's sum allows.
 - [ ] F7 tokens written; foundation committed
-- [ ] Wave 1: L Structure merged
-- [ ] Wave 1: I Identity merged, its snippets placed
-- [ ] Wave 1 reviewed (diff and parity; pictures); shown to the user
+- [x] Wave 1: L Structure merged (`5db4421`, `d2f1b78`). The chart starts at 235 px at 1280 x 800 (602 before) and at
+  267 px at 390 x 844 (1,718 before); the phone page no longer scrolls sideways.
+- [x] Wave 1: I Identity merged, its snippets placed (`e65ff65`, `819784a`): `icons.svg` (24 ids), `logo.svg`,
+  `wordmark.svg` and `wordmark-40k.svg` beside the title's words, `og.png` and the link-preview tags. New behaviour
+  rule: `html.grim .fantasy-only { display: none }`.
+- [x] Wave 1 reviewed (diff and parity; pictures); shown to the user, who said to go on to wave 2. No behaviour fault.
+  Handed to wave 2: the bars wrap and the toolbar is 1,757 px wide, so at 1280 the chart starts at 235 and Library is
+  off-screen (S, with C's shorter words and a `title` on each toolbar button); the sticky offsets assume one-row
+  bars (S may set the two values in the behaviour section); the wrong buttons are filled; small text and targets;
+  the phone's preview is large. Fields reordered inside the forms change the order of keys in saved files, which T5
+  allows; a crest drawn on the pad fills "Crest of your own", now inside the closed More settings.
+- Tools changed on the way: `parity` waits 700 ms after each step, past the 300 ms after which the page files an edit
+  in its history (at 250 ms a slow step in Firefox landed on either side of it); its baselines were taken again on
+  the F7 page, whose behaviour matched the untouched page. `shots` keeps the scrollbar's room in its full-page
+  pictures and also saves a `-vp.png` of the window alone.
 - [ ] Wave 2: S System merged
 - [ ] Wave 2: C Copy merged; the inventory shown to the user
 - [ ] Wave 2 reviewed (diff and parity; pictures and words); shown to the user
