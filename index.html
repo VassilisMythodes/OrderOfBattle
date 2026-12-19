@@ -85,6 +85,7 @@ form:not(:has(select[name=fill] option[value=custom]:checked)) .custom { display
 form:not(:has(select[name=charge] option[value=custom]:checked)) .charge { display: none; }
 form:not(:has(#livery input:not([value=""]):checked)) .livery { display: none; }
 #own-colours > * + * { margin-top: 14px; }
+#own-words > * + * { margin-top: 14px; }
 .checks { display: flex; flex-wrap: wrap; gap: 10px 24px; }
 .checks label { display: flex; align-items: center; gap: 8px; }
 input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--fg); }
@@ -141,7 +142,8 @@ html:not(.grim) .grim-only { display: none; }
     <label>Title <input type="text" name="title" maxlength="48" placeholder="e.g. The March to Hollow Pass" data-g="e.g. Taros Campaign"></label>
     <label><span data-g="Classification marking">Marking, head and foot</span> <input type="text" name="marking" maxlength="48" placeholder="e.g. For the High Thane's eyes" data-g="e.g. Vermillion level, or SECRET"></label>
     <label>Motto under the chart <input type="text" name="footer" maxlength="48" placeholder="e.g. Stone remembers" data-g="e.g. Only in death does duty end"></label>
-    <div class="checks"><label><input type="checkbox" name="legend" value="1" checked> Key: the symbols used, and the strength of each formation</label></div>
+    <label><span data-g="Names of the echelons">Names of the sizes of unit</span> <input type="text" name="sizenames" maxlength="120" placeholder="e.g. company=Clan, regiment=Great clan" data-g="e.g. company=Company, regiment=Chapter"></label>
+    <div class="checks"><label><input type="checkbox" name="legend" value="1" checked> Key: the symbols used, and the strength of each formation</label><label><input type="checkbox" name="wrap" value="1"> Long labels on two lines</label></div>
     <!-- no names: these two belong to the screen, not to the chart, so no link or file carries them -->
     <label>Max width on the page, px <input type="number" id="wide" min="200" step="50" placeholder="no limit"></label>
     <label>Max height on the page, px <input type="number" id="tall" min="200" step="50" placeholder="no limit"></label>
@@ -280,7 +282,16 @@ html:not(.grim) .grim-only { display: none; }
         <!-- the colours the chart already wears, offered again by every colour well: the page fills it at each draw -->
         <datalist id="colours"></datalist>
       </details>
-      <details id="own-words"><summary>Words: its own number, echelon, motto and lettering</summary></details>
+      <details id="own-words"><summary>Words: its own number, echelon, motto and lettering</summary>
+        <div class="grid">
+          <label>Above the icon, where no mark is <input type="text" name="tag1" maxlength="4" placeholder="e.g. IX" data-g="e.g. 2"></label>
+          <label>Below the icon, where no mark is <input type="text" name="tag2" maxlength="4" placeholder="e.g. 3"></label>
+          <label><span data-g="Echelon written out, in place of its marks">Size written out, in place of its marks</span> <input type="text" name="sizetext" maxlength="6" placeholder="e.g. CLAN" data-g="e.g. COY"></label>
+          <label>Motto, under the labels <input type="text" name="motto" maxlength="40" placeholder="e.g. Stone remembers" data-g="e.g. Death before dishonour"></label>
+          <label><span data-g="Battle honours, under the motto">Deeds, under the motto</span> <input type="text" name="deeds" maxlength="40" placeholder="e.g. Hollow Pass, the Black Ford" data-g="e.g. Tanith, Hive Tarsis"></label>
+          <label>Its lettering <select name="hand"><option value="">The chart's</option></select></label>
+        </div>
+      </details>
       <details id="own-heraldry"><summary>Heraldry: its own icon, badge and honours</summary></details>
       <details id="own-pad"><summary>Drawing pad: cut a mark of your own</summary></details>
     </fieldset>

@@ -68,8 +68,15 @@ pub const RELATIONS: &[(&str, &str)] = &[("attached", "Attached: under its comma
 
 /// (id, label) of how a chart is shown; the page lists the first, the situation, itself, with no id. An
 /// organisational chart, an order of battle as it is printed, leaves out each unit's direction of
-/// movement, location and time.
-pub const DISPLAYS: &[(&str, &str)] = &[("org", "Organisational: no movement, locations or times")];
+/// movement, location and time; the two after it leave out more of the labels, for a chart with less on it.
+pub const DISPLAYS: &[(&str, &str)] = &[("org", "Organisational: no movement, locations or times"), ("names", "Names and strengths only"), ("nonotes", "Situation without notes")];
+
+/// The labels each display leaves out, by its id.
+const HIDDEN: &[(&str, &[&str])] = &[("org", &["sighted", "location"]), ("names", &["sighted", "location", "wargear", "commander", "notes", "throng", "motto", "deeds"]), ("nonotes", &["notes"])];
+
+/// How wide a label may be, in the canvas's units, before a chart that asks for it (the look's `wrap`)
+/// breaks it onto two lines.
+const WRAP: f64 = 240.0;
 
 pub const FILLS: &[(&str, &str)] = &[
     ("light", "Light"),
@@ -81,7 +88,7 @@ pub const FILLS: &[(&str, &str)] = &[
 
 /// The fields that are a unit's look, as against what it is, what it is called and where it stands:
 /// what copying a look carries from one unit to another. Every field that dresses a unit is listed here.
-pub const APPEARANCE: &[&str] = &["fill", "colour", "charge", "chargecolour", "livery", "colour2", "rim", "hatch", "colourname"];
+pub const APPEARANCE: &[&str] = &["fill", "colour", "charge", "chargecolour", "livery", "colour2", "rim", "hatch", "colourname", "hand"];
 
 /// (id, label) of what the icon, the marks inside the frame and the inscription are drawn in; the page
 /// lists the first, the mark's own ink, itself, with no id.
@@ -288,6 +295,8 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
         ("livery", LIVERIES.to_vec()),
         ("rim", RIMS.to_vec()),
         ("hatch", HATCHES.to_vec()),
+        // a unit's own lettering; the page lists the first, the chart's, itself, with no id
+        ("hand", kit.letterings.to_vec()),
     ];
     // the fantasy folk keep their own frames in every look
     if mode == "40k" {
@@ -348,10 +357,24 @@ pub fn describe(get: &dyn Fn(&str) -> String) -> String {
         all.iter().find(|c| c.0 == key)?.1.iter().find(|o| o.0 == v).map(|o| o.1.to_string())
     };
     let written = |key: &str| Some(get(key).trim().chars().take(MAX_TEXT).collect::<String>()).filter(|t| !t.is_empty());
-    // an inscription is drawn in place of the icon, so it takes the icon's place here too
-    let parts = [picked("folk"), written("inscription").or_else(|| picked("icon")), picked("size"), written("name")];
+    // an echelon is called as the chart's setting calls it
+    let size = get("size");
+    let echelon = kit(&get("mode")).sizes.iter().find(|s| s.0 == size).map(|s| sizename(get, s.0).unwrap_or_else(|| s.1.to_string()));
+    // an inscription is drawn in place of the icon, and an echelon written out in place of its marks, so each
+    // takes that place here too
+    let parts = [picked("folk"), written("inscription").or_else(|| picked("icon")), written("sizetext").or(echelon), written("name")];
     let parts: Vec<String> = parts.into_iter().flatten().collect();
     if parts.is_empty() { "Unit mark".into() } else { parts.join(", ") }
+}
+
+/// What the chart's setting calls echelon `id`, as the look's `sizenames` says: pairs such as
+/// `company=Clan, regiment=Great clan`, each an echelon's id, in any case and spaced as one likes, and its
+/// name. A pair it cannot read is passed over.
+fn sizename(get: &dyn Fn(&str) -> String, id: &str) -> Option<String> {
+    let bare = |k: &str| k.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    let names = get("sizenames");
+    let pair = names.split(',').filter_map(|p| p.split_once('=')).find(|p| bare(p.0) == id && !p.1.trim().is_empty())?;
+    Some(pair.1.trim().chars().take(MAX_TEXT).collect())
 }
 
 /// The characters a label is drawn with: in capitals if `caps`, the curly quotes and long dashes that
@@ -603,6 +626,21 @@ impl Canvas<'_> {
         }
     }
 
+    /// A label on its row, its middle at `y`, as `text` sets it: capitals 20 tall, or with `wrap`, if it is
+    /// wider than `WRAP`, on two lines broken where they come out most even, in capitals 12 tall, so that
+    /// the two take no more than 4 of the clear ground between a row and the next.
+    fn label(&mut self, t: &str, x: f64, y: f64, anchor: f64, wrap: bool) {
+        if wrap {
+            let (t, hand) = (t.trim().chars().take(MAX_TEXT).collect::<String>(), self.hand);
+            if let [a, b] = halve(&t, &|l| set(l, hand).1 * 20.0 / 6.0, WRAP).as_slice() {
+                self.text(a, x, y - 7.5, 12.0, anchor);
+                self.text(b, x, y + 7.5, 12.0, anchor);
+                return;
+            }
+        }
+        self.text(t, x, y, 20.0, anchor);
+    }
+
     /// Lettering in the canvas's hand, capitals `cap` tall with their middle at `y`.
     /// `anchor` -1 ends the text at `x`, 0 centres it on `x`, 1 starts it at `x`.
     fn text(&mut self, t: &str, x: f64, y: f64, cap: f64, anchor: f64) {
@@ -696,7 +734,9 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     }
     let (cx, cy) = (100.0, 100.0 + frame.dy);
     let status = get("status");
-    let mut c = Canvas { out: String::new(), bb: [fx0, fy0, fx1, fy1], ink, hand: hand(get, false) };
+    // its own lettering, where it names one of its mode's, else the chart's
+    let own = |k: &str| if k == "lettering" && kit.letterings.iter().any(|l| l.0 == get("hand")) { get("hand") } else { get(k) };
+    let mut c = Canvas { out: String::new(), bb: [fx0, fy0, fx1, fy1], ink, hand: hand(&own, false) };
 
     // The frame, with any stacked copies stepping away behind it.
     let stack = get("stack").parse::<usize>().unwrap_or(1).clamp(1, 4);
@@ -786,13 +826,28 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     if let Some(a) = find(kit.mod2, "mod2") {
         c.art(a, 1.0, cx, cy + 34.0, 3.5, (0.0, 0.0));
     }
+    // text in a slot no mark is picked for, fitted to the mark's box, 32 by 14, as the inscription is to its line
+    for (table, key, tag, dy) in [(kit.mod1, "mod1", "tag1", -34.0), (kit.mod2, "mod2", "tag2", 34.0)] {
+        let (text, length) = (get(tag), set(&get(tag), c.hand).1);
+        if find(table, key).is_none() && length > 0.0 {
+            c.text(&text, cx, cy + dy, (6.0 * 32.0 / length).min(14.0), 0.0);
+        }
+    }
     c.ink = ink;
 
     // Above the frame, each thing stacking on the last: size marks, warband bracket, feint chevron, head count.
     let mut top = fy0;
     let mut half = 0.0;
     let size = get("size");
-    if let Some(&(_, _, kind, n)) = kit.sizes.iter().find(|s| s.0 == size) {
+    let (sizetext, length) = (get("sizetext"), set(&get("sizetext"), c.hand).1);
+    if length > 0.0 {
+        // an echelon written out, in the place of its marks: as tall as a label, and no wider than the frame
+        let cap = (6.0 * (fx1 - fx0) / length).min(20.0);
+        let y = top - 9.0 - cap / 2.0;
+        c.text(&sizetext, cx, y, cap, 0.0);
+        half = length * cap / 12.0;
+        top = y - cap / 2.0;
+    } else if let Some(&(_, _, kind, n)) = kit.sizes.iter().find(|s| s.0 == size) {
         let (shape, step, w, h) = match kind {
             'b' => ("M0,12 L0,-12", 14.0, 5.0, 24.0),
             'x' => ("M-11,11 L11,-11 M11,11 L-11,-11", 28.0, 27.0, 22.0),
@@ -864,18 +919,24 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
         c.stroke(&format!("M{},{} L{},{}", fx0 - 8.0, fy0 - 8.0, fx1 + 8.0, fy1 + 8.0), 1.0, 0.0, 0.0, 5.0, "");
     }
 
-    // Four rows either side, each field always in the same place. The reinforced mark is a choice
-    // rather than a label, so it stays when the labels are switched off.
+    // Four rows either side, each field always in the same place, and on the right two more under them for
+    // the motto and the deeds: the ground there is clear of the pole, the stacked copies and every bearing
+    // of the arrow. A display may leave some out. The reinforced mark is a choice rather than a label, so it
+    // stays when the labels are switched off.
     let row = |i: usize| (fy0 + fy1) / 2.0 + (i as f64 - 1.5) * 28.0;
     let right = fx1 + (stack - 1) as f64 * 9.0 + 12.0;
     let adjust = get("adjust");
     c.text(ADJUST.iter().find(|a| a.0 == adjust).map_or("", |a| a.2), right, row(0), 20.0, 1.0);
     if labels {
-        for (i, key) in ["sighted", "location", "wargear", "name"].iter().enumerate().skip(if org { 2 } else { 0 }) {
-            c.text(&get(key), fx0 - 12.0, row(i), 20.0, -1.0);
+        let display = get("display");
+        let hidden = HIDDEN.iter().find(|h| h.0 == display).map_or(&[][..], |h| h.1);
+        let wrap = get("wrap") == "1";
+        for (i, key) in ["sighted", "location", "wargear", "name"].iter().enumerate().filter(|k| !hidden.contains(k.1)) {
+            c.label(&get(key), fx0 - 12.0, row(i), -1.0, wrap);
         }
-        for (i, key) in ["commander", "notes", "throng"].iter().enumerate() {
-            c.text(&get(key), right, row(i + 1), 20.0, 1.0);
+        // the motto and the deeds keep to one line: the ground under them is measured for one
+        for (i, key) in ["commander", "notes", "throng", "motto", "deeds"].iter().enumerate().filter(|k| !hidden.contains(k.1)) {
+            c.label(&get(key), right, row(i + 1), 1.0, wrap && i < 3);
         }
     }
 
@@ -1358,8 +1419,9 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
     // the echelons, largest first, in words without the marks their labels start with: "II Battalion" is a battalion
     for s in kit.sizes.iter().rev() {
         if let Some(i) = units.iter().position(|u| u.1("size") == s.0) {
-            let words = s.1.split_once(' ').filter(|w| !w.0.chars().any(char::is_lowercase)).map_or(s.1, |w| w.1);
-            put(sample(i, "size", s.0), words);
+            // or as the chart's setting calls it
+            let words = sizename(top, s.0).unwrap_or_else(|| s.1.split_once(' ').filter(|w| !w.0.chars().any(char::is_lowercase)).map_or(s.1, |w| w.1).to_string());
+            put(sample(i, "size", s.0), &words);
         }
     }
     for (table, key) in [(kit.mod1, "mod1"), (kit.mod2, "mod2")] {
