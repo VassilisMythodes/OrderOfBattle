@@ -152,10 +152,11 @@
   <ul>
     <li>Leave <span data-g="Strength">Head count</span> blank on a formation and the chart totals it for you.</li>
     <li>The total adds what is <span data-g="held by its HQ">held by its own command</span> to its units. Attached units count. Supporting and detached units don't.</li>
-    <li>A strength is drawn with what it counts, such as <span data-g="531 PERS">1,250 STRONG</span>.</li>
+    <li>The chart shows strength as a number and a word, such as <span data-g="531 PERS">1,250 STRONG</span>.</li>
     <li><span data-g="Equipment">Wargear</span> written with numbers, such as "<span data-g="3 Leman Russ">3 war engines</span>", is totalled the same way.</li>
     <li>A figure you entered that doesn't match the total is listed under the chart.</li>
-    <li>So are similar units whose modifiers differ, and colours too close to their background to read.</li>
+    <li>So are units of the same type and <span data-g="equipment">wargear</span> that have different modifiers.</li>
+    <li>So is a colour too faint to read on its background.</li>
   </ul>
   <h3>Chart settings</h3>
   <ul>
@@ -163,11 +164,11 @@
     <li>Organisational display hides each unit's direction, location and time, as a printed order of battle does.</li>
     <li><span data-g="Echelon names">Size names</span> renames sizes in the key, such as <span data-g="company=Company, regiment=Chapter">company=Clan, regiment=Great clan</span>.</li>
     <li>Max width and Max height shrink the chart on screen, down to a quarter size. Past that, it scrolls.</li>
-    <li>They apply when you press Enter or leave the field. This browser keeps them, but the chart doesn't.</li>
+    <li>They apply when you press Enter or leave the field. They're saved in this browser only, not in the chart.</li>
   </ul>
   <h3>Customise a unit</h3>
   <ul>
-    <li>Customise, at the end of the form, gives the selected unit its own colours, text, icon and badge.</li>
+    <li>Customise, at the end of the form, sets colours, text, an icon and a badge for the selected unit alone.</li>
     <li>Hatching tells units apart in black-and-white themes.</li>
     <li>Draw an icon, badge or crest on the drawing pad, paste an SVG path or trace an image.</li>
     <li>Use an image adds an image, scaled down to 160 pixels. Links don't carry images, so share the chart file instead.</li>
@@ -183,9 +184,9 @@
   <ul>
     <li>Your chart is saved in the page address as you work. Bookmark or share the link to keep it.</li>
     <li>Save chart downloads a chart file to edit or share. Open… opens one in place of this chart.</li>
-    <li>Your browser's Back button returns to the chart before.</li>
+    <li>Your browser's Back button returns to the previous chart.</li>
     <li>Export SVG and Export PNG save the whole chart. Symbol SVG and Symbol PNG save the selected unit.</li>
-    <li>A chart exports at its top unit's export size. PNG is four times as fine.</li>
+    <li>A chart exports at its top unit's export size. PNG exports at four times that resolution.</li>
   </ul>
   <h3>Keyboard</h3>
   <ul>
@@ -235,10 +236,10 @@
       <label><span data-g="Echelon">Size</span> <select name="size"><option value="">Unspecified</option></select></label>
       <label><span data-g="Equipment, above the icon">Arms, above the icon</span> <select name="mod1"><option value="">None</option></select></label>
       <label><span data-g="Mobility or quality, below the icon">Quality, below the icon</span> <select name="mod2"><option value="">None</option></select></label>
-      <label>Inscription <input type="text" name="inscription" maxlength="8" placeholder="e.g. IRON" data-g="e.g. HQ"> <small class="hint">Up to 8 letters, in place of the icon.</small></label>
+      <label>Inscription <input type="text" name="inscription" maxlength="8" placeholder="e.g. IRON" data-g="e.g. HQ" aria-describedby="hint-inscription"> <small class="hint" id="hint-inscription" aria-hidden="true">Up to 8 letters, in place of the icon.</small></label>
       <label>Stack
-        <select name="stack"><option>1</option><option>2</option><option>3</option><option>4</option></select>
-        <small class="hint">2 to 4 frames, for identical units.</small>
+        <select name="stack" aria-describedby="hint-stack"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        <small class="hint" id="hint-stack" aria-hidden="true">2 to 4 frames, for identical units.</small>
       </label>
       <label>Status <select name="status"></select></label>
 
@@ -252,7 +253,7 @@
     <section class="part">
       <h2>Organisation</h2>
       <label>Relationship to the unit above <select name="relation"><option value="">Organic: its own</option></select></label>
-      <label>Reinforced or reduced <select name="adjust"><option value="">Not applicable</option></select> <small class="hint">Adds to what attached and detached units already show.</small></label>
+      <label>Reinforced or reduced <select name="adjust" aria-describedby="hint-adjust"><option value="">Not applicable</option></select> <small class="hint" id="hint-adjust" aria-hidden="true">Already shown when units are attached or detached.</small></label>
     </section>
 
     <section class="part">
@@ -264,7 +265,7 @@
       <label>Notes <input type="text" name="notes" maxlength="48"></label>
       <label>Location <input type="text" name="location" maxlength="48"></label>
       <label><span data-g="Last report">Last sighted</span> <input type="text" name="sighted" maxlength="48"></label>
-      <label><span data-g="Strength, personnel">Head count</span> <input type="text" name="count" maxlength="12" inputmode="numeric" placeholder="e.g. 250" data-g="e.g. 3,000"> <small class="hint">Leave blank on a formation to total its units.</small></label>
+      <label><span data-g="Strength, personnel">Head count</span> <input type="text" name="count" maxlength="12" inputmode="numeric" placeholder="e.g. 250" data-g="e.g. 3,000" aria-describedby="hint-count"> <small class="hint" id="hint-count" aria-hidden="true">Leave blank on a formation to total its units.</small></label>
       <label><span data-g="Direction of movement (°)">Direction of march (°)</span> <input type="number" name="direction" min="0" max="359" step="5" placeholder="0 = north"></label>
       <div class="wide checks">
         <label><input type="checkbox" name="labels" value="1" checked> Show labels</label>
@@ -273,9 +274,9 @@
 
     <section class="part">
       <h2 data-g="Held by its HQ">Held by its own command</h2>
-      <small class="hint wide">People and equipment of the formation itself, in none of its units.</small>
-      <label><span data-g="Personnel">Head count</span> <input type="text" name="hqcount" maxlength="12" inputmode="numeric" placeholder="e.g. 5"></label>
-      <label><span data-g="Equipment with numbers">Wargear with numbers</span> <input type="text" name="hqkit" maxlength="40" placeholder="e.g. 1 war altar" data-g="e.g. 1 Leman Russ"></label>
+      <small class="hint wide" id="hint-hq" aria-hidden="true">What belongs to the formation itself, outside its units.</small>
+      <label><span data-g="Personnel">Head count</span> <input type="text" name="hqcount" maxlength="12" inputmode="numeric" placeholder="e.g. 5" aria-describedby="hint-hq"></label>
+      <label><span data-g="Equipment with numbers">Wargear with numbers</span> <input type="text" name="hqkit" maxlength="40" placeholder="e.g. 1 war altar" data-g="e.g. 1 Leman Russ" aria-describedby="hint-hq"></label>
     </section>
 
     <section class="part">
@@ -305,8 +306,8 @@
       </details>
       <details id="own-words"><summary>Text</summary>
         <div class="grid">
-          <label>Text above the icon <input type="text" name="tag1" maxlength="4" placeholder="e.g. IX" data-g="e.g. 2"> <small class="hint">Shown where no modifier is set.</small></label>
-          <label>Text below the icon <input type="text" name="tag2" maxlength="4" placeholder="e.g. 3"> <small class="hint">Shown where no modifier is set.</small></label>
+          <label>Text above the icon <input type="text" name="tag1" maxlength="4" placeholder="e.g. IX" data-g="e.g. 2" aria-describedby="hint-tag1"> <small class="hint" id="hint-tag1" aria-hidden="true">Shown where no modifier is set.</small></label>
+          <label>Text below the icon <input type="text" name="tag2" maxlength="4" placeholder="e.g. 3" aria-describedby="hint-tag2"> <small class="hint" id="hint-tag2" aria-hidden="true">Shown where no modifier is set.</small></label>
           <label><span data-g="Echelon as text">Size as text</span> <input type="text" name="sizetext" maxlength="6" placeholder="e.g. CLAN" data-g="e.g. COY"></label>
           <label>Motto <input type="text" name="motto" maxlength="40" placeholder="e.g. Stone remembers" data-g="e.g. Death before dishonour"></label>
           <label><span data-g="Battle honours">Deeds</span> <input type="text" name="deeds" maxlength="40" placeholder="e.g. Hollow Pass, the Black Ford" data-g="e.g. Tanith, Hive Tarsis"></label>
@@ -347,7 +348,7 @@
 
     <section class="part">
       <h2>Export</h2>
-      <label>Export size (%) <input type="number" name="scale" value="100" min="10" max="800" step="10"> <small class="hint">A chart exports at its top unit's size.</small></label>
+      <label>Export size (%) <input type="number" name="scale" value="100" min="10" max="800" step="10" aria-describedby="hint-scale"> <small class="hint" id="hint-scale" aria-hidden="true">Applies to SVG and PNG. A chart uses its top unit's size.</small></label>
     </section>
   </form>
 </main>

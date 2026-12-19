@@ -342,7 +342,7 @@ impl Pen {
 /// can show when nothing usable is left.
 pub fn import(d: &str) -> Result<String, String> {
     if d.len() > MAX_IMPORT {
-        return Err(format!("That path is too long. Paths can have up to {} characters.", MAX_IMPORT));
+        return Err(format!("That path is too long. Paths can have up to {} characters.", crate::symbol::thousands(MAX_IMPORT as u64)));
     }
     let mut r = Reader { s: d.as_bytes(), i: 0 };
     let mut pen = Pen { subs: vec![], open: false, at: (0.0, 0.0), start: (0.0, 0.0) };
@@ -436,7 +436,7 @@ pub fn import(d: &str) -> Result<String, String> {
 /// all over, or pixels that do not match its size.
 pub fn trace(rgba: &[u8], width: usize, height: usize) -> Result<String, String> {
     if width.checked_mul(height).and_then(|n| n.checked_mul(4)) != Some(rgba.len()) {
-        return Err("This image's pixels don't match its size.".into());
+        return Err("This image couldn't be read. Try another file.".into());
     }
     // a pixel is dark when, laid on white, it is darker than middle grey
     // ponytail: one fixed threshold; a slider or Otsu's method if scans on grey paper come out blotched

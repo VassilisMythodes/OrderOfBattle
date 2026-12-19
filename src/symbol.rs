@@ -139,22 +139,22 @@ const GRIM_LETTERINGS: &[(&str, &str)] = &[("imperial", "Imperial: blackletter t
 /// starts in, and the colours the marks were drawn in before there were looks.
 #[rustfmt::skip]
 pub const LOOKS: &[Style] = &[
-    Style { id: "plain", label: "Plain: the marks' own colours on white", framing: "folk", paper: "#ffffff", ink: "#1c1612", line: "#8a7f6d",
+    Style { id: "plain", label: "Plain: full colour on white", framing: "folk", paper: "#ffffff", ink: "#1c1612", line: "#8a7f6d",
         tones: [["#9cc3e6", "#4f8fcf", "#2d5f93"], ["#f0998d", "#d9503f", "#9c2f22"], ["#a9d6a0", "#57a85a", "#2f7038"], ["#f0d98a", "#e0b83c", "#a8841f"]],
         outline: false, lines: "solid", border: "none", crest: "none", seal: "none" },
-    Style { id: "ledger", label: "Grudge ledger: red ink on yellowed vellum", framing: "folk", paper: "#efe3c2", ink: "#2e1a10", line: "#9b2a1d",
+    Style { id: "ledger", label: "Grudge ledger: red on vellum", framing: "folk", paper: "#efe3c2", ink: "#2e1a10", line: "#9b2a1d",
         tones: [["#c8d0cf", "#8fa3a6", "#5b7276"], ["#e8b09e", "#c0583f", "#86291b"], ["#d2d4ae", "#a3a76b", "#6a6e3c"], ["#ecd49a", "#cfa64d", "#8f6c22"]],
         outline: false, lines: "double", border: "double", crest: "book", seal: "wax" },
-    Style { id: "illuminated", label: "Illuminated: lapis and gold leaf on cream", framing: "folk", paper: "#f7efdc", ink: "#2b1d0e", line: "#b8902f",
+    Style { id: "illuminated", label: "Illuminated: lapis and gold", framing: "folk", paper: "#f7efdc", ink: "#2b1d0e", line: "#b8902f",
         tones: [["#b9c9ea", "#4f6fb8", "#2a3f7e"], ["#eab0a6", "#b8392c", "#7d1c14"], ["#c6dcb8", "#6c9a52", "#3d6330"], ["#f0dc9a", "#d6aa3a", "#94701a"]],
         outline: false, lines: "double", border: "gothic", crest: "crown", seal: "wax" },
-    Style { id: "ranger", label: "Ranger's map: coloured pencil on oilcloth", framing: "folk", paper: "#e6e8d5", ink: "#283022", line: "#6b7752",
+    Style { id: "ranger", label: "Ranger's map: coloured pencil", framing: "folk", paper: "#e6e8d5", ink: "#283022", line: "#6b7752",
         tones: [["#c3d3ec", "#5b80c4", "#28509a"], ["#efbcb2", "#d65a48", "#b02a1a"], ["#c4e0bd", "#55a05a", "#2c7434"], ["#f0e1a6", "#d5ad3a", "#957414"]],
         outline: true, lines: "dashed", border: "rule", crest: "none", seal: "none" },
-    Style { id: "runestone", label: "Rune-stone: pale runes cut in slate", framing: "folk", paper: "#2a2c2e", ink: "#e6e1d3", line: "#8f8a7c",
+    Style { id: "runestone", label: "Rune-stone: pale on slate", framing: "folk", paper: "#2a2c2e", ink: "#e6e1d3", line: "#8f8a7c",
         tones: [["#34414d", "#45596b", "#5a7896"], ["#4d2a26", "#6e3530", "#94463c"], ["#34412f", "#46593e", "#5d7a50"], ["#4d4429", "#6b5d34", "#8f7c42"]],
         outline: false, lines: "solid", border: "gothic", crest: "axes", seal: "none" },
-    Style { id: "forge", label: "Forge: ember and gold on blackened iron", framing: "folk", paper: "#17120f", ink: "#f2d9a0", line: "#c0662a",
+    Style { id: "forge", label: "Forge: ember and gold on iron", framing: "folk", paper: "#17120f", ink: "#f2d9a0", line: "#c0662a",
         tones: [["#232d38", "#33465a", "#4d6f94"], ["#3d1a12", "#62271a", "#b0482e"], ["#1f2a1b", "#2f4228", "#4e7040"], ["#3a2f12", "#5a481a", "#8f7426"]],
         outline: false, lines: "chain", border: "double", crest: "anvil", seal: "none" },
     Style { id: "mono", label: "Black and white, for printing", framing: "folk", paper: "#ffffff", ink: "#000000", line: "#7a7a7a",
@@ -737,7 +737,7 @@ fn count_of(t: &str) -> Option<(u64, Option<char>)> {
 }
 
 /// A number with commas between its thousands, as the examples write them: 1,075.
-fn thousands(n: u64) -> String {
+pub fn thousands(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, d) in digits.chars().enumerate() {
