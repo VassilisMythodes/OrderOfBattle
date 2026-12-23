@@ -20,9 +20,11 @@ It has two modes. The tabs at the top of the page switch between them, and each 
 
 - Add subordinates under any unit, or siblings beside any unit except the top one. Select a unit in
   the chart to edit it in the form.
+- Parent unit, in the form, moves a unit and its subordinates under another unit.
 - Subordinate units are drawn side by side under their parent unit. The lowest level is drawn as a
   column on a line down its left side, so a chart grows downward instead of wider. A very tall
-  column is wrapped into several columns.
+  column is wrapped into several columns. This is the automatic layout, and it can be changed (see
+  [Layout, stacks and hidden levels](#layout-stacks-and-hidden-levels)).
 - The page address holds the whole chart, so its link reopens the chart.
 - A theme sets the background, colours, frames and connecting lines. Chart settings add a title, a
   crest, a classification marking, a motto, a border and a seal.
@@ -67,6 +69,25 @@ Under the chart, the page lists:
 - If a unit's assigned formation isn't on the chart, set the command relationship to Attached and
   enter that formation as the higher formation. If the unit it is attached to isn't on the chart, set
   the command relationship to Detached.
+
+### Layout, stacks and hidden levels
+
+- Layout, in the chart settings, draws the units under each unit side by side (horizontal) or in one
+  column (vertical). Subordinate layout, in the form, sets this for the units directly under the
+  selected unit. A single subordinate unit is always drawn straight below its parent unit.
+- Stack identical subordinates draws identical units that are next to each other as one symbol with
+  stacked frames, for example "1st–5th Company" with a strength of "5 × 120 PERS". It applies to
+  every level below the unit, so on the top unit it stacks the whole chart. A regiment of three
+  battalions, 199 units down to its squads, is drawn as five symbols.
+- Units are identical when their symbols and their displayed equipment and subordinates are the
+  same. Designations, strengths, commanders and other labels can differ. If the strengths differ,
+  the symbol shows the number of units and their total. Any other label is shown only if it is the
+  same for all of them.
+- Collapse hides the subordinates of the selected unit. Levels shown, in the chart settings, sets how
+  many levels of the whole chart are drawn.
+- Stacked and hidden units stay in the chart's link and file, and count towards every total. A
+  collapsed formation stays in the key's strength table.
+- The page shows the number of units under each such symbol. Exports leave it out.
 
 ### Display and key
 
