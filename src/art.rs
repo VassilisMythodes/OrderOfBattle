@@ -59,6 +59,9 @@ pub const FRAMES: &[Frame] = &[
     Frame { id: "coalition", label: "Mixed / Coalition forces", d: "M44,49 L172,49 L172,159 L28,159 L28,49 Z M44,49 L44,31 L188,31 L188,141 L172,141", dy: 4.0, bx: 0.0, by: 0.0 },
 ];
 
+/// The upright sword of a hero, in both modes.
+pub const SWORD: &str = "M0,-24 L5.5,-15 L6,6 L20,6 L20,11.5 L3,11.5 L3,17 L6,20.5 L3,24 L-3,24 L-6,20.5 L-3,17 L-3,11.5 L-20,11.5 L-20,6 L-6,6 L-5.5,-15 Z";
+
 /// Main icons, in a box 72 wide and 48 tall.
 #[rustfmt::skip]
 pub const ICONS: &[Art] = &[
@@ -84,7 +87,7 @@ pub const ICONS: &[Art] = &[
     art("firethrower", "Fire thrower (flame cannon)", "", "M2,-24 L10,-6 L18,-14 L22,6 L14,20 L6,23 L-6,23 L-14,20 L-22,6 L-16,-10 L-9,-2 L-5,-13 Z M1,2 L8,12 L4,18 L-4,18 L-8,12 Z"),
     art("warengine", "War engine / War wagon", "", "M-28,-23 L-14,-23 L-14,-18 L-16,-18 L-16,-6 L22,-6 L34,5 L34,10 L25,10 L25,16.73 L19.73,22 L12.27,22 L7,16.73 L7,10 L-7,10 L-7,16.73 L-12.27,22 L-19.73,22 L-25,16.73 L-25,10 L-32,10 L-32,-6 L-26,-6 L-26,-18 L-28,-18 Z M-17.45,9.5 L-14.55,9.5 L-12.5,11.55 L-12.5,14.45 L-14.55,16.5 L-17.45,16.5 L-19.5,14.45 L-19.5,11.55 Z M14.55,9.5 L17.45,9.5 L19.5,11.55 L19.5,14.45 L17.45,16.5 L14.55,16.5 L12.5,14.45 L12.5,11.55 Z M-8,-2 L1,-2 L1,4 L-8,4 Z M8,-2 L17,-2 L17,4 L8,4 Z"),
     art("lord", "Lord / General", "", "M-26,22 L-32,-20 L-14,0 L0,-23 L14,0 L32,-20 L26,22 Z M-16,9 L-12,13 L-16,17 L-20,13 Z M0,9 L4,13 L0,17 L-4,13 Z M16,9 L20,13 L16,17 L12,13 Z"),
-    art("hero", "Hero / Champion", "", "M0,-24 L5.5,-15 L6,6 L20,6 L20,11.5 L3,11.5 L3,17 L6,20.5 L3,24 L-3,24 L-6,20.5 L-3,17 L-3,11.5 L-20,11.5 L-20,6 L-6,6 L-5.5,-15 Z"),
+    art("hero", "Hero / Champion", "", SWORD),
     art("wizard", "Wizard / Shaman", "", "M9,-24 L5,-10 L16,14 L26,14 L34,19 L26,23 L-26,23 L-34,19 L-26,14 L-16,14 L-3,-14 Z M0,-4 L2.5,0.5 L7,3 L2.5,5.5 L0,10 L-2.5,5.5 L-7,3 L-2.5,0.5 Z"),
     art("priest", "Priest / Loremaster", "", "M2,-12 L10,-20 L34,-20 L34,12 L10,12 L2,20 Z M9,-12 L29,-12 L29,-7 L9,-7 Z M9,-1 L29,-1 L29,4 L9,4 Z M-2,-12 L-10,-20 L-34,-20 L-34,12 L-10,12 L-2,20 Z M-9,-12 L-29,-12 L-29,-7 L-9,-7 Z M-9,-1 L-29,-1 L-29,4 L-9,4 Z"),
     art("smith", "Runesmith", "", "M-32,-17 L-12,-20 L32,-20 L32,-11 L14,-7 L11,3 L24,14 L24,20 L12,20 L8,15 L-2,15 L-6,20 L-18,20 L-18,14 L-5,3 L-8,-7 L-32,-15 Z"),

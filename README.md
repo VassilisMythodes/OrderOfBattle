@@ -9,7 +9,7 @@ It has two modes. The tabs at the top of the page switch between them, and each 
 - **Fantasy**: 26 factions (Dwarfs, Elves, Orcs, Goblins, Undead, Ogres, Lizardmen and more),
   177 unit types and 7 chart themes, from plain white to a grudge ledger on vellum, a ranger's
   pencilled map and a runestone.
-- **Warhammer 40,000**: the Imperial Guard and the Space Marines, with 65 unit types and 14 chart
+- **Warhammer 40,000**: the Imperial Guard and the Space Marines, with 66 unit types and 14 chart
   themes. The seven Military themes use NATO APP-6 frames, shaped by affiliation, and include a
   field manual and a 1940s typescript. The seven Imperial themes use frames shaped by service, and
   include Munitorum parchment and a green dataslate. Unit types cover NATO icons and Imperial ones:
@@ -18,9 +18,14 @@ It has two modes. The tabs at the top of the page switch between them, and each 
 
 ## Charts
 
-- Add subordinates under any unit, or siblings beside any unit except the top one. Select a unit in
-  the chart to edit it in the form.
-- Parent unit, in the form, moves a unit and its subordinates under another unit.
+- Add subordinates under any unit, or siblings beside it. Select a unit in the chart to edit it in the
+  form.
+- Drag a unit to move it with its subordinates. Drop it on another unit to put it under that unit, or
+  on the edge of another unit to put it beside that unit. Parent unit, in the form, and the Move left
+  and Move right buttons do the same without dragging.
+- A chart can have several top units side by side, each with its subordinates, for formations with
+  different commanders. Add sibling on a top unit adds another. Parent unit: None makes any unit a top
+  unit.
 - Subordinate units are drawn side by side under their parent unit. The lowest level is drawn as a
   column on a line down its left side, so a chart grows downward instead of wider. A very tall
   column is wrapped into several columns. This is the automatic layout, and it can be changed (see
@@ -48,10 +53,23 @@ It has two modes. The tabs at the top of the page switch between them, and each 
 Under the chart, the page lists:
 
 - strength and equipment figures that don't match the total of the subordinate units;
-- units attached to a designation that no other unit on the chart has;
+- units attached to a designation that no other unit on the chart has, or that several equally near
+  units have;
+- embedded individuals that have subordinates or no parent unit;
 - units with the same faction, unit type and equipment but different modifiers (a unit with a custom
   icon counts as a separate unit type);
 - custom colours with too little contrast against what is behind them (less than 3:1).
+
+### Individuals
+
+- Add individual adds a named individual to the selected unit, for example a heroic sergeant to an
+  infantry platoon or a Thane to a throng. It is drawn as a small symbol next to the unit's symbol,
+  with its labels beside it and no connecting line.
+- An individual has the same fields as a unit. Its strength and equipment are not added to the unit's
+  totals.
+- To move an individual, drag it onto another unit or change its parent unit.
+- Command relationship: Embedded individual turns a unit into an individual. The unit needs a parent
+  unit and can't have subordinates. Otherwise it is drawn as a unit.
 
 ### Assigned and attached units
 
@@ -63,9 +81,14 @@ Under the chart, the page lists:
 - On the deployment chart, the unit it is attached to is marked (+) and the unit it is assigned to is
   marked (-). The attached unit shows the unit it is assigned to as its higher formation, unless
   another is entered. Strength and equipment totals follow the attached units.
+- On the deployment chart, dragging a unit onto another unit attaches it. Dragging it onto its parent
+  unit ends the attachment.
 - If two units have the same designation, the nearest one on the chart is used. Add the parent unit's
-  designation to name another, such as "1st Platoon, B Company".
-- Renaming a unit also updates the units attached to it.
+  designation to name another, such as "1st Platoon, B Company", and those of the units above it if
+  needed, such as "1st Platoon, B Company, 2nd Battalion".
+- Renaming or moving a unit also updates the units attached to it. If a move would leave it unclear
+  which of two units with the same designation a unit is attached to, nothing is moved and a message
+  explains why.
 - If a unit's assigned formation isn't on the chart, set the command relationship to Attached and
   enter that formation as the higher formation. If the unit it is attached to isn't on the chart, set
   the command relationship to Detached.
@@ -77,14 +100,14 @@ Under the chart, the page lists:
   selected unit. A single subordinate unit is always drawn straight below its parent unit.
 - Stack identical subordinates draws identical units that are next to each other as one symbol with
   stacked frames, for example "1st–5th Company" with a strength of "5 × 120 PERS". It applies to
-  every level below the unit, so on the top unit it stacks the whole chart. A regiment of three
+  every level below the unit, so on each top unit it stacks the whole chart. A regiment of three
   battalions, 199 units down to its squads, is drawn as five symbols.
 - Units are identical when their symbols and their displayed equipment and subordinates are the
   same. Designations, strengths, commanders and other labels can differ. If the strengths differ,
   the symbol shows the number of units and their total. Any other label is shown only if it is the
-  same for all of them.
+  same for all of them. A unit with an individual in it is not stacked with others.
 - Collapse hides the subordinates of the selected unit. Levels shown, in the chart settings, sets how
-  many levels of the whole chart are drawn.
+  many levels of the whole chart are drawn. Individuals stay visible with their unit.
 - Stacked and hidden units stay in the chart's link and file, and count towards every total. A
   collapsed formation stays in the key's strength table.
 - The page shows the number of units under each such symbol. Exports leave it out.
@@ -114,7 +137,9 @@ part of the chart, so links and chart files don't include them.
 Save chart downloads the chart as a JSON file to edit by hand or share. Open… opens one, in the mode
 the file names.
 
-- Each unit lists its subordinate units under `subordinates`.
+- `unit` is the top unit, or a list of units if the chart has several top units.
+- Each unit lists its subordinate units under `subordinates`. An individual is a subordinate with
+  `"relation": "embedded"`.
 - The other fields are the fields of the form. Export a chart to see their names and values.
 - A missing field takes the form's default value. `true` and `false` tick and clear a checkbox, and
   numbers can be written without quotes.
@@ -215,6 +240,7 @@ download icon beside an example saves it as a chart file.
 | Task Force Sable | Warhammer 40,000 | Inquisitorial dossier |
 | Cinder Wardens Chapter | Warhammer 40,000 | Ecclesiarchy missal |
 | Halvardine 61st Rifles | Warhammer 40,000 | 1940s typescript |
+| Relief of Corvane Hive | Warhammer 40,000 | Green dataslate |
 
 - The Muster of Emberdeep shows the customisation options: two clans with liveries and a badge on every
   unit, a custom crest, a guild with its echelon as text in a different lettering, two mirrored
@@ -231,6 +257,11 @@ download icon beside an example saves it as a chart file.
   their battalion or company, so every formation's strength adds up.
 - The Cadian regiment's forward observers, snipers and recovery platoon are attached to infantry
   companies. Set View to Deployment chart to see them there.
+- Relief of Corvane Hive has three top units with different commanders: an infantry battalion, a Space
+  Marine strike force and an air group. Its deployment chart shows the platoons and flights that are
+  attached across them.
+- The Throng of Duragrim Hold, the Cadian regiment and Relief of Corvane Hive have individuals in some
+  of their units.
 - The Cadian and armoured regiments use the organisation chart display. The siege regiment shows
   all labels, with the location and date-time group of each unit.
 - The three regimental charts have about forty units each, the Chapter about fifty, The Muster of
