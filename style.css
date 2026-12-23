@@ -171,14 +171,17 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 /* the desk: a band the window wide behind the sheet, drawn by a hard shadow clipped to the sheet's height, so no markup is needed */
 #chart > .sheet { background: var(--desk); box-shadow: 0 0 0 var(--band) var(--desk), 0 0 0 calc(var(--band) + var(--line)) var(--rule); clip-path: inset(calc(-1 * var(--line)) calc(-1 * var(--band))); scrollbar-color: var(--edge) var(--desk); }
 /* the chart lies on the desk as a sheet of paper: its paper is the look's, its edge the page's */
-#tree { outline: var(--line) solid var(--sheet-edge); box-shadow: var(--shadow); }
+#tree { isolation: isolate; outline: var(--line) solid var(--sheet-edge); box-shadow: var(--shadow); }
 #tree:empty { min-height: var(--s-7); padding: var(--s-3); color: var(--ink-2); outline: 0; box-shadow: none; }
 #tree:empty::before { content: "Loading…"; }
 /* a chart of one unit: what to do next, beside it */
-#chart > .sheet:has(> #tree > label:only-of-type)::after { content: "Edit this unit below, or open an example."; display: block; margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-align: center; }
+#chart > .sheet:has(> #tree > label:only-of-type:not([data-units]))::after { content: "Edit this unit below, or open an example."; display: block; margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-align: center; }
 #tree label { transition: background-color var(--ease); }
 #tree label:hover { outline: var(--line) dashed var(--pick); }
-#tree label:has(:checked) { background: var(--pick-veil); outline: var(--ring) solid var(--pick); }
+/* a symbol is lit for the unit it is of, and for a stacked or hidden unit in the form until another symbol is picked */
+#tree label:has(:checked), #tree:not(:has(:checked)) .holds { background: var(--pick-veil); outline: var(--ring) solid var(--pick); }
+/* how many units a stacked or collapsed symbol stands for, under it: on the page only */
+#tree label[data-units]::after { content: attr(data-units); position: absolute; z-index: 1; top: 100%; right: 0; padding: 0 var(--s-1); background: var(--surface); color: var(--ink-2); border: var(--line) solid var(--edge); border-radius: var(--r); font-size: var(--t-1); line-height: var(--lh-tight); white-space: nowrap; }
 #tree label:has(:focus-visible) { outline: var(--ring) solid var(--ring-1); box-shadow: 0 0 0 calc(var(--ring) * 2) var(--ring-2); }
 /* what does not add up in the chart: a warning, listed only when something does not */
 #checks { margin-top: var(--s-5); padding: var(--s-3) var(--s-4); background: var(--warn-bg); border-left: var(--stripe) solid var(--warn-ink); color: var(--ink); font-size: var(--t-3); }
@@ -288,7 +291,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 #look .fold-panel > label { display: flex; flex: 0 1 auto; align-items: center; gap: var(--s-2); min-width: 0; color: var(--ink-2); font-size: var(--t-2); white-space: nowrap; }
 #look .fold-panel > label > :is(select, input) { flex: 0 1 var(--field-w); width: var(--field-w); min-width: 0; }
 #look .fold-panel > label > select[name=style] { flex-basis: var(--theme-w); width: var(--theme-w); }
-#look .fold-panel > label > select[name=view] { flex-basis: auto; width: auto; }
+#look .fold-panel > label > select:is([name=view], [name=flow]) { flex-basis: auto; width: auto; }
 #look .fold-panel > .limit > input { flex: none; width: var(--limit-w); }
 /* where the row is too short for all of it, this much for More settings sends both limits to the next row, not one;
    on a small tablet a shorter Title keeps View in the first */

@@ -200,11 +200,14 @@ fn main() {
             if page.idle(what) {
                 return;
             }
-            let at = symbol::edit(&mut page.units.borrow_mut(), page.at.get(), what);
-            // a new subordinate goes where its parent unit goes, and is not itself attached
+            let up = page.at.get();
+            let at = symbol::edit(&mut page.units.borrow_mut(), up, what);
+            // a new subordinate goes where its parent unit goes, and is not itself attached; nor does it lay out
+            // units under it as its parent unit does, and it is drawn, so its parent unit is collapsed no more
             if what == "add" {
                 let mut units = page.units.borrow_mut();
-                units[at].1 = units[at].1.split('&').filter(|f| !f.starts_with("attachedto=")).collect::<Vec<_>>().join("&");
+                units[at].1 = without(&units[at].1, &["attachedto", "layout", "stacksubs", "collapsed"]);
+                units[up].1 = without(&units[up].1, &["collapsed"]);
             }
             page.pick(at);
             page.draw();
@@ -212,6 +215,12 @@ fn main() {
             page.later();
         });
     }
+    on("parent", "change", |page| {
+        let to = page.doc.get_element_by_id("parent").and_then(|s| Reflect::get(&s, &"value".into()).ok()?.as_string()?.parse().ok());
+        if let Some(to) = to {
+            page.assign(to);
+        }
+    });
     on("copy-look", "click", |page| {
         *page.copied.borrow_mut() = Some(symbol::wear("", &page.units.borrow()[page.at.get()].1));
         page.able();
@@ -568,6 +577,11 @@ fn fields(object: &JsValue, form: &HtmlFormElement) -> String {
     fields.to_string().into()
 }
 
+/// A unit's fields, as a link keeps them, but for those of these names.
+fn without(fields: &str, names: &[&str]) -> String {
+    fields.split('&').filter(|f| !names.contains(&f.split('=').next().unwrap_or_default())).collect::<Vec<_>>().join("&")
+}
+
 /// Lists a unit of a JSON file, and all under it, the way a chart keeps them, up to as many as a chart holds.
 fn flatten(unit: &JsValue, form: &HtmlFormElement, depth: usize, units: &mut Vec<(usize, String)>) {
     if !unit.is_object() || Array::is_array(unit) || units.len() >= symbol::MAX_UNITS {
@@ -897,26 +911,31 @@ impl Page {
         self.able();
     }
 
-    /// Lays out the units of the chart's view, the places given being theirs in the chart as it is kept, with
-    /// a target over each to pick it by. The downloads follow a moment after the last change: a large
-    /// chart's files are too much to write afresh at every keystroke.
-    fn lay(&self, list: &[symbol::Unit], places: &[usize]) {
+    /// Lays out the symbols of the chart's view, the places given being those of the units each stands for in
+    /// the chart as it is kept, with a target over each to pick the first of them by. The downloads follow a
+    /// moment after the last change: a large chart's files are too much to write afresh at every keystroke.
+    fn lay(&self, list: &[symbol::Unit], places: &[Vec<usize>]) {
         let (svg, [w, h], boxes) = symbol::chart(list);
         // The targets lie behind the picture, which lets a click through to them, so the one picked shows behind its mark.
         // They are read out in the chart's order, each with its level: the picture says no more, and is skipped.
+        // A symbol that stands for several units says how many, and is lit while the form edits one it hides.
         let mut html = String::new();
         for (i, b) in boxes.iter().enumerate() {
+            let (at, more) = (self.at.get(), if places[i].len() > 1 { format!("{} units", places[i].len()) } else { String::new() });
             let _ = write!(
                 html,
-                "<label style=\"left:{}%;top:{}%;width:{}%;height:{}%\"><input type=\"radio\" name=\"unit\" value=\"{}\" aria-label=\"{}, level {}\"{}></label>",
+                "<label style=\"left:{}%;top:{}%;width:{}%;height:{}%\"{}{}><input type=\"radio\" name=\"unit\" value=\"{}\" aria-label=\"{}, level {}{}\"{}></label>",
                 b[0] / w * 100.0,
                 b[1] / h * 100.0,
                 b[2] / w * 100.0,
                 b[3] / h * 100.0,
-                places[i],
+                if more.is_empty() { String::new() } else { format!(" data-units=\"{more}\"") },
+                if places[i][1..].contains(&at) { " class=\"holds\"" } else { "" },
+                places[i][0],
                 symbol::esc(&symbol::describe(list[i].1)),
                 list[i].0 + 1,
-                if places[i] == self.at.get() { " checked" } else { "" }
+                if more.is_empty() { String::new() } else { format!(", {more}") },
+                if places[i][0] == at { " checked" } else { "" }
             );
         }
         let tree = self.doc.get_element_by_id("tree").unwrap();
@@ -935,13 +954,45 @@ impl Page {
     }
 
     /// Marks each of the chart's buttons that would do nothing for the picked unit: it is dimmed, and a
-    /// screen reader calls it unavailable. It still takes the keyboard, so nobody's place is lost.
+    /// screen reader calls it unavailable. It still takes the keyboard, so nobody's place is lost. Lists the
+    /// units that the picked one can be moved under as well.
     fn able(&self) {
         let (units, at, past) = (self.units.borrow(), self.at.get(), self.past.borrow());
         let others = [("paste-look", self.copied.borrow().is_none()), ("dress-under", branch(&units, at) == at + 1), ("undo", past.1 == 0), ("redo", past.1 + 1 >= past.0.len())];
         for (what, idle) in BUTTONS.map(|what| (what, self.idle(what))).into_iter().chain(others) {
             self.doc.get_element_by_id(what).unwrap().set_attribute("aria-disabled", if idle { "true" } else { "false" }).unwrap();
         }
+        // each is set in by its level; the list is left alone while it stays the same, as a browser may be showing it
+        let mut html = String::from("<option>None (top unit)</option>");
+        if let Some(up) = symbol::over(&units, at) {
+            let (calls, own, look) = (read(&units, symbol::calls), at..branch(&units, at), query(&self.look));
+            let option = |i: usize| {
+                let name = if calls[i].is_empty() { called(&reader(&units[i].1, &look)) } else { calls[i].clone() };
+                format!("<option value=\"{i}\"{}>{}{}</option>", if up == i { " selected=\"\"" } else { "" }, "\u{2003}".repeat(units[i].0), symbol::esc(&name))
+            };
+            html = (0..units.len()).filter(|i| !own.contains(i)).map(option).collect();
+        }
+        let parent = self.doc.get_element_by_id("parent").unwrap();
+        if parent.inner_html() != html {
+            parent.set_inner_html(&html);
+        }
+        Reflect::set(&parent, &"disabled".into(), &(at == 0).into()).unwrap();
+    }
+
+    /// Moves the picked unit, with all under it, under unit `to`. The units attached to one of those moved, and
+    /// those moved themselves, stay attached to the same units as before, whose names may now need others: see `carry`.
+    fn assign(&self, to: usize) {
+        let hosts = read(&self.units.borrow(), symbol::hosts);
+        let mut order: Vec<(usize, usize)> = self.units.borrow().iter().enumerate().map(|(i, u)| (u.0, i)).collect();
+        let at = symbol::assign(&mut order, self.at.get(), to);
+        let units = order.iter().map(|&(depth, i)| (depth, self.units.borrow()[i].1.clone())).collect();
+        *self.units.borrow_mut() = units;
+        *self.hosts.borrow_mut() = order.iter().map(|o| hosts[o.1].and_then(|h| order.iter().position(|o| o.1 == h))).collect();
+        self.carry();
+        self.pick(at);
+        self.draw();
+        self.show();
+        self.later();
     }
 
     /// Dresses the picked unit in a look, as a unit's fields hold it, and draws it so. The form is set by
@@ -978,7 +1029,7 @@ impl Page {
     /// Brings the picked unit into sight when the chart is wider or taller than the sheet it lies on.
     /// Only the sheet is moved, never the page.
     fn show(&self) {
-        let (Ok(Some(unit)), Ok(Some(sheet))) = (self.doc.query_selector("#tree :checked"), self.doc.query_selector(".sheet")) else { return };
+        let (Ok(Some(unit)), Ok(Some(sheet))) = (self.doc.query_selector("#tree :is(:checked, .holds)"), self.doc.query_selector(".sheet")) else { return };
         let (u, s) = (unit.get_bounding_client_rect(), sheet.get_bounding_client_rect());
         if u.left() < s.left() || u.right() > s.right() {
             sheet.set_scroll_left(sheet.scroll_left() + ((u.left() + u.right() - s.left() - s.right()) / 2.0) as i32);
@@ -1349,8 +1400,14 @@ impl Page {
                 return;
             }
         };
-        let (stop, more) = (branch(&self.units.borrow(), self.at.get()), new.len());
-        self.units.borrow_mut().splice(stop..stop, new);
+        let (at, more) = (self.at.get(), new.len());
+        let stop = branch(&self.units.borrow(), at);
+        {
+            // the unit they join is collapsed no more, so that they are drawn
+            let mut units = self.units.borrow_mut();
+            units[at].1 = without(&units[at].1, &["collapsed"]);
+            units.splice(stop..stop, new);
+        }
         for i in (stop..stop + more).rev() {
             self.pick(i);
         }

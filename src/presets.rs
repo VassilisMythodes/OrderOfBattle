@@ -245,7 +245,7 @@ mod tests {
         let (mut wide, mut wrong) = (vec![], vec![]);
         for (mode, name, text) in PRESETS {
             assert_eq!(std::fs::read_to_string(format!("presets/{}.json", slug(name))).unwrap(), *text, "{name} is not its own file");
-            let mut look = |list: &[Unit], _: &[usize]| {
+            let mut look = |list: &[Unit], _: &[Vec<usize>]| {
                 let (svg, [w, h], boxes) = chart(list);
                 // the numbers drawn are all numbers: the titles may well say "infantry"
                 let drawn = svg.split(['"', '(']).filter(|v| v.starts_with(|c: char| c == 'M' || c == '-' || c.is_ascii_digit()));
@@ -315,6 +315,8 @@ mod tests {
         for id in ["wide", "tall"] {
             assert!(tag(id).starts_with("input ") && attr(tag(id), "name").is_none(), "#{id} is not an <input> without a name");
         }
+        // no field of the unit's: a name would write it into links and files
+        assert!(tag("parent").starts_with("select ") && attr(tag("parent"), "name").is_none(), "#parent is not a <select> without a name");
         for id in ["add", "sibling", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "png", "chart-png"] {
             assert!(tag(id).starts_with("button "), "#{id} is not a <button>");
         }

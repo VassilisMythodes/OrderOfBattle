@@ -85,6 +85,11 @@ const HIDDEN: &[(&str, &[&str])] =&[("org", &["sighted", "location"]), ("names",
 /// the unit it is attached to (`arrange`).
 pub const VIEWS: &[(&str, &str)] = &[("deployment", "Deployment chart")];
 
+/// (id, label) of the ways the units under a unit are laid out: `flow` picks one for the whole chart, and a
+/// unit's `layout` one for the units under it. The page lists the defaults first, with no id: columns at the
+/// lowest level only (`stacked`), and the same as the chart.
+pub const LAYOUTS: &[(&str, &str)] = &[("horizontal", "Horizontal"), ("vertical", "Vertical")];
+
 /// How wide a label may be, in the canvas's units and at the small size, before a chart that asks for it
 /// (the look's `wrap`) breaks it onto two lines: some twenty block capitals.
 const WRAP: f64 = 160.0;
@@ -301,6 +306,8 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
         ("relation", RELATIONS.to_vec()),
         ("display", DISPLAYS.to_vec()),
         ("view", VIEWS.to_vec()),
+        ("flow", LAYOUTS.to_vec()),
+        ("layout", LAYOUTS.to_vec()),
         ("charge", CHARGES.to_vec()),
         ("livery", LIVERIES.to_vec()),
         ("rim", RIMS.to_vec()),
@@ -757,11 +764,10 @@ pub fn thousands(n: u64) -> String {
 
 /// The strength drawn over a mark: a count says what it counts, "531 PERS", and anything else that the
 /// field holds is drawn as it is written.
-fn strength(get: &dyn Fn(&str) -> String) -> String {
-    let count = get("count");
-    match count_of(&count) {
+fn strength(count: &str) -> String {
+    match count_of(count) {
         Some(_) => format!("{} {PERS}", count.trim()),
-        None => count,
+        None => count.into(),
     }
 }
 
@@ -977,7 +983,7 @@ pub fn render(get: &dyn Fn(&str) -> String) -> String {
     }
     let labels = on("labels");
     if labels {
-        c.text(&strength(get), cx, top - 20.0, 20.0, 0.0);
+        c.text(&strength(&get("count")), cx, top - 20.0, 20.0, 0.0);
     }
 
     // Below the frame: the commander's banner pole, and the direction of march from its foot. The foot
@@ -1092,44 +1098,73 @@ fn stacked<T>(units: &[(usize, T)], i: usize) -> bool {
 /// row below the stack of its headquarters' staff.
 const BALANCE: f64 = 3.0;
 
-/// Where each mark of a chart stands: takes every unit's depth and the viewBox of its mark, and the
-/// number of columns each stack is to stand in, and returns how far to move each mark from where it was
-/// drawn and, for a mark hung in a stack, where the stack's line runs down. Each depth is a row, hung
-/// DROP below the lowest mark of the row above. The units under one unit stand side by side, each with
-/// all that is under it in a column of its own, and the unit stands midway over the first and the last
-/// of them. The lowest level is stacked instead, as on staff charts: units under any unit but the top,
-/// with none under them, stand in columns under their unit, the first the longest, each unit DROP
-/// below the last, and the line to them runs down each column's left, GAP / 2 clear of its widest.
-/// Columns never share ground, so no two marks can meet.
-fn layout(units: &[(usize, [f64; 4])], columns: &[usize]) -> Vec<(f64, f64, Option<f64>)> {
+/// Where each mark of a chart stands: takes every unit's depth and the viewBox of its mark, and the number
+/// of columns the units under it are to stand in, 0 for side by side, and returns how far to move each mark
+/// from where it was drawn, for a mark hung in a column where the column's line runs down, and the row it
+/// is in. Each depth is a row, hung DROP below the lowest mark of the row above. Units side by side each
+/// have all that is under them in ground of their own, and the unit above stands midway over the first and
+/// the last of them. Units in columns stand under their unit, the first column the longest, each DROP below
+/// the last and all that is under it, and the line to them runs down each column's left, GAP / 2 clear of
+/// its widest and GAP of a line further in. A column of units with units under them stands to the right of
+/// a line straight down from their unit, and each starts rows of its own for all that is under it. No
+/// unit's ground is shared, so no two marks can meet.
+fn layout(units: &[(usize, [f64; 4])], columns: &[usize]) -> Vec<(f64, f64, Option<f64>, (usize, usize))> {
     let n = units.len();
+    let up: Vec<usize> = (0..n).map(|i| over(units, i).unwrap_or(0)).collect();
+    // where the rows under each unit are counted from: a unit, and how many rows below that one this unit stands
+    let mut base = vec![(0, 0); n];
+    for i in 1..n {
+        base[i] = if columns[up[i]] > 0 { (i, 0) } else { (base[up[i]].0, base[up[i]].1 + 1) };
+    }
+    let row = |i: usize| if i == 0 { (0, 0) } else { (base[up[i]].0, base[up[i]].1 + 1) };
+    // the highest top and the lowest foot in each row, then how far below the unit it is counted from it hangs
+    let mut rows = vec![Vec::<(f64, f64)>::new(); n];
+    for i in 0..n {
+        let [_, top, _, high] = units[i].1;
+        for (from, k) in [row(i), base[i]] {
+            if rows[from].len() == k {
+                rows[from].push((f64::MAX, f64::MIN));
+            }
+            rows[from][k] = (rows[from][k].0.min(top), rows[from][k].1.max(top + high));
+        }
+    }
+    let hang = |rows: &Vec<(f64, f64)>| rows.windows(2).fold(vec![0.0], |mut y, w| { y.push(y[y.len() - 1] + w[0].1 + DROP - w[1].0); y });
+    let drops: Vec<Vec<f64>> = rows.iter().map(hang).collect();
     // how far each unit, with all that is under it, reaches left and right of the middle of its frame
     let mut reach: Vec<(f64, f64)> = units.iter().map(|u| (100.0 - u.1[0], u.1[0] + u.1[2] - 100.0)).collect();
     // where each unit stands, measured from the first unit of its group, and from the first unit under it;
-    // how far below its row it hangs in a stack, and how far left of its frame the stack's line runs
-    let (mut x, mut mid, mut dy, mut spine) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], vec![None; n]);
+    // how far below its row it hangs in a column, and how far left of its frame the column's line runs;
+    // and how low it reaches with all whose rows are counted from it
+    let (mut x, mut mid, mut dy, mut spine, mut foot) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], vec![None; n], vec![f64::MIN; n]);
     // from the last unit back, so that all under a unit is settled before the unit itself
     for i in (0..n).rev() {
-        let under: Vec<usize> = under(units, i).collect();
+        let (under, (from, k)) = (under(units, i).collect::<Vec<usize>>(), base[i]);
+        foot[from] = foot[from].max(drops[from][k] + units[i].1[1] + units[i].1[3]);
         let Some(&last) = under.last() else { continue };
-        if stacked(units, i) {
-            // each column of the stack clear of the last by GAP, its line midway between them
+        if columns[i] > 0 {
+            // each column clear of the last by GAP, its line midway between them
             let (mut at, mut right, mut first) = (0.0, None, 0.0);
-            for column in under.chunks(under.len().div_ceil(columns[i].max(1))) {
-                let s = column.iter().map(|&j| reach[j].0).fold(0.0, f64::max) + GAP / 2.0;
+            for column in under.chunks(under.len().div_ceil(columns[i])) {
+                let s = column.iter().map(|&j| if columns[j] > 0 { reach[j].0 + GAP / 2.0 } else { reach[j].0 }).fold(0.0, f64::max) + GAP / 2.0;
                 match right {
                     Some(r) => at += r + GAP / 2.0 + s,
                     None => first = s,
                 }
                 x[column[0]] = at;
                 for w in column.windows(2) {
-                    let (a, b) = (units[w[0]].1, units[w[1]].1);
-                    (x[w[1]], dy[w[1]], spine[w[1]]) = (at, dy[w[0]] + a[1] + a[3] + DROP - b[1], Some(s));
+                    (x[w[1]], dy[w[1]], spine[w[1]]) = (at, dy[w[0]] + foot[w[0]] + DROP - units[w[1]].1[1], Some(s));
                 }
                 right = Some(column.iter().map(|&j| reach[j].1).fold(0.0, f64::max));
+                let end = column[column.len() - 1];
+                foot[from] = foot[from].max(drops[from][k + 1] + dy[end] + foot[end]);
             }
-            mid[i] = at / 2.0;
-            reach[i] = (reach[i].0.max(mid[i] + first), reach[i].1.max(mid[i] + right.unwrap_or(0.0)));
+            // to the right of the line down from the unit if any of them has units under it, else centred under the unit
+            if branch(units, i) > i + 1 + under.len() {
+                (mid[i], spine[under[0]]) = (-first, Some(first));
+            } else {
+                mid[i] = at / 2.0;
+            }
+            reach[i] = (reach[i].0.max(mid[i] + first), reach[i].1.max(at - mid[i] + right.unwrap_or(0.0)));
         } else {
             for w in under.windows(2) {
                 x[w[1]] = x[w[0]] + reach[w[0]].1 + GAP + reach[w[1]].0;
@@ -1138,27 +1173,24 @@ fn layout(units: &[(usize, [f64; 4])], columns: &[usize]) -> Vec<(f64, f64, Opti
             reach[i] = (reach[i].0.max(mid[i] + reach[i + 1].0), reach[i].1.max(mid[i] + reach[last].1));
         }
     }
-    let mut y = vec![0.0; units.iter().map(|u| u.0 + 1).max().unwrap_or(0)];
-    for d in 1..y.len() {
-        let row = |d: usize| units.iter().filter(move |u| u.0 == d).map(|u| u.1);
-        y[d] = y[d - 1] + row(d - 1).map(|b| b[1] + b[3]).fold(f64::MIN, f64::max) + DROP - row(d).map(|b| b[1]).fold(f64::MAX, f64::min);
+    let mut y = vec![0.0; n];
+    for i in 1..n {
+        let (p, (from, k)) = (up[i], row(i));
+        x[i] += x[p] - mid[p];
+        y[i] = y[from] + drops[from][k] + dy[i];
     }
-    for i in 0..n {
-        if let Some(p) = over(units, i) {
-            x[i] += x[p] - mid[p];
-        }
-    }
-    (0..n).map(|i| (x[i], y[units[i].0] + dy[i], spine[i].map(|s| x[i] + 100.0 - s))).collect()
+    (0..n).map(|i| (x[i], y[i], spine[i].map(|s| x[i] + 100.0 - s), row(i))).collect()
 }
 
 /// A chart in words, e.g. "Dwarf, Lord / General, XX Army / Throng: order of battle, 15 units", or with
-/// the chart's title in place of the top unit.
+/// the chart's title in place of the top unit. A symbol that stands for several units counts them all.
 pub fn describe_chart(units: &[Unit]) -> String {
     let title: String = units[0].1("title").trim().chars().take(MAX_TEXT).collect();
     let name = if title.is_empty() { describe(units[0].1) } else { title };
     // the two views of a chart are saved under two names
     let view = if units[0].1("view") == VIEWS[0].0 { "deployment" } else { "order of battle" };
-    format!("{name}: {view}, {} {}", units.len(), if units.len() == 1 { "unit" } else { "units" })
+    let n: usize = units.iter().map(|u| u.1("units").parse().unwrap_or(1)).sum();
+    format!("{name}: {view}, {n} {}", if n == 1 { "unit" } else { "units" })
 }
 
 /// The box a picture of `render` or `chart` is drawn in: its left, top, width and height.
@@ -1311,8 +1343,9 @@ fn commands(units: &[Unit], i: usize, j: usize) -> bool {
 }
 
 /// Whether unit `i` commands any unit: whether it is a formation, as the key's strength table lists them.
+/// One whose units are not drawn says so itself: see `fold`.
 fn leads(units: &[Unit], i: usize) -> bool {
-    under(units, i).any(|j| commands(units, i, j))
+    units[i].1("leads") == "1" || under(units, i).any(|j| commands(units, i, j))
 }
 
 /// What the "Attached to" field of another unit calls each unit: its designation, with its parent unit's
@@ -1345,12 +1378,148 @@ pub fn hosts(units: &[Unit]) -> Vec<Option<usize>> {
     (0..units.len()).map(host).collect()
 }
 
+/// Hands `with` the symbols of the chart, in its view (`deploy`), stacked and collapsed as it asks (`fold`),
+/// and the places among `units` of the units each stands for, the one it is drawn as first.
+pub fn arrange<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[Vec<usize>]) -> T) -> T {
+    deploy(units, |units, places| fold(units, places, with))
+}
+
+/// The labels that identical units may differ in, besides their designation and strength: the symbol that
+/// stands for several shows only those that are the same on all of them.
+const VARIES: [&str; 9] = ["throng", "commander", "notes", "location", "sighted", "motto", "deeds", "tag1", "tag2"];
+
+/// Leaves out the units under a collapsed unit and those below the chart's last level (`levels`), and draws
+/// identical units side by side as one symbol wherever they or a unit above them are to be stacked. Nothing
+/// is lost by it: a symbol that stands for several units holds all that they hold, and names them all.
+fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<usize>]) -> T) -> T {
+    let levels = units[0].1("levels").parse::<usize>().ok().filter(|&l| l > 0).unwrap_or(usize::MAX);
+    // the units whose subordinates are left out, and those whose subordinates are stacked
+    let shut: Vec<bool> = units.iter().map(|u| u.0 + 1 >= levels || u.1("collapsed") == "1").collect();
+    let mut piled = vec![false; units.len()];
+    for i in 0..units.len() {
+        piled[i] = units[i].1("stacksubs") == "1" || over(units, i).is_some_and(|p| piled[p]);
+    }
+    if !shut.contains(&true) && !piled.contains(&true) {
+        return with(units, &places.iter().map(|&p| vec![p]).collect::<Vec<_>>());
+    }
+    let open = |i: usize| under(units, i).take(if shut[i] { 0 } else { MAX_UNITS });
+    let tallies = tallies(units);
+    let shown: Vec<(String, &str)> = (0..units.len()).map(|i| shown(units, &tallies, i)).collect();
+    // identical units have one number: drawn alike but for what may differ, with identical units under them
+    let (mut kinds, mut kind) = (vec![], vec![0; units.len()]);
+    for i in (0..units.len()).rev().filter(|&i| piled[i]) {
+        let get = units[i].1;
+        let bare = render(&|k: &str| match k {
+            "name" | "count" | "scale" => String::new(),
+            "adjust" => shown[i].1.into(),
+            _ if VARIES.contains(&k) => String::new(),
+            _ => get(k),
+        });
+        let this = (relation(get), frame_of(get).1, bare, open(i).map(|j| kind[j]).collect::<Vec<_>>());
+        kind[i] = kinds.iter().position(|k| *k == this).unwrap_or_else(|| {
+            kinds.push(this);
+            kinds.len() - 1
+        });
+    }
+    // each symbol: the identical units it is drawn for, and the units under those that are left out
+    let (mut todo, mut drawn) = (vec![vec![0]], vec![]);
+    while let Some(group) = todo.pop() {
+        let mut next: Vec<Vec<usize>> = vec![];
+        for (at, first) in open(group[0]).enumerate() {
+            let alike = group.iter().filter_map(|&i| open(i).nth(at));
+            match next.last_mut().filter(|last| piled[group[0]] && kind[last[0]] == kind[first]) {
+                Some(last) => last.extend(alike),
+                None => next.push(alike.collect()),
+            }
+        }
+        todo.extend(next.into_iter().rev());
+        let left: Vec<usize> = group.iter().filter(|&&i| shut[i]).flat_map(|&i| i + 1..branch(units, i)).collect();
+        drawn.push((group, left));
+    }
+    let stand = |(group, left): &(Vec<usize>, Vec<usize>)| {
+        let (i, n) = (group[0], group.len());
+        if n + left.len() == 1 {
+            return vec![];
+        }
+        let sum = |of: &dyn Fn(usize) -> Tally| group.iter().fold(Tally::default(), |t, &i| t.and(&of(i)));
+        let (all, hq) = (sum(&|i| tallies[i].clone()), sum(&|i| holds(units, i)));
+        let itself = if left.is_empty() { &hq } else { &all };
+        let kit = |t: &Tally| format!("{},", t.kit.iter().map(|k| format!("{} {}", k.2, k.1)).collect::<Vec<_>>().join(", "));
+        let each: Vec<String> = group.iter().map(|&i| strength(shown[i].0.trim())).collect();
+        let count = match all.pers() {
+            _ if n == 1 => shown[i].0.clone(),
+            _ if !each[0].is_empty() && each.iter().all(|t| *t == each[0]) => format!("{n} \u{d7} {}", each[0]),
+            t if t.is_empty() => format!("{n} units"),
+            t => format!("{n} units, {t} {PERS}"),
+        };
+        let mut told = vec![
+            ("name", together(&group.iter().map(|&i| units[i].1("name")).collect::<Vec<_>>())),
+            ("count", count),
+            ("adjust", shown[i].1.into()),
+            ("stack", (n * units[i].1("stack").parse::<usize>().unwrap_or(1).clamp(1, 4)).min(4).to_string()),
+            ("owncount", if itself.pers == 0 && itself.floor { "0+".into() } else { itself.pers() }),
+            ("ownkit", kit(itself)),
+            ("hqcount", if hq.pers == 0 { String::new() } else { hq.pers() }),
+            ("hqkit", kit(&hq)),
+            ("leads", if leads(units, i) { "1" } else { "" }.into()),
+            ("units", (n + left.len()).to_string()),
+        ];
+        let says = |i: usize, k: &str| units[i].1(k).trim().to_lowercase();
+        told.extend(VARIES.iter().filter(|k| group.iter().any(|&j| says(j, k) != says(i, k))).map(|k| (*k, String::new())));
+        told
+    };
+    let answer = |symbol: &(Vec<usize>, Vec<usize>)| {
+        let (get, told) = (units[symbol.0[0]].1, stand(symbol));
+        move |k: &str| told.iter().find(|t| t.0 == k).map_or_else(|| get(k), |t| t.1.clone())
+    };
+    let gets: Vec<_> = drawn.iter().map(answer).collect();
+    let list: Vec<Unit> = drawn.iter().zip(&gets).map(|((group, _), get)| (units[group[0]].0, get as _)).collect();
+    with(&list, &drawn.iter().map(|(group, left)| group.iter().chain(left).map(|&i| places[i]).collect()).collect::<Vec<_>>())
+}
+
+/// The designations of identical units as one: the words that all share written once, and numbers or single
+/// letters that follow one another as a range, "1st–5th Company". Where that is longer than a label, it is
+/// the first of them and how many more there are.
+fn together(names: &[String]) -> String {
+    // a comma is a word, so that "Squad 1, 3rd Platoon" holds the number 1
+    let names: Vec<String> = names.iter().map(|name| name.replace(',', " ,")).collect();
+    let mut all: Vec<Vec<&str>> = vec![];
+    for words in names.iter().map(|name| name.split_whitespace().collect::<Vec<_>>()) {
+        if !words.is_empty() && !all.contains(&words) {
+            all.push(words);
+        }
+    }
+    let Some(first) = all.first().map(|words| words.as_slice()) else { return String::new() };
+    if all.len() == 1 {
+        return first.join(" ").replace(" ,", ",");
+    }
+    // every name keeps a word of its own between those it shares
+    let room = all.iter().map(Vec::len).min().unwrap_or(1) - 1;
+    let head = (0..room).take_while(|&k| all.iter().all(|w| w[k] == first[k])).count();
+    let tail = (0..room - head).take_while(|&k| all.iter().all(|w| w[w.len() - 1 - k] == first[first.len() - 1 - k])).count();
+    let mut own: Vec<(Option<u64>, String)> = all
+        .iter()
+        .map(|w| w[head..w.len() - tail].join(" "))
+        .map(|t| match t.as_bytes() {
+            // letters are counted far from all numbers
+            [c] if c.is_ascii_alphabetic() => (Some(u64::from(*c) + (1 << 40)), t),
+            _ => (t.trim_end_matches(char::is_alphabetic).parse().ok(), t),
+        })
+        .collect();
+    if own.iter().all(|t| t.0.is_some()) {
+        own.sort_by_key(|t| t.0);
+    }
+    let runs = own.chunk_by(|a, b| a.0.is_some_and(|n| n.checked_add(1) == b.0)).map(|run| if run.len() > 1 { format!("{}\u{2013}{}", run[0].1, run[run.len() - 1].1) } else { run[0].1.clone() });
+    let text = [first[..head].join(" "), runs.collect::<Vec<_>>().join(", "), first[first.len() - tail..].join(" ")].join(" ").replace(" ,", ",").trim().to_string();
+    if text.chars().count() > MAX_TEXT { format!("{} and {} more", first.join(" ").replace(" ,", ","), all.len() - 1) } else { text }
+}
+
 /// Hands `with` the units as the chart's view draws them, and the place of each among `units`. The
 /// administrative chart is the chart as it is kept. The deployment chart moves each unit that is attached
 /// to another, with all under it, last under that one, as an attached unit whose higher formation, unless
 /// it names one, is the unit it is assigned to. That unit is reduced if one of its own is now outside it.
 /// The strength and the equipment in numbers that a unit states follow the units it gains and gives up.
-pub fn arrange<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
+fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
     let mut view: Vec<(usize, usize)> = units.iter().enumerate().map(|(i, u)| (u.0, i)).collect();
     let places = |view: &[(usize, usize)]| view.iter().map(|v| v.1).collect::<Vec<_>>();
     if units[0].1("view") != VIEWS[0].0 {
@@ -1364,10 +1533,8 @@ pub fn arrange<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> 
         let stop = branch(&view, from);
         // it stays where it is under its own parent unit, and out of a unit that was attached to it or under it
         let Some(host) = host.filter(|&h| over(units, i) != Some(h) && view[from..stop].iter().all(|v| v.1 != h)) else { continue };
-        let moved: Vec<_> = view.drain(from..stop).collect();
         let to = find(&view, host);
-        let (last, depth, was) = (branch(&view, to), view[to].0 + 1, moved[0].0);
-        view.splice(last..last, moved.into_iter().map(|(d, j)| (d - was + depth, j)));
+        assign(&mut view, from, to);
         away[i] = true;
     }
     let attach = |(n, &(depth, i)): (usize, &(usize, usize))| {
@@ -1478,6 +1645,13 @@ struct Tally {
 }
 
 impl Tally {
+    /// What this and another hold between them.
+    fn and(mut self, more: &Tally) -> Tally {
+        (self.pers, self.floor, self.rough) = (self.pers.saturating_add(more.pers), self.floor || more.floor, self.rough || more.rough);
+        add(&mut self.kit, &more.kit);
+        self
+    }
+
     /// The personnel in words: 1,075, at least 40+, about 12?, or nothing when nothing is known.
     fn pers(&self) -> String {
         if self.pers == 0 && self.floor {
@@ -1487,34 +1661,45 @@ impl Tally {
     }
 }
 
-/// What each unit holds with all under its command. A formation holds what its HQ holds, as the fields
-/// for that say, and all that its units hold. A unit that commands none holds what its strength and its
-/// wargear say, unless those same fields say otherwise. In the deployment chart a unit may lead others than
-/// those its fields were filled in for, and `arrange` answers what it holds itself as two more fields.
+/// What a unit holds itself. A formation holds what its HQ holds, as the fields for that say. A unit that
+/// commands none holds what its strength and its wargear say, unless those same fields say otherwise. In the
+/// deployment chart a unit may lead others than those its fields were filled in for, and one symbol may stand
+/// for several units: `deploy` and `fold` answer what it holds itself as two more fields.
+fn holds(units: &[Unit], i: usize) -> Tally {
+    let (get, led) = (units[i].1, under(units, i).any(|j| commands(units, i, j)));
+    let own = |own: &str, hq: &str, stated: &str| match get(own) {
+        t if !t.is_empty() => t,
+        _ if !led && get(hq).trim().is_empty() => get(stated),
+        _ => get(hq),
+    };
+    let mut t = Tally { kit: kit_of(&own("ownkit", "hqkit", "wargear")), ..Tally::default() };
+    match count_of(&own("owncount", "hqcount", "count")) {
+        Some((n, mark)) => (t.pers, t.floor, t.rough) = (n, mark == Some('+'), mark == Some('?')),
+        // a formation's HQ that gives no count has nobody but whom its units count
+        None => t.floor = !led,
+    }
+    t
+}
+
+/// What each unit holds with all under its command.
 fn tallies(units: &[Unit]) -> Vec<Tally> {
     let mut all = vec![Tally::default(); units.len()];
     for i in (0..units.len()).rev() {
-        let get = units[i].1;
-        let led: Vec<usize> = under(units, i).filter(|&j| commands(units, i, j)).collect();
-        let own = |own: &str, hq: &str, stated: &str| match get(own) {
-            t if !t.is_empty() => t,
-            _ if led.is_empty() && get(hq).trim().is_empty() => get(stated),
-            _ => get(hq),
-        };
-        let mut t = Tally { kit: kit_of(&own("ownkit", "hqkit", "wargear")), ..Tally::default() };
-        match count_of(&own("owncount", "hqcount", "count")) {
-            Some((n, mark)) => (t.pers, t.floor, t.rough) = (n, mark == Some('+'), mark == Some('?')),
-            // a formation's HQ that gives no count has nobody but whom its units count
-            None => t.floor = led.is_empty(),
-        }
-        for &j in &led {
-            let u = &all[j];
-            (t.pers, t.floor, t.rough) = (t.pers.saturating_add(u.pers), t.floor || u.floor, t.rough || u.rough);
-            add(&mut t.kit, &u.kit);
-        }
-        all[i] = t;
+        all[i] = under(units, i).filter(|&j| commands(units, i, j)).fold(holds(units, i), |t, j| t.and(&all[j]));
     }
     all
+}
+
+/// The strength a unit shows, and its (+) or (-) as an id of `ADJUST`: a formation whose strength is not given
+/// shows all held under its command, and units attached to it or detached from it reinforce or reduce it.
+fn shown(units: &[Unit], tallies: &[Tally], i: usize) -> (String, &'static str) {
+    let get = units[i].1;
+    let count = get("count");
+    let count = if count.trim().is_empty() && leads(units, i) { tallies[i].pers() } else { count };
+    let (set, rel): (String, Vec<usize>) = (get("adjust"), under(units, i).map(|j| relation(units[j].1)).collect());
+    let plus = rel.contains(&1) || set == "reinforced" || set == "both";
+    let minus = rel.contains(&3) || set == "reduced" || set == "both";
+    (count, ["", "reinforced", "reduced", "both"][usize::from(plus) + 2 * usize::from(minus)])
 }
 
 /// What does not add up in a chart, in words, for the page to list: a formation whose personnel or
@@ -1834,7 +2019,7 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
             put(("", ""), (wire("M0,0 L72,0", look.line, pattern, look.paper), [0.0, -10.0, 72.0, 20.0], 1.0), if k == 0 { ORGANIC } else { RELATIONS[k - 1].1 });
         }
     }
-    if units.iter().any(|u| count_of(&u.1("count")).is_some()) {
+    if units.iter().any(|u| strength(&u.1("count")).ends_with(PERS)) {
         put(("", ""), (String::new(), [0.0; 4], 1.0), MARKS[5]);
     }
     // Label positions: the top unit's bare frame, with the name of each field the chart shows written where that field
@@ -2016,17 +2201,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let top = units[0].1;
     let look = style(top);
     let tallies = tallies(units);
-    let shown: Vec<(String, &str)> = (0..n)
-        .map(|i| {
-            let get = units[i].1;
-            let count = get("count");
-            let count = if count.trim().is_empty() && leads(units, i) { tallies[i].pers() } else { count };
-            let (set, rel): (String, Vec<usize>) = (get("adjust"), under(units, i).map(|j| relation(units[j].1)).collect());
-            let plus = rel.contains(&1) || set == "reinforced" || set == "both";
-            let minus = rel.contains(&3) || set == "reduced" || set == "both";
-            (count, ["", "reinforced", "reduced", "both"][usize::from(plus) + 2 * usize::from(minus)])
-        })
-        .collect();
+    let shown: Vec<(String, &str)> = (0..n).map(|i| shown(units, &tallies, i)).collect();
     let gets: Vec<_> = units
         .iter()
         .zip(&shown)
@@ -2043,14 +2218,21 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let marks: Vec<String> = drawn.iter().map(|u| render(u.1)).collect();
     // each mark's real size is the viewBox of its own drawing
     let shapes: Vec<(usize, [f64; 4])> = units.iter().zip(&marks).map(|(u, m)| (u.0, viewbox(m))).collect();
-    let mut columns = vec![1; n];
+    // the units under each unit as it or the chart lays them out, one alone straight below, else the lowest level in columns
+    let ways: Vec<&str> = units.iter().map(|u| knob(u.1, "layout", knob(top, "flow", "", LAYOUTS), LAYOUTS)).collect();
+    let column = |i: usize| match ways[i] {
+        "" => stacked(&shapes, i),
+        way => way == "vertical" && under(&shapes, i).nth(1).is_some(),
+    };
+    let mut columns: Vec<usize> = (0..n).map(|i| usize::from(column(i))).collect();
     let mut spots = layout(&shapes, &columns);
-    // the lowest stack, wrapped one more column at a time while it hangs more than BALANCE of its own marks below all else
+    // the lowest stack, wrapped one more column at a time while it hangs more than BALANCE of its own marks below all else;
+    // a column that was asked for stays one
     loop {
         let foot = |i: usize| spots[i].1 + shapes[i].1[1] + shapes[i].1[3];
         let stack = |p: usize| p + 1..p + 1 + under(&shapes, p).count();
         let deepest = |p: usize| stack(p).map(foot).fold(f64::MIN, f64::max);
-        let Some(p) = (0..n).filter(|&p| stacked(&shapes, p)).max_by(|&a, &b| deepest(a).total_cmp(&deepest(b))) else { break };
+        let Some(p) = (0..n).filter(|&p| columns[p] > 0 && ways[p].is_empty()).max_by(|&a, &b| deepest(a).total_cmp(&deepest(b))) else { break };
         let rest = (0..n).filter(|i| !stack(p).contains(i)).map(foot).fold(f64::MIN, f64::max);
         let pitch = stack(p).map(|j| shapes[j].1[3] + DROP).sum::<f64>() / stack(p).len() as f64;
         if columns[p] >= stack(p).len() || deepest(p) - rest <= BALANCE * pitch {
@@ -2059,13 +2241,13 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
         columns[p] += 1;
         spots = layout(&shapes, &columns);
     }
-    // how high row `d` reaches: the lines to it turn halfway up the clear ground above it
-    let head = |d: usize| shapes.iter().zip(&spots).filter(|(s, _)| s.0 == d).map(|(s, at)| at.1 + s.1[1]).fold(f64::MAX, f64::min);
+    // how high a row reaches: the lines to it turn halfway up the clear ground above it
+    let head = |row: (usize, usize)| shapes.iter().zip(&spots).filter(|(_, at)| at.3 == row).map(|(s, at)| at.1 + s.1[1]).fold(f64::MAX, f64::min);
 
     // the lines to the units under each, by how they stand to it, and the ground each line takes
     let (mut lines, mut body, mut boxes, mut taken) = (<[String; 4]>::default(), String::new(), vec![], vec![]);
     for (i, mark) in marks.iter().enumerate() {
-        let ((x, y, spine), b) = (spots[i], shapes[i].1);
+        let ((x, y, spine, row), b) = (spots[i], shapes[i].1);
         boxes.push([x + b[0], y + b[1], b[2], b[3]]);
         let drawing = &mark[mark.find('>').map_or(0, |at| at + 1)..mark.len() - "</svg>".len()];
         let _ = write!(body, "<g transform=\"translate({},{})\">{drawing}</g>", round(x), round(y));
@@ -2078,7 +2260,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
             // reached the long way: across to the stack's line, down it, and across in the clear ground
             // above the mark. Every line under a unit starts at the same foot, so their patterns keep step.
             let frame = frame_of(units[p].1).0;
-            let (mut turn, foot) = (round(head(units[i].0) - DROP / 2.0), round(spots[p].1 + span(&points(frame.d), 100.0).1));
+            let (mut turn, foot) = (round(head(row) - DROP / 2.0), round(spots[p].1 + span(&points(frame.d), 100.0).1));
             let to = &mut lines[relation(units[i].1)];
             let (from, x) = (round(spots[p].0 + 100.0), round(x + 100.0));
             let _ = write!(to, "M{from},{foot} L{from},{turn} ");
@@ -2189,6 +2371,20 @@ pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usi
         }
         _ => at,
     }
+}
+
+/// Moves unit `at`, with all that is under it, last under unit `to`, and returns its new place. A unit cannot
+/// go under itself or a unit under it, and is left where it is: so the top unit stays on top.
+pub fn assign<T>(units: &mut Vec<(usize, T)>, at: usize, to: usize) -> usize {
+    let stop = branch(units, at);
+    if (at..stop).contains(&to) {
+        return at;
+    }
+    let (was, depth) = (units[at].0, units[to].0 + 1);
+    let moved: Vec<_> = units.drain(at..stop).collect();
+    let last = branch(units, if to > at { to + at - stop } else { to });
+    units.splice(last..last, moved.into_iter().map(|(d, unit)| (d - was + depth, unit)));
+    last
 }
 
 /// A chart as a link keeps it: the top unit's fields just as a link to a single mark has them, then
@@ -2923,6 +3119,13 @@ mod tests {
         // a unit is cut with all that is under it, leaving the unit above to edit; the top unit stays
         assert_eq!((edit(&mut units, 1, "cut"), said(&units).as_str()), (0, "0a1c"));
         assert_eq!((edit(&mut units, 0, "cut"), edit(&mut units, 1, "polish"), said(&units).as_str()), (0, 1, "0a1c"));
+        // a unit goes last under another with all that is under it, up or down the chart; the top unit stays, and none goes
+        // under itself or a unit under it
+        let mut units = vec![(0, 'a'), (1, 'b'), (2, 'c'), (3, 'd'), (1, 'e'), (2, 'f')];
+        assert_eq!((assign(&mut units, 2, 4), said(&units).as_str()), (4, "0a1b1e2f2c3d"));
+        assert_eq!((assign(&mut units, 4, 1), said(&units).as_str()), (2, "0a1b2c3d1e2f"));
+        assert_eq!((assign(&mut units, 3, 0), said(&units).as_str()), (5, "0a1b2c1e2f1d"));
+        assert_eq!((assign(&mut units, 0, 2), assign(&mut units, 1, 2), assign(&mut units, 1, 1), said(&units).as_str()), (0, 1, 1, "0a1b2c1e2f1d"));
 
         let kept = vec![(0, "folk=elf&name=A%26B".to_string()), (1, "folk=orc".to_string()), (2, String::new()), (1, "folk=orc&labels=1".to_string())];
         assert_eq!(to_link(&kept), "folk=elf&name=A%26B&sub=1&folk=orc&sub=2&&sub=1&folk=orc&labels=1");
@@ -3129,7 +3332,7 @@ mod tests {
         for mode in ["40k", ""] {
             assert_eq!(mark(&[("mode", mode), ("labels", "1"), ("count", "1,075")]), mark(&[("mode", mode), ("labels", "1"), ("count", "1,075 PERS")]));
         }
-        assert_eq!(strength(&|k| if k == "count" { "4 tanks".into() } else { String::new() }), "4 tanks");
+        assert_eq!(strength("4 tanks"), "4 tanks");
     }
 
     /// The words of a key's picture stay on one line where they fit, and else take two, as even as the
@@ -3221,6 +3424,78 @@ mod tests {
         assert_eq!(halve("Unbreakable", &w, 10.0), ["Unbreakable"]);
     }
 
+    /// Checks a chart of `tree`, its lines all of one relation: its marks stand as far apart as the chart spaces them,
+    /// and each is reached by its line, which crosses no other mark. Returns where each mark was moved to.
+    fn stand_clear<T>(tree: &[(usize, T)], svg: &str, boxes: &[[f64; 4]]) -> Vec<(f64, f64)> {
+        let vb = viewbox(svg);
+        let spots: Vec<(f64, f64)> = svg.split("<g transform=\"translate(").skip(1).take(tree.len()).map(|g| g.split(')').next().unwrap().split_once(',').unwrap()).map(|(x, y)| (x.parse().unwrap(), y.parse().unwrap())).collect();
+        for (i, b) in boxes.iter().enumerate() {
+            for (j, a) in boxes[..i].iter().enumerate() {
+                let apart = a[0] + a[2] + GAP < b[0] + 0.01 || b[0] + b[2] + GAP < a[0] + 0.01 || a[1] + a[3] + DROP < b[1] + 0.01 || b[1] + b[3] + DROP < a[1] + 0.01;
+                assert!(apart, "units {j} and {i} are too close: {a:?} and {b:?}");
+            }
+        }
+        let lines = &paths(svg)[0].1;
+        assert_eq!(lines.len(), tree.len() - 1);
+        for (i, (line, _)) in lines.iter().enumerate().map(|(m, l)| (m + 1, l)) {
+            let end = line[line.len() - 1];
+            assert!((end.0 - spots[i].0 - 100.0).abs() < 0.02 && (end.1 - (boxes[i][1] + vb[1] - 5.0)).abs() < 0.02, "the line of unit {i} ends at {end:?}");
+            let p = over(tree, i).unwrap();
+            assert!((line[0].0 - spots[p].0 - 100.0).abs() < 0.02, "the line of unit {i} does not start under unit {p}");
+            for s in line.windows(2) {
+                let (l, r, t, b) = (s[0].0.min(s[1].0), s[0].0.max(s[1].0), s[0].1.min(s[1].1), s[0].1.max(s[1].1));
+                for (k, m) in boxes.iter().enumerate().filter(|&(k, _)| k != p) {
+                    assert!(r < m[0] + vb[0] || l > m[0] + m[2] + vb[0] || b < m[1] + vb[1] || t > m[1] + m[3] + vb[1], "the line of unit {i} crosses unit {k}");
+                }
+            }
+        }
+        spots
+    }
+
+    /// Dice for the tests' charts: the same throws every time. Each throw is under `n`.
+    fn dice(mut seed: u64) -> impl FnMut(usize) -> usize {
+        move |n| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) as usize % n
+        }
+    }
+
+    /// The units under a unit stand side by side or in one column, as the unit asks or else the chart, with all
+    /// that is under them clear of one another; one alone stands straight below; and where nobody asks, only the
+    /// lowest level is in columns.
+    #[test]
+    fn units_stand_as_they_are_laid_out() {
+        let marks = ["icon=infantry&size=company", "icon=armour&size=regiment&stack=3&labels=1&name=Ironguard of the Eastern Gate", "icon=recon&command=1&warband=1&feint=1&labels=1&count=600&wargear=Great axes&notes=Oath-sworn", "size=squad&pips=9&direction=200", "labels=1&deeds=Hollow Pass&location=Grid 38"];
+        let mut throw = dice(7);
+        for round in 0..90 {
+            let mut tree = vec![(0, "icon=infantry&size=army".to_string())];
+            while tree.len() < 3 + round / 4 {
+                let depth = 1 + throw(tree[tree.len() - 1].0 + 1);
+                tree.push((depth, format!("{}&layout={}", marks[throw(marks.len())], ["", "", "horizontal", "vertical", "sideways"][throw(5)])));
+            }
+            let flow = ["", "horizontal", "vertical"][round % 3];
+            let drawn: Vec<(usize, &str)> = tree.iter().map(|u| (u.0, u.1.as_str())).collect();
+            let (svg, _, boxes, _) = grim_chart(&format!("mode=40k&style=app6&flow={flow}"), &drawn);
+            let spots = stand_clear(&tree, &svg, &boxes);
+            for i in 0..tree.len() {
+                let under: Vec<usize> = under(&tree, i).collect();
+                let way = tree[i].1.rsplit('=').next().filter(|w| LAYOUTS.iter().any(|l| l.0 == *w)).unwrap_or(flow);
+                let (first, last) = (under.first().map_or(spots[i], |&j| spots[j]), under.last().map_or(spots[i], |&j| spots[j]));
+                if under.len() < 2 {
+                    assert!((first.0 - spots[i].0).abs() < 0.02, "round {round}: the one unit under {i} is not straight below it");
+                } else if way == "vertical" {
+                    assert!(under.windows(2).all(|w| spots[w[0]].0 == spots[w[1]].0 && spots[w[0]].1 < spots[w[1]].1), "round {round}: the units under {i} are not in one column");
+                    // set in to the right where any of them has units under it, so that the levels show
+                    let nested = branch(&tree, i) > i + 1 + under.len();
+                    assert!(if nested { first.0 > spots[i].0 + 75.0 } else { (first.0 - spots[i].0).abs() < 0.02 }, "round {round}: the column under {i} is out of place");
+                } else if way == "horizontal" || !stacked(&tree, i) {
+                    assert!(under.windows(2).all(|w| spots[w[0]].0 < spots[w[1]].0), "round {round}: the units under {i} are not side by side");
+                    assert!((first.0 + last.0 - 2.0 * spots[i].0).abs() < 0.03, "round {round}: unit {i} does not stand midway over its own");
+                }
+            }
+        }
+    }
+
     /// A stack far longer than the rest of its chart is wrapped into columns, its marks still apart and
     /// each reached by its line, which crosses no other mark; and the key stands clear of every mark.
     #[test]
@@ -3232,30 +3507,9 @@ mod tests {
         tree.extend([(2, "folk=guard&icon=armour&size=platoon&labels=1&name=Sqn&count=15&wargear=3 Leman Russ"); 2]);
         let look = "mode=40k&style=app6&display=org";
         let (svg, size, boxes, _) = grim_chart(look, &tree);
-        let vb = viewbox(&svg);
-        let spots: Vec<(f64, f64)> = svg.split("<g transform=\"translate(").skip(1).map(|g| g.split(')').next().unwrap().split_once(',').unwrap()).map(|(x, y)| (x.parse().unwrap(), y.parse().unwrap())).collect();
-        let mut columns: Vec<f64> = spots[2..14].iter().map(|s| s.0).collect();
+        let mut columns: Vec<f64> = stand_clear(&tree, &svg, &boxes)[2..14].iter().map(|s| s.0).collect();
         columns.dedup();
         assert_eq!(columns.len(), 3, "twelve staff cells against a stack of two stand in three columns: {columns:?}");
-        for (i, b) in boxes.iter().enumerate() {
-            for (j, a) in boxes[..i].iter().enumerate() {
-                let apart = a[0] + a[2] + GAP < b[0] + 0.01 || b[0] + b[2] + GAP < a[0] + 0.01 || a[1] + a[3] + DROP < b[1] + 0.01 || b[1] + b[3] + DROP < a[1] + 0.01;
-                assert!(apart, "units {j} and {i} are too close: {a:?} and {b:?}");
-            }
-        }
-        let lines = &paths(&svg)[0].1;
-        assert_eq!(lines.len(), tree.len() - 1);
-        for (i, (line, _)) in lines.iter().enumerate().map(|(m, l)| (m + 1, l)) {
-            let end = line[line.len() - 1];
-            assert!((end.0 - spots[i].0 - 100.0).abs() < 0.02 && (end.1 - (boxes[i][1] + vb[1] - 5.0)).abs() < 0.02, "the line of unit {i} ends at {end:?}");
-            let p = over(&tree, i).unwrap();
-            for s in line.windows(2) {
-                let (l, r, t, b) = (s[0].0.min(s[1].0), s[0].0.max(s[1].0), s[0].1.min(s[1].1), s[0].1.max(s[1].1));
-                for (k, m) in boxes.iter().enumerate().filter(|&(k, _)| k != p) {
-                    assert!(r < m[0] + vb[0] || l > m[0] + m[2] + vb[0] || b < m[1] + vb[1] || t > m[1] + m[3] + vb[1], "the line of unit {i} crosses unit {k}");
-                }
-            }
-        }
         // the key keeps every mark where it was, inside the chart's width, and none of its words or rules lies on a mark
         let (keyed, size_k, boxes_k, _) = grim_chart(&format!("{look}&legend=1"), &tree);
         let vb_k = viewbox(&keyed);
@@ -3729,15 +3983,10 @@ mod tests {
     /// follows: a host that is not broken down keeps its strength, a company with no platoon left is its HQ element.
     #[test]
     fn deployment_draws_attached_units_with_their_hosts() {
-        fn list<T>(look: &str, tree: &[(usize, &str)], with: impl FnOnce(&[Unit]) -> T) -> T {
-            let maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| look.split('&').chain(u.1.split('&')).filter_map(|p| p.split_once('=')).collect()).collect();
-            let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
-            with(&tree.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<Unit>>())
-        }
         // each unit as the view has it: its depth, designation, relation, (+) or (-), higher formation, strength and equipment
         let viewed = |view: &str, tree: &[(usize, &str)]| {
             let row = |u: &Unit| format!("{} {}", u.0, ["name", "relation", "adjust", "throng", "count", "wargear"].map(|k| u.1(k)).join("/"));
-            list(view, tree, |units| arrange(units, |list, places| (list.iter().map(row).collect::<Vec<_>>(), places.to_vec(), tallies(list)[0].pers())))
+            list(view, tree, |units| deploy(units, |list, places| (list.iter().map(row).collect::<Vec<_>>(), places.to_vec(), tallies(list)[0].pers())))
         };
         let regiment = [
             (0, "name=61st Regiment&hqcount=40&count=323&wargear=12 Chimeras, 6 Mortars"),
@@ -3790,6 +4039,139 @@ mod tests {
             let tree = [(0, "".to_string()), (1, format!("name=A&attachedto={to}")), (2, "name=A1".into()), (1, "name=B".into())];
             let tree: Vec<(usize, &str)> = tree.iter().map(|u| (u.0, u.1.as_str())).collect();
             assert_eq!((order(&tree), keyed("", &tree).1), (vec![0, 1, 2, 3], vec![format!("A: attached to {to}, but no unit it can be attached to has that designation.")]));
+        }
+    }
+
+    /// Hands `with` the units of `tree` (depth, fields), every unit with the chart-wide fields `look` as well.
+    fn list<T, U: AsRef<str>>(look: &str, tree: &[(usize, U)], with: impl FnOnce(&[Unit]) -> T) -> T {
+        let maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| look.split('&').chain(u.1.as_ref().split('&')).filter_map(|p| p.split_once('=')).collect()).collect();
+        let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
+        with(&tree.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<Unit>>())
+    }
+
+    /// A regiment of 199 units down to its squads, each battalion, company, platoon and squad like the next, stacks into
+    /// five symbols, which name and count them all. Units that are not alike, or are not side by side, stay apart; a
+    /// collapsed unit, or one on the chart's last level, holds all under it; and every total stays as it was.
+    #[test]
+    fn identical_units_stack_and_units_collapse() {
+        let nth = |n: usize| format!("{n}{}", ["th", "st", "nd", "rd"].get(n).unwrap_or(&"th"));
+        let mut regiment = vec![(0, "name=61st Regiment&size=regiment&hqcount=12".to_string())];
+        for b in 1..=3 {
+            regiment.push((1, format!("name={} Battalion&size=battalion&hqcount=20&hqkit=1 Chimera&commander=Major {b}", nth(b))));
+            for c in 1..=5 {
+                regiment.push((2, format!("name={} Company&size=company&hqcount=10&throng=61st&tag1={c}", nth(c))));
+                for p in 1..=3 {
+                    regiment.push((3, format!("name={} Platoon&size=platoon&hqcount=3", nth(p))));
+                    regiment.extend((1..=3).map(|s| (4, format!("name={} Squad&size=squad&count=9&wargear=1 Chimera", nth(s)))));
+                }
+            }
+        }
+        // each symbol: its depth, designation, strength, stacked frames, and how many units it stands for; then the chart's totals
+        let drawn = |look: &str, tree: &[(usize, String)]| {
+            list(&format!("mode=40k&style=app6&folk=guard&icon=infantry&labels=1&{look}"), tree, |units| {
+                arrange(units, |list, places| {
+                    let (t, mut all) = (tallies(list), places.concat());
+                    all.sort_unstable();
+                    assert!(all.into_iter().eq(0..tree.len()), "each unit is stood for once: {places:?}");
+                    assert!(describe_chart(list).ends_with(&format!(" {} units", tree.len())), "{}", describe_chart(list));
+                    let rows: Vec<String> = (0..list.len()).map(|i| format!("{} {}: {} [{}] {}", list[i].0, list[i].1("name"), shown(list, &t, i).0, list[i].1("stack"), places[i].len())).collect();
+                    (rows, format!("{}, {}", t[0].pers(), listed(&t[0].kit)))
+                })
+            })
+        };
+        let (rows, total) = drawn("", &regiment);
+        assert_eq!((rows.len(), total.as_str()), (199, "1,572, 138 Chimera"));
+        let stacked = [
+            "0 61st Regiment: 1,572 [] 1",
+            "1 1st–3rd Battalion: 3 × 520 PERS [3] 3",
+            "2 1st–5th Company: 15 × 100 PERS [4] 15",
+            "3 1st–3rd Platoon: 45 × 30 PERS [4] 45",
+            "4 1st–3rd Squad: 135 × 9 PERS [4] 135",
+        ];
+        regiment[0].1 += "&stacksubs=1";
+        assert_eq!(drawn("", &regiment), (stacked.map(String::from).to_vec(), total.clone()));
+        // the symbol shows a label only where all its units have the same, a number inside the frame too, and the key's
+        // table lists the headquarters of all of them
+        list("mode=40k&style=app6&labels=1&legend=1", &regiment, |units| arrange(units, |list, _| {
+            assert_eq!(["commander", "hqcount", "hqkit"].map(|k| list[1].1(k)), ["", "60", "3 Chimera,"]);
+            assert_eq!(["throng", "tag1"].map(|k| list[2].1(k)), ["61st", ""]);
+            let (svg, [w, h], boxes) = chart(list);
+            assert!(boxes.len() == 5 && w < 4512.0 && h < 2000.0 && !svg.contains("NaN"), "{w} by {h}");
+            assert!([MARKS[3], MARKS[5]].iter().all(|m| legend(list, style(list[0].1)).0.iter().any(|i| i.3 == *m)));
+        }));
+        // strengths may differ, and are added up
+        let mut other = regiment.clone();
+        other[1].1 = other[1].1.replace("hqcount=20", "hqcount=21");
+        let (rows, _) = drawn("", &other);
+        assert_eq!((rows.len(), rows[1].as_str()), (5, "1 1st–3rd Battalion: 3 units, 1,561 PERS [3] 3"));
+        // other equipment sets a unit apart, and all it is under with it: the 1st and the 3rd Battalion are not side by side
+        let mut other = regiment.clone();
+        let squad = other.iter().rposition(|u| u.0 == 1).unwrap() - 1;
+        other[squad].1 = other[squad].1.replace("1 Chimera", "2 Chimeras");
+        let rows = drawn("", &other).0;
+        let battalions: Vec<&String> = rows.iter().filter(|r| r.starts_with("1 ")).collect();
+        assert_eq!(battalions, ["1 1st Battalion: 520 [] 1", "1 2nd Battalion: 520 [] 1", "1 3rd Battalion: 520 [] 1"]);
+        assert!(rows.contains(&"2 1st–4th Company: 4 × 100 PERS [4] 4".into()) && rows.contains(&"4 3rd Squad: 9 [] 1".into()), "{rows:?}");
+        // but not where the chart leaves equipment out
+        assert_eq!(drawn("display=names", &other).0, stacked);
+        // the last level shown, and a collapsed unit, hold all that is under them, stacked or not, and stay in the key's table
+        let (rows, all) = drawn("levels=2", &regiment);
+        assert_eq!((rows, &all), (vec![stacked[0].to_string(), "1 1st–3rd Battalion: 3 × 520 PERS [3] 198".into()], &total));
+        regiment[0].1 = regiment[0].1.replace("&stacksubs=1", "");
+        regiment[1].1 += "&collapsed=1&stacksubs=1";
+        let (rows, all) = drawn("levels=3", &regiment);
+        assert_eq!((rows.len(), rows[1].as_str(), rows[3].as_str(), &all), (14, "1 1st Battalion: 520 [1] 66", "2 1st Company: 100 [1] 13", &total));
+        list("levels=2", &regiment, |units| arrange(units, |list, _| assert!(list.len() == 4 && (0..4).all(|i| leads(list, i)))));
+        // nor does any other chart, in either view, lose a unit or a figure, whatever it stacks and collapses
+        let mut throw = dice(11);
+        for round in 0..300 {
+            let mut tree = vec![(0, "name=HQ".to_string())];
+            while tree.len() < 3 + round / 10 {
+                let depth = 1 + throw(tree[tree.len() - 1].0 + 1);
+                let some = |throw: &mut dyn FnMut(usize) -> usize, of: &[&str]| of.get(throw(of.len() * 2)).map_or(String::new(), |f| format!("&{f}"));
+                let mut unit = format!("name={}", nth(1 + throw(4)));
+                unit += &some(&mut throw, &["count=9", "count=9", "count=40?", "count=8+", "count=4 tanks", "hqcount=3"]);
+                unit += &some(&mut throw, &["wargear=2 Atlas", "wargear=1 Chimera, Vox", "hqkit=1,000 rounds", "standing=hostile"]);
+                unit += &some(&mut throw, &["relation=attached", "relation=support", "relation=detached", "attachedto=1st", "attachedto=3rd"]);
+                unit += &some(&mut throw, &["collapsed=1", "stacksubs=1", "stacksubs=1"]);
+                tree.push((depth, unit));
+            }
+            // in a theme that draws every affiliation alike, where a hostile unit must still not stack with a friendly one
+            let looks = ["", "levels=2", "levels=3", "stacksubs=1", "levels=3&stacksubs=1"].map(|look| format!("mode=40k&style=typescript&{look}"));
+            for view in ["", VIEWS[0].0] {
+                let of = |deployed: bool, look: &str| {
+                    let kit = |t: &Tally| t.kit.iter().map(|k| (k.0.clone(), k.2)).collect::<std::collections::BTreeMap<_, _>>();
+                    let sum = |list: &[Unit]| (tallies(list)[0].pers(), kit(&tallies(list)[0]));
+                    list(&format!("view={view}&{look}"), &tree, |units| if deployed { deploy(units, |list, _| sum(list)) } else { arrange(units, |list, _| sum(list)) })
+                };
+                for look in &looks {
+                    assert_eq!(of(false, look), of(true, &looks[0]), "round {round}, view {view:?}, {look:?}: {tree:?}");
+                    drawn(&format!("view={view}&{look}"), &tree);
+                }
+            }
+        }
+    }
+
+    /// The designations of identical units read as one: what they share once, and what follows on as a range.
+    #[test]
+    fn designations_read_as_one() {
+        let cases: [(&[&str], &str); 13] = [
+            (&["1st Company", "2nd Company", "3rd Company"], "1st–3rd Company"),
+            (&["10th Sqn", "9th Sqn", "1st Sqn", "2nd Sqn", "", "2nd Sqn"], "1st–2nd, 9th–10th Sqn"),
+            (&["Company A", "Company B", "Company D"], "Company A–B, D"),
+            (&["Squad 1, 3rd Platoon", "Squad 2, 3rd Platoon"], "Squad 1–2, 3rd Platoon"),
+            (&["7", "8"], "7–8"),
+            (&["Ironguard", "Hearthguard"], "Ironguard, Hearthguard"),
+            (&["Ironguard", "Ironguard"], "Ironguard"),
+            (&["Ironguard", "Ironguard 2nd"], "Ironguard, Ironguard 2nd"),
+            (&["I Company", "II Company"], "I, II Company"),
+            (&["1A Coy", "1B Coy"], "1A, 1B Coy"),
+            (&["64th", "A"], "64th, A"),
+            (&["The Ironguard of the East", "Hammerers of the Deep", "The Long Watch", "Oathkeepers"], "The Ironguard of the East and 3 more"),
+            (&["", " "], ""),
+        ];
+        for (names, said) in cases {
+            assert_eq!(together(&names.iter().map(|n| n.to_string()).collect::<Vec<_>>()), said, "{names:?}");
         }
     }
 
