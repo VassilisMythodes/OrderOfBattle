@@ -9,12 +9,12 @@ It has two modes. The tabs at the top of the page switch between them, and each 
 - **Fantasy**: 26 factions (Dwarfs, Elves, Orcs, Goblins, Undead, Ogres, Lizardmen and more),
   177 unit types and 7 chart themes, from plain white to a grudge ledger on vellum, a ranger's
   pencilled map and a runestone.
-- **Warhammer 40,000**: the Imperial Guard and the Space Marines, with 64 unit types and 14 chart
+- **Warhammer 40,000**: the Imperial Guard and the Space Marines, with 65 unit types and 14 chart
   themes. The seven Military themes use NATO APP-6 frames, shaped by affiliation, and include a
   field manual and a 1940s typescript. The seven Imperial themes use frames shaped by service, and
   include Munitorum parchment and a green dataslate. Unit types cover NATO icons and Imperial ones:
   Commissars, Enginseers, psykers, Ogryns, Titans, and the Space Marines' squads, Terminators,
-  Dreadnoughts, Librarians, Chaplains, Apothecaries, Techmarines and vehicles.
+  Dreadnoughts, Librarians, Chaplains, Apothecaries, Techmarines, vehicles and drop pods.
 
 ## Charts
 
