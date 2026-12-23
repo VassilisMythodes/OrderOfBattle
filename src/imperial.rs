@@ -155,10 +155,11 @@ pub const PIPS: &[Art] = &[
     a("notch", "Notch", "", "", "M-6.5,-6 L0,0.5 L6.5,-6 L6.5,-0.5 L0,6 L-6.5,-0.5 Z"),
 ];
 
-/// (id, label). Each look has its own colours for them, in this order: NATO APP-6's are the app6 look's.
+/// (id, label) of the affiliations. Every theme has a colour set for each, in this order. The app6
+/// theme uses NATO APP-6's colours.
 pub const STANDINGS: &[(&str, &str)] = &[
-    ("friend", "Friendly (Imperial)"),
-    ("hostile", "Hostile (xenos, heretic, traitor)"),
+    ("friend", "Friendly"),
+    ("hostile", "Hostile"),
     ("neutral", "Neutral"),
     ("unknown", "Unknown"),
 ];
@@ -178,13 +179,6 @@ pub const SIZES: &[(&str, &str, char, usize)] = &[
     ("army", "XXXX Army", 'x', 4),
     ("armygroup", "XXXXX Army group / crusade", 'x', 5),
     ("theatre", "XXXXXX Theatre / segmentum command", 'x', 6),
-];
-
-pub const STATUSES: &[(&str, &str)] = &[
-    ("present", "Present"),
-    ("expected", "Planned or anticipated (dashed)"),
-    ("bloodied", "Understrength: losses (one slash)"),
-    ("destroyed", "Destroyed, struck from the rolls (crossed out)"),
 ];
 
 /// A look for the whole chart, in either mode. `framing` picks the frames: "app6" by standing, "plain"
@@ -216,25 +210,25 @@ const fn all(t: [&'static str; 3]) -> [[&'static str; 3]; 4] {
 /// The first is the look a new chart starts in.
 #[rustfmt::skip]
 pub const STYLES: &[Style] = &[
-    Style { id: "munitorum", label: "Grimdark: Munitorum parchment", framing: "service", paper: "#eadcb6", ink: "#3a2716", line: "#80603a",
+    Style { id: "munitorum", label: "Imperial: Munitorum parchment", framing: "service", paper: "#eadcb6", ink: "#3a2716", line: "#80603a",
         tones: [["#c9d3cd", "#91a8a2", "#5b7570"], ["#e3b4a2", "#bb6750", "#7f3628"], ["#d5d9b1", "#a8af70", "#6d7341"], ["#ecd9a2", "#d0af5b", "#957730"]],
         outline: false, lines: "solid", border: "double", crest: "aquila", seal: "wax" },
-    Style { id: "dataslate", label: "Grimdark: green dataslate", framing: "service", paper: "#061309", ink: "#6dff9a", line: "#2e9c55",
+    Style { id: "dataslate", label: "Imperial: green dataslate", framing: "service", paper: "#061309", ink: "#6dff9a", line: "#2e9c55",
         tones: [["#0b2914", "#134322", "#1d6233"], ["#2c1806", "#4b290b", "#764213"], ["#0d2622", "#164039", "#205e54"], ["#25270a", "#3d420f", "#5f6816"]],
         outline: false, lines: "dashed", border: "rule", crest: "aquila", seal: "none" },
-    Style { id: "mechanicus", label: "Grimdark: Mechanicus noosphere", framing: "service", paper: "#1d0b09", ink: "#f1e3c9", line: "#c98f2e",
+    Style { id: "mechanicus", label: "Imperial: Mechanicus noosphere", framing: "service", paper: "#1d0b09", ink: "#f1e3c9", line: "#c98f2e",
         tones: [["#7c1b12", "#9e2619", "#c2321f"], ["#2d2d2d", "#404040", "#585858"], ["#38431f", "#4f5d2b", "#6a7b39"], ["#5c4a14", "#7a631c", "#9c7f25"]],
         outline: false, lines: "chain", border: "gothic", crest: "cog", seal: "none" },
-    Style { id: "inquisition", label: "Grimdark: Inquisitorial dossier", framing: "service", paper: "#dad2bf", ink: "#121212", line: "#7d1010",
+    Style { id: "inquisition", label: "Imperial: Inquisitorial dossier", framing: "service", paper: "#dad2bf", ink: "#121212", line: "#7d1010",
         tones: [["#c6c1b4", "#a09a8b", "#716b5e"], ["#d79c90", "#ab4a3b", "#701f16"], ["#c3c8b3", "#959c7f", "#646b51"], ["#d8c99c", "#b8a265", "#7f6c35"]],
         outline: false, lines: "solid", border: "double", crest: "inquisition", seal: "wax" },
-    Style { id: "krieg", label: "Grimdark: Krieg trench map", framing: "service", paper: "#b6af96", ink: "#25241e", line: "#4f4b3d",
+    Style { id: "krieg", label: "Imperial: Krieg trench map", framing: "service", paper: "#b6af96", ink: "#25241e", line: "#4f4b3d",
         tones: [["#9ba18a", "#7c846b", "#5a614c"], ["#a98570", "#8b5e49", "#60402e"], ["#a5a88c", "#83876a", "#5f634b"], ["#b7a772", "#968651", "#6a5e36"]],
         outline: false, lines: "barbed", border: "rule", crest: "skull", seal: "none" },
-    Style { id: "ecclesiarchy", label: "Grimdark: Ecclesiarchy missal", framing: "service", paper: "#f6edd8", ink: "#3c0e0e", line: "#b98a2e",
+    Style { id: "ecclesiarchy", label: "Imperial: Ecclesiarchy missal", framing: "service", paper: "#f6edd8", ink: "#3c0e0e", line: "#b98a2e",
         tones: [["#f1dd9c", "#dab655", "#a98428"], ["#e4a8a2", "#b9372b", "#7e1b13"], ["#dbe2c6", "#aab98a", "#728259"], ["#e1d2ef", "#b49bd1", "#7e63a4"]],
         outline: false, lines: "double", border: "gothic", crest: "aquila", seal: "wax" },
-    Style { id: "commissariat", label: "Grimdark: Officio Prefectus", framing: "service", paper: "#131313", ink: "#e7e7e7", line: "#a01d1d",
+    Style { id: "commissariat", label: "Imperial: Officio Prefectus", framing: "service", paper: "#131313", ink: "#e7e7e7", line: "#a01d1d",
         tones: [["#2b2b2b", "#3b3b3b", "#4e4e4e"], ["#4b0f0f", "#6c1515", "#8f1c1c"], ["#243020", "#33442d", "#46603e"], ["#3b3517", "#544b21", "#70652d"]],
         outline: false, lines: "solid", border: "double", crest: "skull", seal: "none" },
     Style { id: "app6", label: "Military: NATO, full colour", framing: "app6", paper: "#ffffff", ink: "#000000", line: "#000000",
@@ -257,9 +251,9 @@ pub const STYLES: &[Style] = &[
 ];
 
 /// The chart-wide choices that a look sets but the chart can change; each select also has "" for the look's own.
-pub const FRAMINGS: &[(&str, &str)] = &[("app6", "NATO APP-6, shaped by standing"), ("service", "Imperial, shaped by service"), ("plain", "Plain boxes")];
-pub const LINES: &[(&str, &str)] = &[("solid", "Solid"), ("dashed", "Dashed"), ("dotted", "Dotted"), ("chain", "Chain (dash and dot)"), ("double", "Double rule"), ("barbed", "Barbed wire")];
-pub const BORDERS: &[(&str, &str)] = &[("none", "None"), ("rule", "Single rule"), ("double", "Double rule"), ("gothic", "Gothic (double rule, corner studs)")];
+pub const FRAMINGS: &[(&str, &str)] = &[("app6", "NATO APP-6 (by affiliation)"), ("service", "Imperial (by service)"), ("plain", "Plain rectangles")];
+pub const LINES: &[(&str, &str)] = &[("solid", "Solid"), ("dashed", "Dashed"), ("dotted", "Dotted"), ("chain", "Dash-dot"), ("double", "Double"), ("barbed", "Barbed wire")];
+pub const BORDERS: &[(&str, &str)] = &[("none", "None"), ("rule", "Single line"), ("double", "Double line"), ("gothic", "Gothic (double line, corner studs)")];
 /// (id, label, the icon drawn as the crest)
-pub const CRESTS: &[(&str, &str, &str)] = &[("none", "None", ""), ("aquila", "Aquila", "aquila"), ("skull", "Skull", "mortuary"), ("cog", "Cog Mechanicus", "enginseer"), ("inquisition", "Inquisitorial I", "inquisition"), ("own", "Your own", "")];
-pub const SEALS: &[(&str, &str)] = &[("none", "None"), ("wax", "Wax seal and ribbons")];
+pub const CRESTS: &[(&str, &str, &str)] = &[("none", "None", ""), ("aquila", "Aquila", "aquila"), ("skull", "Skull", "mortuary"), ("cog", "Cog Mechanicus", "enginseer"), ("inquisition", "Inquisitorial I", "inquisition"), ("own", "Custom", "")];
+pub const SEALS: &[(&str, &str)] = &[("none", "None"), ("wax", "Wax seal with ribbons")];

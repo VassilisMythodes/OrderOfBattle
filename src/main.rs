@@ -380,7 +380,7 @@ fn main() {
             }
         } else if let Some(i) = number("data-forget").filter(|&i| i < page.marks.borrow().len()) {
             // nothing brings a forgotten mark back, and Forget stands beside Add
-            if page.win.confirm_with_message("Delete this drawing from the library? Units that use it keep it.").unwrap_or(false) {
+            if page.win.confirm_with_message("Delete this drawing from the library? Units that already use it are not affected.").unwrap_or(false) {
                 page.marks.borrow_mut().remove(i);
                 page.rack(true);
             }
@@ -628,7 +628,7 @@ fn png(img: HtmlImageElement, k: f64, file: String, button: Element) {
                 let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(forget.unchecked_ref(), 60_000);
             }
             None if k > 1.0 => return png(img, (k * std::f64::consts::FRAC_1_SQRT_2).max(1.0), file, button),
-            None => PAGE.with(|page| page.say("This chart is too large to export as a PNG here. Lower the export size, or export SVG.")),
+            None => PAGE.with(|page| page.say("This chart is too large to export as PNG in this browser. Reduce the export size or export SVG instead.")),
         }
         button.set_attribute("aria-disabled", "false").unwrap();
     };
@@ -1396,7 +1396,7 @@ impl Page {
             );
         }
         self.doc.get_element_by_id("kept-units").unwrap().set_inner_html(&html);
-        self.offer("kept-json", &kept, "kept-units");
+        self.offer("kept-json", &kept, "unit-library");
         // the kept marks are drawn in the chart's look as well
         self.rack(false);
     }
