@@ -45,7 +45,7 @@
   --bar-h: calc(var(--h) + var(--s-4));  --tool-h: calc(var(--h) + var(--s-2));  --icon: 20px;   /* the app bar, the toolbar, an icon */
   --logo: 24px;  --wordmark: 18px;  --wordmark-40k: 20px;   /* the logo's height, and each mode's wordmark in the app bar */
   --tile: 96px;  --thumb-w: 62px;  --thumb-h: 46px;  --card: 150px;  --kept-w: 96px;  --kept-h: 72px;  --preview-h: 260px;  --preview-sm: 112px;  --pad-w: 456px;  --measure: 65ch;
-  --field-w: 240px;  --theme-w: 300px;  --limit-w: 96px;   /* Title, and Theme, whose names are long, in the settings strip; a Max width or height */
+  --field-w: 190px;  --theme-w: 244px;  --limit-w: 96px;   /* Title, and Theme, whose names are long, in the settings strip; a Max width or height */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -282,13 +282,18 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 .examples > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
 .examples a { display: inline-flex; align-items: center; min-height: var(--h); color: var(--ink); font-size: var(--t-3); }
 .examples a[download] { justify-content: center; min-width: var(--h); color: var(--ink-2); font-size: var(--t-2); }
-/* the chart's settings: Theme and Title in sight, the rest folded, the two limits at the end of the row */
+/* the chart's settings: Theme, Title and View in sight, the rest folded, the two limits at the end of the row */
 /* the bars, the strip and the desk span the window; the checks and the editor keep to the page's column */
 #chart > #look.strip { display: block; width: auto; margin: var(--s-2) var(--gutter) 0; }
 #look .fold-panel > label { display: flex; flex: 0 1 auto; align-items: center; gap: var(--s-2); min-width: 0; color: var(--ink-2); font-size: var(--t-2); white-space: nowrap; }
 #look .fold-panel > label > :is(select, input) { flex: 0 1 var(--field-w); width: var(--field-w); min-width: 0; }
 #look .fold-panel > label > select[name=style] { flex-basis: var(--theme-w); width: var(--theme-w); }
+#look .fold-panel > label > select[name=view] { flex-basis: auto; width: auto; }
 #look .fold-panel > .limit > input { flex: none; width: var(--limit-w); }
+/* where the row is too short for all of it, this much for More settings sends both limits to the next row, not one;
+   on a small tablet a shorter Title keeps View in the first */
+@media (min-width: 761px) and (max-width: 1363px) { .more { flex-basis: 27%; } }
+@media (max-width: 800px) { #look { --field-w: 140px; } }
 .more[open] { flex-basis: 100%; }
 .more > .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-3) var(--s-4); margin: var(--s-2) 0 var(--s-2); }
 .more .checks { grid-column: 1 / -1; }

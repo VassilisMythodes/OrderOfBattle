@@ -92,6 +92,7 @@
       <div class="fold-panel">
         <label>Theme <select name="style"></select></label>
         <label>Title <input type="text" name="title" maxlength="48" placeholder="e.g. The March to Hollow Pass" data-g="e.g. Taros Campaign"></label>
+        <label>View <select name="view"><option value="">Administrative chart</option></select></label>
         <details class="more">
           <summary>More settings<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
           <div class="fields">
@@ -149,6 +150,16 @@
     <li>Command relationship can be organic, attached, in support or detached. Each is drawn with a different connecting line.</li>
     <li>A unit with attached subordinates is marked reinforced (+). A unit with detached subordinates is marked reduced (-).</li>
     <li>To show losses, set Status to Understrength.</li>
+  </ul>
+  <h3>Assigned and attached units</h3>
+  <ul>
+    <li>A unit is assigned to its parent unit, the unit it was added under.</li>
+    <li>To attach it to another unit on the chart, enter that unit's designation in Attached to. For example, attach <span data-g="the 3rd Mortar Platoon to the 2nd Infantry Company">the 1st Catapult Crew to the Ironguard</span>.</li>
+    <li>View, above the chart, switches between two charts. The administrative chart draws every unit under the unit it is assigned to. The deployment chart draws attached units under the unit they are attached to.</li>
+    <li>On the deployment chart, an attached unit shows the unit it is assigned to as its Higher formation, unless you entered one. It counts towards the strength and equipment of the unit it is attached to.</li>
+    <li>If two units have the same designation, add the parent unit's designation, such as "1st Platoon, B Company".</li>
+    <li>Add, Move, Delete and Apply to subordinates follow the administrative chart, whichever chart is shown.</li>
+    <li>If a unit's assigned formation isn't on the chart, set Command relationship to Attached and enter that formation as the Higher formation. If the unit it is attached to isn't on the chart, set Command relationship to Detached.</li>
   </ul>
   <h3>Strength and totals</h3>
   <ul>
@@ -256,8 +267,11 @@
 
     <section class="part">
       <h2>Organisation</h2>
-      <label>Command relationship <select name="relation" aria-describedby="hint-relation"><option value="">Organic</option></select> <small class="hint" id="hint-relation" aria-hidden="true">Organic and attached units count towards the parent unit's strength.</small></label>
+      <label>Command relationship <select name="relation" aria-describedby="hint-relation"><option value="">Organic</option></select> <small class="hint" id="hint-relation" aria-hidden="true">Relationship to the parent unit. Organic and attached units count towards its strength.</small></label>
+      <label>Attached to <input type="text" name="attachedto" maxlength="98" list="units" placeholder="e.g. Ironguard" data-g="e.g. 2nd Company" aria-describedby="hint-attachedto"> <small class="hint" id="hint-attachedto" aria-hidden="true">The deployment chart draws this unit under the unit named here. Leave blank to keep it under its parent unit.</small></label>
       <label>Reinforced or reduced <select name="adjust" aria-describedby="hint-adjust"><option value="">Automatic</option></select> <small class="hint" id="hint-adjust" aria-hidden="true">Automatic adds (+) for attached and (-) for detached subordinates.</small></label>
+      <!-- the designations of the chart's units, offered by Attached to; refilled on each redraw -->
+      <datalist id="units"></datalist>
     </section>
 
     <section class="part">

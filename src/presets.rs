@@ -19,7 +19,7 @@ pub const PRESETS: &[(&str, &str, &str)] = &[
 mod tests {
     use super::PRESETS;
     use crate::art::FONT;
-    use crate::symbol::{chart, checks, choices, dress, slug, Unit, MAX_UNITS};
+    use crate::symbol::{arrange, chart, checks, choices, dress, slug, Unit, MAX_UNITS, VIEWS};
     use std::collections::HashMap;
     use std::iter::Peekable;
     use std::str::Chars;
@@ -232,8 +232,8 @@ mod tests {
     }
 
     /// Every example opens as the chart it is meant to be: its file is one the page reads whole, in the
-    /// mode it is listed under, and it draws a chart that fits that room at a quarter of its size, whose
-    /// figures add up and whose units alike wear alike.
+    /// mode it is listed under, and in either view it draws a chart that fits that room at a quarter of its
+    /// size, whose figures add up and whose units alike wear alike.
     #[test]
     fn examples_open_whole() {
         // every file of the folder is an example, and each is saved from the page under its own file's name
@@ -245,7 +245,7 @@ mod tests {
         let (mut wide, mut wrong) = (vec![], vec![]);
         for (mode, name, text) in PRESETS {
             assert_eq!(std::fs::read_to_string(format!("presets/{}.json", slug(name))).unwrap(), *text, "{name} is not its own file");
-            open(mode, name, text, |list| {
+            let mut look = |list: &[Unit], _: &[usize]| {
                 let (svg, [w, h], boxes) = chart(list);
                 // the numbers drawn are all numbers: the titles may well say "infantry"
                 let drawn = svg.split(['"', '(']).filter(|v| v.starts_with(|c: char| c == 'M' || c == '-' || c.is_ascii_digit()));
@@ -256,6 +256,11 @@ mod tests {
                 }
                 // every formation's figures add up, and units alike wear alike
                 wrong.extend(checks(list).into_iter().map(|c| format!("{name}: {c}")));
+            };
+            open(mode, name, text, |list| {
+                arrange(list, &mut look);
+                let gets: Vec<_> = list.iter().map(|u| move |k: &str| if k == "view" { VIEWS[0].0.to_string() } else { u.1(k) }).collect();
+                arrange(&list.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<Unit>>(), &mut look);
             });
         }
         assert!(wide.is_empty(), "the sheet would have to scroll: {wide:?}");
@@ -302,7 +307,7 @@ mod tests {
         let sheet = html.find("class=\"sheet").expect("no .sheet");
         let tree = html.find(" id=\"tree\"").expect("no #tree");
         assert!(sheet < tree && !html[sheet..tree].contains("</"), "#tree is not inside .sheet");
-        for id in ["tree", "preview", "checks", "examples", "colours", "kept-units", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
+        for id in ["tree", "preview", "checks", "examples", "colours", "units", "kept-units", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
             tag(id);
         }
         // the page's messages: read out as they come, and shown over every panel, which a manual popover alone is
