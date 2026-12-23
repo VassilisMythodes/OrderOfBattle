@@ -80,6 +80,11 @@ pub const DISPLAYS: &[(&str, &str)] = &[("org", "Organisation chart"), ("names",
 const STILL: &[&str] = &["org", "names"];
 const HIDDEN: &[(&str, &[&str])] =&[("org", &["sighted", "location"]), ("names", &["sighted", "location", "wargear", "commander", "notes", "throng", "motto", "deeds"]), ("nonotes", &["notes"])];
 
+/// (id, label) of the chart's views. The page lists the default, the administrative chart, first, with no
+/// id: every unit under the unit it is assigned to. The deployment chart draws each attached unit under
+/// the unit it is attached to (`arrange`).
+pub const VIEWS: &[(&str, &str)] = &[("deployment", "Deployment chart")];
+
 /// How wide a label may be, in the canvas's units and at the small size, before a chart that asks for it
 /// (the look's `wrap`) breaks it onto two lines: some twenty block capitals.
 const WRAP: f64 = 160.0;
@@ -295,6 +300,7 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
         ("lettering", kit.letterings.to_vec()),
         ("relation", RELATIONS.to_vec()),
         ("display", DISPLAYS.to_vec()),
+        ("view", VIEWS.to_vec()),
         ("charge", CHARGES.to_vec()),
         ("livery", LIVERIES.to_vec()),
         ("rim", RIMS.to_vec()),
@@ -1063,6 +1069,11 @@ pub fn over<T>(units: &[(usize, T)], i: usize) -> Option<usize> {
     (0..i).rev().find(|&p| units[p].0 < units[i].0)
 }
 
+/// Where the branch of unit `at` ends: all under it follows it, up to the next unit that is no deeper.
+pub fn branch<T>(units: &[(usize, T)], at: usize) -> usize {
+    (at + 1..units.len()).find(|&j| units[j].0 <= units[at].0).unwrap_or(units.len())
+}
+
 /// The units under unit `i`: those one step deeper, up to the end of its branch.
 fn under<T>(units: &[(usize, T)], i: usize) -> impl Iterator<Item = usize> + '_ {
     let depth = units[i].0;
@@ -1072,7 +1083,7 @@ fn under<T>(units: &[(usize, T)], i: usize) -> impl Iterator<Item = usize> + '_ 
 /// Whether the units under unit `i` stand in a stack: two or more, none of them with units under it,
 /// and `i` not the top unit.
 fn stacked<T>(units: &[(usize, T)], i: usize) -> bool {
-    let end = (i + 1..units.len()).find(|&j| units[j].0 <= units[i].0).unwrap_or(units.len());
+    let end = branch(units, i);
     units[i].0 > 0 && end - i > 2 && (i + 1..end).all(|j| units[j].0 == units[i].0 + 1)
 }
 
@@ -1145,7 +1156,9 @@ fn layout(units: &[(usize, [f64; 4])], columns: &[usize]) -> Vec<(f64, f64, Opti
 pub fn describe_chart(units: &[Unit]) -> String {
     let title: String = units[0].1("title").trim().chars().take(MAX_TEXT).collect();
     let name = if title.is_empty() { describe(units[0].1) } else { title };
-    format!("{name}: order of battle, {} {}", units.len(), if units.len() == 1 { "unit" } else { "units" })
+    // the two views of a chart are saved under two names
+    let view = if units[0].1("view") == VIEWS[0].0 { "deployment" } else { "order of battle" };
+    format!("{name}: {view}, {} {}", units.len(), if units.len() == 1 { "unit" } else { "units" })
 }
 
 /// The box a picture of `render` or `chart` is drawn in: its left, top, width and height.
@@ -1302,6 +1315,112 @@ fn leads(units: &[Unit], i: usize) -> bool {
     under(units, i).any(|j| commands(units, i, j))
 }
 
+/// What the "Attached to" field of another unit calls each unit: its designation, with its parent unit's
+/// after it where two units share one, "1st Platoon, B Company".
+pub fn calls(units: &[Unit]) -> Vec<String> {
+    let names: Vec<String> = units.iter().map(|u| u.1("name").trim().to_string()).collect();
+    let shared = |name: &str| names.iter().filter(|n| n.eq_ignore_ascii_case(name)).count() > 1;
+    let call = |i: usize| match over(units, i).map(|p| &names[p]) {
+        Some(parent) if !names[i].is_empty() && !parent.is_empty() && shared(&names[i]) => format!("{}, {parent}", names[i]),
+        _ => names[i].clone(),
+    };
+    (0..units.len()).map(call).collect()
+}
+
+/// The unit each unit is attached to: the one its `attachedto` field names, as `calls` does or by its
+/// designation alone, in any case. Of several so named it is the nearest, one under the same parent unit
+/// before one further off, so a copy of a regiment keeps its attachments to itself. None for a unit whose
+/// field is blank or names no unit, itself or a unit under it.
+pub fn hosts(units: &[Unit]) -> Vec<Option<usize>> {
+    let names: Vec<String> = units.iter().map(|u| u.1("name").trim().to_lowercase()).collect();
+    let host = |i: usize| {
+        let (to, own) = (units[i].1("attachedto").trim().to_lowercase(), i..branch(units, i));
+        let meant = |&j: &usize| {
+            let rest = to.strip_prefix(&names[j]).filter(|_| !names[j].is_empty() && !own.contains(&j));
+            rest.is_some_and(|rest| rest.is_empty() || over(units, j).is_some_and(|p| rest.strip_prefix(", ") == Some(&names[p])))
+        };
+        // shortcut: of two units alike in designation and parent unit the first is meant, until units have ids
+        std::iter::successors(over(units, i), |&p| over(units, p)).find_map(|p| (p..branch(units, p)).find(meant))
+    };
+    (0..units.len()).map(host).collect()
+}
+
+/// Hands `with` the units as the chart's view draws them, and the place of each among `units`. The
+/// administrative chart is the chart as it is kept. The deployment chart moves each unit that is attached
+/// to another, with all under it, last under that one, as an attached unit whose higher formation, unless
+/// it names one, is the unit it is assigned to. That unit is reduced if one of its own is now outside it.
+/// The strength and the equipment in numbers that a unit states follow the units it gains and gives up.
+pub fn arrange<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
+    let mut view: Vec<(usize, usize)> = units.iter().enumerate().map(|(i, u)| (u.0, i)).collect();
+    let places = |view: &[(usize, usize)]| view.iter().map(|v| v.1).collect::<Vec<_>>();
+    if units[0].1("view") != VIEWS[0].0 {
+        return with(units, &places(&view));
+    }
+    // whether each unit is drawn away from the unit it is assigned to
+    let mut away = vec![false; units.len()];
+    for (i, host) in hosts(units).into_iter().enumerate() {
+        let find = |view: &[(usize, usize)], i: usize| view.iter().position(|v| v.1 == i).unwrap();
+        let from = find(&view, i);
+        let stop = branch(&view, from);
+        // it stays where it is under its own parent unit, and out of a unit that was attached to it or under it
+        let Some(host) = host.filter(|&h| over(units, i) != Some(h) && view[from..stop].iter().all(|v| v.1 != h)) else { continue };
+        let moved: Vec<_> = view.drain(from..stop).collect();
+        let to = find(&view, host);
+        let (last, depth, was) = (branch(&view, to), view[to].0 + 1, moved[0].0);
+        view.splice(last..last, moved.into_iter().map(|(d, j)| (d - was + depth, j)));
+        away[i] = true;
+    }
+    let attach = |(n, &(depth, i)): (usize, &(usize, usize))| {
+        let (get, home, led) = (units[i].1, over(units, i).filter(|_| away[i]), leads(units, i));
+        let gone = |j: usize| view[n..branch(&view, n)].iter().all(|v| v.1 != j);
+        // its own are the organic units, and those it has detached
+        let reduced = under(units, i).any(|j| matches!(relation(units[j].1), 0 | 3) && gone(j));
+        // what it holds itself, whichever units are now under it: see `tallies`
+        let own = move |hq: &str, stated: &str| if led || !get(hq).trim().is_empty() { get(hq) } else { get(stated) };
+        (depth, move |k: &str| match (k, home) {
+            ("relation", Some(_)) => RELATIONS[0].0.into(),
+            ("throng", Some(home)) if get(k).trim().is_empty() => units[home].1("name"),
+            ("adjust", _) if reduced => if ["reinforced", "both"].contains(&get(k).as_str()) { "both" } else { "reduced" }.into(),
+            ("owncount", _) => match own("hqcount", "count") {
+                t if count_of(&t).is_some() => t,
+                _ => if led { "0" } else { "0+" }.into(),
+            },
+            ("ownkit", _) => format!("{},", own("hqkit", "wargear")),
+            _ => get(k),
+        })
+    };
+    let gets: Vec<_> = view.iter().enumerate().map(attach).collect();
+    let list: Vec<Unit> = gets.iter().map(|(depth, get)| (*depth, get as _)).collect();
+    let (before, after) = (tallies(units), tallies(&list));
+    let restate = |(n, &(depth, i)): (usize, &(usize, usize))| {
+        let (get, was, now, led) = (&gets[n].1, &before[i], &after[n], leads(units, i));
+        (depth, move |k: &str| match k {
+            "count" if (was.pers, was.floor, was.rough) != (now.pers, now.floor, now.rough) => {
+                let (n, mark) = match count_of(&get(k)) {
+                    Some(count) => count,
+                    None if led && get(k).trim().is_empty() => (was.pers, None),
+                    None => return get(k),
+                };
+                let pers = n.saturating_add(now.pers).saturating_sub(was.pers);
+                let now = Tally { pers, floor: now.floor || mark == Some('+'), rough: now.rough || mark == Some('?'), kit: vec![] };
+                if pers == 0 { String::new() } else { now.pers() }
+            }
+            "wargear" if was.kit != now.kit => {
+                let held = |t: &Tally, kind: &str| t.kit.iter().find(|k| k.0 == kind).map_or(0, |k| k.2);
+                let item = |item: &str| match kit_of(item).pop().map(|(kind, name, n)| (n, held(was, &kind), held(now, &kind), name)) {
+                    Some((n, was, now, name)) if was != now => Some(n.saturating_add(now).saturating_sub(was)).filter(|n| *n > 0).map(|n| format!("{n} {name}")),
+                    _ => Some(item.trim().to_string()),
+                };
+                get(k).split(',').filter_map(item).collect::<Vec<_>>().join(", ")
+            }
+            _ => get(k),
+        })
+    };
+    let gets: Vec<_> = view.iter().enumerate().map(restate).collect();
+    let list: Vec<Unit> = gets.iter().map(|(depth, get)| (*depth, get as _)).collect();
+    with(&list, &places(&view))
+}
+
 /// Equipment written in numbers, "3 Leman Russ, 1 Chimera", as (kind, name, count) for each item. The kind
 /// is the name in small letters without a plural s, so that "1 Rogal Dorn" and "3 Rogal Dorns" add up; the
 /// name is as it is written. An item with no number ahead of it, "Plasma pistol", counts nothing.
@@ -1370,15 +1489,20 @@ impl Tally {
 
 /// What each unit holds with all under its command. A formation holds what its HQ holds, as the fields
 /// for that say, and all that its units hold. A unit that commands none holds what its strength and its
-/// wargear say, unless those same fields say otherwise.
+/// wargear say, unless those same fields say otherwise. In the deployment chart a unit may lead others than
+/// those its fields were filled in for, and `arrange` answers what it holds itself as two more fields.
 fn tallies(units: &[Unit]) -> Vec<Tally> {
     let mut all = vec![Tally::default(); units.len()];
     for i in (0..units.len()).rev() {
         let get = units[i].1;
         let led: Vec<usize> = under(units, i).filter(|&j| commands(units, i, j)).collect();
-        let own = |hq: &str, stated: &str| if led.is_empty() && get(hq).trim().is_empty() { get(stated) } else { get(hq) };
-        let mut t = Tally { kit: kit_of(&own("hqkit", "wargear")), ..Tally::default() };
-        match count_of(&own("hqcount", "count")) {
+        let own = |own: &str, hq: &str, stated: &str| match get(own) {
+            t if !t.is_empty() => t,
+            _ if led.is_empty() && get(hq).trim().is_empty() => get(stated),
+            _ => get(hq),
+        };
+        let mut t = Tally { kit: kit_of(&own("ownkit", "hqkit", "wargear")), ..Tally::default() };
+        match count_of(&own("owncount", "hqcount", "count")) {
             Some((n, mark)) => (t.pers, t.floor, t.rough) = (n, mark == Some('+'), mark == Some('?')),
             // a formation's HQ that gives no count has nobody but whom its units count
             None => t.floor = led.is_empty(),
@@ -1424,6 +1548,12 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
             if has != n {
                 out.push(format!("{}: equipment lists {n} {name}, but the HQ element and subordinate units total {has}.", who(i)));
             }
+        }
+    }
+    for (i, host) in hosts(units).into_iter().enumerate() {
+        let to = units[i].1("attachedto");
+        if host.is_none() && !to.trim().is_empty() {
+            out.push(format!("{}: attached to {}, but no unit it can be attached to has that designation.", who(i), to.trim()));
         }
     }
     let mut first: Vec<((String, String, String), usize)> = vec![];
@@ -2026,10 +2156,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
 /// edit next. The top unit stays and stands alone, a full chart takes no more, and anything else that
 /// cannot be done is left undone.
 pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usize {
-    let depth = units[at].0;
-    // all under a unit follows it, up to the next unit that is no deeper
-    let end = |units: &[(usize, T)], from: usize| (from + 1..units.len()).find(|&j| units[j].0 <= units[from].0).unwrap_or(units.len());
-    let stop = end(units, at);
+    let (depth, stop) = (units[at].0, branch(units, at));
     match what {
         "add" if units.len() < MAX_UNITS => {
             units.insert(stop, (depth + 1, units[at].1.clone()));
@@ -2056,7 +2183,7 @@ pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usi
             _ => at,
         },
         "right" if stop < units.len() && units[stop].0 == depth => {
-            let far = end(units, stop);
+            let far = branch(units, stop);
             units[at..far].rotate_left(stop - at);
             at + far - stop
         }
@@ -3595,6 +3722,75 @@ mod tests {
         let badged: Vec<(usize, &str)> = badged.iter().map(|u| (u.0, u.1.as_str())).collect();
         html += &grim_chart("title=The Throng of Duragrim&scale=40", &badged).3;
         std::fs::write("target/own-heraldry.html", html).unwrap();
+    }
+
+    /// A regiment whose mortar and anti-tank platoons are attached to its infantry. The deployment chart draws each under
+    /// its host, one attached to another with it, marked with the company it is assigned to, and what each unit states
+    /// follows: a host that is not broken down keeps its strength, a company with no platoon left is its HQ element.
+    #[test]
+    fn deployment_draws_attached_units_with_their_hosts() {
+        fn list<T>(look: &str, tree: &[(usize, &str)], with: impl FnOnce(&[Unit]) -> T) -> T {
+            let maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| look.split('&').chain(u.1.split('&')).filter_map(|p| p.split_once('=')).collect()).collect();
+            let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
+            with(&tree.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<Unit>>())
+        }
+        // each unit as the view has it: its depth, designation, relation, (+) or (-), higher formation, strength and equipment
+        let viewed = |view: &str, tree: &[(usize, &str)]| {
+            let row = |u: &Unit| format!("{} {}", u.0, ["name", "relation", "adjust", "throng", "count", "wargear"].map(|k| u.1(k)).join("/"));
+            list(view, tree, |units| arrange(units, |list, places| (list.iter().map(row).collect::<Vec<_>>(), places.to_vec(), tallies(list)[0].pers())))
+        };
+        let regiment = [
+            (0, "name=61st Regiment&hqcount=40&count=323&wargear=12 Chimeras, 6 Mortars"),
+            (1, "name=1st Infantry Company&hqcount=10"),
+            (2, "name=1st Platoon&count=30"),
+            (1, "name=2nd Infantry Company&hqcount=10"),
+            (2, "name=1st Platoon&count=30"),
+            (1, "name=3rd Infantry Company&count=120&wargear=12 Chimeras, Vox"),
+            (1, "name=Mortar Company&hqcount=8&count=48&wargear=6 Mortars"),
+            (2, "name=1st Mortar Platoon&count=20&wargear=3 Mortars&attachedto=1st platoon, 2nd infantry company"),
+            (2, "name=2nd Mortar Platoon&count=20&wargear=3 Mortars&attachedto=3rd Infantry Company&throng=Corps Artillery"),
+            (1, "name=Anti-tank Company&hqcount=5"),
+            (2, "name=1st AT Platoon&count=15&attachedto=2nd Mortar Platoon"),
+            (2, "name=2nd AT Platoon&count=15&attachedto=Anti-tank Company"),
+        ];
+        let (rows, places, total) = viewed("view=deployment", &regiment);
+        let drawn = [
+            "0 61st Regiment////323/12 Chimeras, 6 Mortars",
+            "1 1st Infantry Company/////",
+            "2 1st Platoon////30/",
+            "1 2nd Infantry Company////60/",
+            "2 1st Platoon////50/",
+            "3 1st Mortar Platoon/attached//Mortar Company/20/3 Mortars",
+            "1 3rd Infantry Company////155/12 Chimeras, Vox",
+            "2 2nd Mortar Platoon/attached//Corps Artillery/35/3 Mortars",
+            "3 1st AT Platoon/attached//Anti-tank Company/15/",
+            "1 Mortar Company//reduced//8/",
+            "1 Anti-tank Company//reduced//20/",
+            "2 2nd AT Platoon////15/",
+        ];
+        assert_eq!(rows, drawn);
+        assert_eq!((places, total.as_str()), (vec![0, 1, 2, 3, 4, 7, 5, 8, 10, 6, 9, 11], "323"));
+        // the administrative chart is as it is kept, and lists nothing to check
+        let (rows, places, total) = viewed("", &regiment);
+        assert_eq!((rows[7].as_str(), places, total.as_str()), ("2 1st Mortar Platoon////20/3 Mortars", (0..12).collect(), "323"));
+        assert_eq!(keyed("", &regiment).1, [""; 0]);
+        // a designation that two units share is told apart by the parent unit's
+        assert_eq!(list("", &regiment, calls)[2..5], ["1st Platoon, 1st Infantry Company", "2nd Infantry Company", "1st Platoon, 2nd Infantry Company"]);
+        // the nearest of that name, so each of two regiments alike keeps to itself; a pair attached to each other moves
+        // once; a unit that others were detached from stays reduced; and a unit with no strength leaves a total at least so many
+        let order = |tree: &[(usize, &str)]| viewed("view=deployment", tree).1;
+        let battalion = [(1, "name=Battalion"), (2, "name=A"), (2, "name=Mortars&attachedto=A")];
+        assert_eq!(order(&[&[(0, "")], &battalion[..], &battalion[..]].concat()), [0, 1, 2, 3, 4, 5, 6]);
+        assert_eq!(list("", &[&[(0, "")], &battalion[..], &battalion[..]].concat(), hosts), [None, None, None, Some(2), None, None, Some(5)]);
+        assert_eq!(order(&[(0, ""), (1, "name=A&attachedto=B"), (1, "name=B&attachedto=A")]), [0, 2, 1]);
+        let (rows, _, total) = viewed("view=deployment", &[(0, ""), (1, "name=A"), (1, "name=B&hqcount=5"), (2, "name=B1&count=9&relation=detached&attachedto=A")]);
+        assert_eq!((rows[2].as_str(), rows[3].as_str(), total.as_str()), ("2 B1/attached//B/9/", "1 B//reduced///", "14+"));
+        // a name no unit has, and a unit under it or the unit itself: it stays, and is listed to be checked
+        for to in ["C", "A1", "A"] {
+            let tree = [(0, "".to_string()), (1, format!("name=A&attachedto={to}")), (2, "name=A1".into()), (1, "name=B".into())];
+            let tree: Vec<(usize, &str)> = tree.iter().map(|u| (u.0, u.1.as_str())).collect();
+            assert_eq!((order(&tree), keyed("", &tree).1), (vec![0, 1, 2, 3], vec![format!("A: attached to {to}, but no unit it can be attached to has that designation.")]));
+        }
     }
 
     /// The key's entries for a chart of `tree` (depth, fields), every unit with the chart-wide fields `look`, the mark

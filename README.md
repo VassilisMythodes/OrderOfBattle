@@ -46,9 +46,27 @@ It has two modes. The tabs at the top of the page switch between them, and each 
 Under the chart, the page lists:
 
 - strength and equipment figures that don't match the total of the subordinate units;
+- units attached to a designation that no other unit on the chart has;
 - units with the same faction, unit type and equipment but different modifiers (a unit with a custom
   icon counts as a separate unit type);
 - custom colours with too little contrast against what is behind them (less than 3:1).
+
+### Assigned and attached units
+
+- A unit is assigned to its parent unit. Attached to names another unit on the chart that it is
+  attached to, for example a mortar platoon attached to an infantry company.
+- View switches between two charts of the same units. The administrative chart draws every unit under
+  the unit it is assigned to. The deployment chart draws each attached unit, with its subordinates,
+  under the unit it is attached to.
+- On the deployment chart, the unit it is attached to is marked (+) and the unit it is assigned to is
+  marked (-). The attached unit shows the unit it is assigned to as its higher formation, unless
+  another is entered. Strength and equipment totals follow the attached units.
+- If two units have the same designation, the nearest one on the chart is used. Add the parent unit's
+  designation to name another, such as "1st Platoon, B Company".
+- Renaming a unit also updates the units attached to it.
+- If a unit's assigned formation isn't on the chart, set the command relationship to Attached and
+  enter that formation as the higher formation. If the unit it is attached to isn't on the chart, set
+  the command relationship to Detached.
 
 ### Display and key
 
@@ -190,6 +208,8 @@ download icon beside an example saves it as a chart file.
   directly under the regiment. Only a headquarters unit has the staff line, with the echelon of the
   formation it commands. Officers' tanks and Chimeras are entered in the headquarters element of
   their battalion or company, so every formation's strength adds up.
+- The Cadian regiment's forward observers, snipers and recovery platoon are attached to infantry
+  companies. Set View to Deployment chart to see them there.
 - The Cadian and armoured regiments use the organisation chart display. The siege regiment shows
   all labels, with the location and date-time group of each unit.
 - The three regimental charts have about forty units each, the Chapter about fifty, The Muster of

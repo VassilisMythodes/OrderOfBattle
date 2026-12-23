@@ -12,6 +12,7 @@ mod typefaces;
 use js_sys::{Array, Object, Reflect, JSON};
 use std::cell::{Cell, RefCell};
 use std::fmt::Write;
+use symbol::branch;
 use wasm_bindgen::prelude::*;
 use web_sys::{CanvasRenderingContext2d, Document, Element, FormData, HtmlCanvasElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
 
@@ -86,6 +87,8 @@ struct Page {
     /// Which button the file picker is open for: "chart", "branch" or "kept", or the pad's picture
     /// picker's, "picture" or "trace".
     asked: Cell<&'static str>,
+    /// The unit each unit is attached to, settled as the designation field is entered: see `carry`.
+    hosts: RefCell<Vec<Option<usize>>>,
     /// The units kept for reuse, each a file as Save unit JSON writes it. The browser keeps them where it
     /// will; where it will not, they last as long as the page.
     kept: RefCell<Array>,
@@ -143,6 +146,17 @@ fn main() {
         page.later();
         page.take_up();
     });
+    // A unit's new designation is carried to the units attached to it as it is typed, ahead of the form's own
+    // handler. Who they are is settled before the first key: half a designation may be another unit's.
+    let name = PAGE.with(|page| page.form.elements().named_item("name").unwrap());
+    hear(&name, "focus", |page, _| {
+        let hosts = read(&page.units.borrow(), symbol::hosts);
+        *page.hosts.borrow_mut() = hosts;
+    });
+    hear(&name, "input", |page, _| {
+        page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
+        page.carry();
+    });
     on("look", "input", |page| {
         page.take_up();
         page.soon();
@@ -187,6 +201,11 @@ fn main() {
                 return;
             }
             let at = symbol::edit(&mut page.units.borrow_mut(), page.at.get(), what);
+            // a new subordinate goes where its parent unit goes, and is not itself attached
+            if what == "add" {
+                let mut units = page.units.borrow_mut();
+                units[at].1 = units[at].1.split('&').filter(|f| !f.starts_with("attachedto=")).collect::<Vec<_>>().join("&");
+            }
             page.pick(at);
             page.draw();
             page.show();
@@ -563,17 +582,18 @@ fn flatten(unit: &JsValue, form: &HtmlFormElement, depth: usize, units: &mut Vec
     }
 }
 
-/// Offers the colours of their own that the chart's units wear in every colour well again, as the
-/// swatches of `<datalist id="colours">`, each once. A browser that shows no swatches simply has none.
-fn swatches(doc: &Document, units: &[symbol::Unit]) {
+/// Offers `values`, each once, in the fields that suggest what the `<datalist>` with this id holds. The
+/// list is left alone while it stays the same, as a browser may be showing it under the field in use.
+fn suggest(doc: &Document, id: &str, values: impl IntoIterator<Item = String>) {
     let mut seen: Vec<String> = vec![];
-    for colour in units.iter().flat_map(|u| symbol::worn(u.1)) {
-        if !seen.contains(&colour) {
-            seen.push(colour);
+    for value in values {
+        if !value.is_empty() && !seen.contains(&value) {
+            seen.push(value);
         }
     }
-    if let Some(list) = doc.get_element_by_id("colours") {
-        list.set_inner_html(&seen.iter().map(|c| format!("<option value=\"{c}\">")).collect::<String>());
+    let html: String = seen.iter().map(|v| format!("<option value=\"{}\"></option>", symbol::esc(v))).collect();
+    if let Some(list) = doc.get_element_by_id(id).filter(|l| l.inner_html() != html) {
+        list.set_inner_html(&html);
     }
 }
 
@@ -639,15 +659,17 @@ fn png(img: HtmlImageElement, k: f64, file: String, button: Element) {
     }
 }
 
-/// Where the branch of unit `at` ends: all under it follows it, up to the next unit that is no deeper.
-fn branch(units: &[(usize, String)], at: usize) -> usize {
-    (at + 1..units.len()).find(|&j| units[j].0 <= units[at].0).unwrap_or(units.len())
-}
-
 /// A unit's fields read as `render` reads them: its own, else the look's.
 fn reader(fields: &str, look: &str) -> impl Fn(&str) -> String {
     let (own, look) = (UrlSearchParams::new_with_str(fields).ok(), UrlSearchParams::new_with_str(look).ok());
     move |k: &str| own.as_ref().and_then(|q| q.get(k)).or_else(|| look.as_ref().and_then(|q| q.get(k))).unwrap_or_default()
+}
+
+/// Hands `with` the units as the renderer reads them, without the look.
+fn read<T>(units: &[(usize, String)], with: impl FnOnce(&[symbol::Unit]) -> T) -> T {
+    let gets: Vec<_> = units.iter().map(|u| reader(&u.1, "")).collect();
+    let list: Vec<symbol::Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
+    with(&list)
 }
 
 /// A file's text read as JSON, or why it is not `what` saved as JSON.
@@ -772,6 +794,7 @@ impl Page {
 
         Page {
             copied: RefCell::default(),
+            hosts: RefCell::default(),
             asked: Cell::new("chart"),
             kept: RefCell::new(kept),
             past: RefCell::default(),
@@ -837,8 +860,24 @@ impl Page {
         self.export(0, &symbol::dress(&svg, &get), &symbol::slug(&symbol::describe(&get)));
     }
 
-    /// Draws the chart, with a target over each unit to pick it by. Its downloads follow a moment after
-    /// the last change: a large chart's files are too much to write afresh at every keystroke.
+    /// Writes each unit's designation, as it now is, into the units attached to it. One that is cleared to be
+    /// typed again leaves the last there was.
+    fn carry(&self) {
+        let hosts = self.hosts.borrow();
+        if hosts.iter().all(Option::is_none) {
+            return;
+        }
+        let calls = read(&self.units.borrow(), symbol::calls);
+        for (unit, host) in self.units.borrow_mut().iter_mut().zip(hosts.iter()) {
+            if let Some(call) = host.and_then(|h| calls.get(h)).filter(|c| !c.is_empty()) {
+                let fields = UrlSearchParams::new_with_str(&unit.1).unwrap();
+                fields.set("attachedto", call);
+                unit.1 = fields.to_string().into();
+            }
+        }
+    }
+
+    /// Draws the chart in its view, and offers its units and its colours in the fields that take one.
     fn chart(&self) {
         self.win.clear_timeout_with_handle(self.waiting.replace(0));
         let units = self.units.borrow();
@@ -847,35 +886,44 @@ impl Page {
         let look = &look;
         let gets: Vec<_> = saved.iter().map(|s| move |k: &str| s.get(k).or_else(|| look.get(k)).unwrap_or_default()).collect();
         let list: Vec<symbol::Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
-        let (svg, [w, h], boxes) = symbol::chart(&list);
+        suggest(&self.doc, "colours", list.iter().flat_map(|u| symbol::worn(u.1)));
+        suggest(&self.doc, "units", symbol::calls(&list));
+        symbol::arrange(&list, |list, places| self.lay(list, places));
+        // what does not add up is listed under the chart, and a chart that adds up lists nothing
+        let problems = symbol::checks(&list);
+        let heading = format!("<p>{} {} to check</p>", problems.len(), if problems.len() == 1 { "issue" } else { "issues" });
+        let problems: String = problems.iter().map(|p| format!("<li>{}</li>", symbol::esc(p))).collect();
+        self.doc.get_element_by_id("checks").unwrap().set_inner_html(&if problems.is_empty() { String::new() } else { format!("{heading}<ul>{problems}</ul>") });
+        self.able();
+    }
+
+    /// Lays out the units of the chart's view, the places given being theirs in the chart as it is kept, with
+    /// a target over each to pick it by. The downloads follow a moment after the last change: a large
+    /// chart's files are too much to write afresh at every keystroke.
+    fn lay(&self, list: &[symbol::Unit], places: &[usize]) {
+        let (svg, [w, h], boxes) = symbol::chart(list);
         // The targets lie behind the picture, which lets a click through to them, so the one picked shows behind its mark.
         // They are read out in the chart's order, each with its level: the picture says no more, and is skipped.
         let mut html = String::new();
         for (i, b) in boxes.iter().enumerate() {
             let _ = write!(
                 html,
-                "<label style=\"left:{}%;top:{}%;width:{}%;height:{}%\"><input type=\"radio\" name=\"unit\" value=\"{i}\" aria-label=\"{}, level {}\"{}></label>",
+                "<label style=\"left:{}%;top:{}%;width:{}%;height:{}%\"><input type=\"radio\" name=\"unit\" value=\"{}\" aria-label=\"{}, level {}\"{}></label>",
                 b[0] / w * 100.0,
                 b[1] / h * 100.0,
                 b[2] / w * 100.0,
                 b[3] / h * 100.0,
+                places[i],
                 symbol::esc(&symbol::describe(list[i].1)),
                 list[i].0 + 1,
-                if i == self.at.get() { " checked" } else { "" }
+                if places[i] == self.at.get() { " checked" } else { "" }
             );
         }
         let tree = self.doc.get_element_by_id("tree").unwrap();
         tree.set_inner_html(&(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)));
         // the stylesheet sizes the chart on the page, from its width at half size and its shape
         tree.set_attribute("style", &format!("--half:{}px;--ratio:{};background:{}", w / 2.0, w / h, symbol::paper(list[0].1))).unwrap();
-        // what does not add up is listed under the chart, and a chart that adds up lists nothing
-        let problems = symbol::checks(&list);
-        let heading = format!("<p>{} {} to check</p>", problems.len(), if problems.len() == 1 { "issue" } else { "issues" });
-        let problems: String = problems.iter().map(|p| format!("<li>{}</li>", symbol::esc(p))).collect();
-        self.doc.get_element_by_id("checks").unwrap().set_inner_html(&if problems.is_empty() { String::new() } else { format!("{heading}<ul>{problems}</ul>") });
-        swatches(&self.doc, &list);
-        *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(&list)));
-        self.able();
+        *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(list)));
     }
 
     /// Whether one of the chart's buttons would do nothing for the picked unit: found by trying it on
