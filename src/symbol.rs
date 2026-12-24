@@ -1561,12 +1561,22 @@ pub fn hosts(units: &[Unit]) -> Vec<Option<usize>> {
     (0..units.len()).map(|i| meant(units, &designations, i, &units[i].1("attachedto")).first().copied()).collect()
 }
 
+/// The `hosts` of a chart as they stand once `new` units have taken the place of its units `gone`: none for a unit whose
+/// host is gone, and none for a new one, whose field still says what it said.
+pub fn shift(hosts: &[Option<usize>], gone: std::ops::Range<usize>, new: usize) -> Vec<Option<usize>> {
+    let place = |host: usize| if host < gone.start { Some(host) } else { (host >= gone.end).then(|| host - gone.len() + new) };
+    let mut hosts: Vec<Option<usize>> = hosts.iter().map(|host| host.and_then(place)).collect();
+    hosts.splice(gone, vec![None; new]);
+    hosts
+}
+
 /// What the `attachedto` field of each unit says to name the one it has among `hosts`: what `calls` calls that one or, if
-/// that names another unit too, its designation with those of as many units above it as it takes. Blank if it has none.
+/// that names another unit too, its designation with those of as many units above it as it takes. Blank if it has none,
+/// or if that one is now an individual, which has no name to be attached by.
 pub fn addresses(units: &[Unit], hosts: &[Option<usize>]) -> Vec<String> {
     let (designations, calls) = (designations(units), calls(units));
     let address = |i: usize| {
-        let Some(host) = hosts.get(i).copied().flatten().filter(|&h| h < units.len()) else { return String::new() };
+        let Some(host) = hosts.get(i).copied().flatten().filter(|&h| h < units.len() && !embedded(units, h)) else { return String::new() };
         // shortcut: five designations at most, which the form's field has room for, until a chart needs more
         let above: Vec<String> = std::iter::successors(Some(host), |&p| over(units, p)).map(|p| units[p].1("name").trim().to_string()).take_while(|name| !name.is_empty()).take(5).collect();
         let longer = (1..=above.len()).map(|n| above[..n].join(", "));
@@ -1997,7 +2007,7 @@ fn shown(units: &[Unit], tallies: &[Tally], i: usize) -> (String, &'static str) 
 }
 
 /// What a message calls a unit: its designation, or what it is if it has none.
-fn who(get: &dyn Fn(&str) -> String) -> String {
+pub fn who(get: &dyn Fn(&str) -> String) -> String {
     let name = get("name");
     if name.trim().is_empty() { describe(get) } else { name.trim().to_string() }
 }
@@ -4177,6 +4187,40 @@ mod tests {
         // their parent units; an individual's is no unit's
         let greek = [(0, "name=Regt"), (1, "name=1st Bn"), (2, "name=Λόχος"), (2, "name=B Coy"), (1, "name=2nd Bn"), (2, "name=ΛΌΧΟΣ"), (3, "name=B Coy&relation=embedded")];
         assert_eq!(list("", &greek, calls)[2..], ["Λόχος, 1st Bn", "B Coy", "2nd Bn", "ΛΌΧΟΣ, 2nd Bn", "B Coy"]);
+    }
+
+    /// Units stay attached to the same units when others are deleted or added, and are attached to none once theirs is deleted.
+    #[test]
+    fn attachments_outlast_units_deleted_and_added() {
+        // the chart after an edit that puts `new` units in the place of `gone`, as "depth name>attached to", its hosts checked
+        let after = |tree: &[(usize, &str)], gone: std::ops::Range<usize>, new: &[(usize, &str)]| {
+            let was = list("", tree, hosts);
+            let mut units = tree.to_vec();
+            units.splice(gone.clone(), new.to_vec());
+            let now = shift(&was, gone, new.len());
+            let written = list("", &units, |units| addresses(units, &now));
+            // as the page writes them: a unit that has none keeps its text
+            let units: Vec<(usize, String)> = units.iter().zip(&written).map(|(u, to)| (u.0, if to.is_empty() { u.1.into() } else { format!("{}&attachedto={to}", u.1) })).collect();
+            let hosts = list("", &units, hosts);
+            for (i, host) in now.iter().enumerate().filter(|(_, host)| host.is_some()) {
+                assert_eq!(hosts[i], *host, "{units:?}");
+            }
+            (now, written)
+        };
+        // the company that the mortars are attached to is deleted, and another regiment has one of the same name
+        let division = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=A Coy"), (2, "name=Mortars&attachedto=A Coy"), (1, "name=2nd Regt"), (2, "name=A Coy"), (2, "name=Guns&attachedto=A Coy")];
+        let (now, written) = after(&division, 2..3, &[]);
+        assert_eq!((now, written.concat().as_str()), (vec![None, None, None, None, None, Some(4)], "A Coy"));
+        // and one ahead of the attached unit and its host
+        assert_eq!(after(&division, 1..4, &[]).0, [None, None, None, Some(2)]);
+        // a copy of the vanguard is added nearer to the miners than their own
+        let throng = [(0, "name=Throng"), (1, "name=Karaz"), (2, "name=Miners&attachedto=Vanguard"), (1, "name=Kadrin"), (2, "name=Vanguard")];
+        let (now, written) = after(&throng, 3..3, &[(2, "name=Vanguard"), (3, "name=Slayers&attachedto=Miners")]);
+        assert_eq!((now, written[2].as_str()), (vec![None, None, Some(6), None, None, None, None], "Vanguard, Kadrin"));
+        // a unit that its last subordinate leaves an individual was not deleted, and what named it stays as it was typed
+        let kell = [(0, "name=Regt"), (1, "name=Sgt Kell&relation=embedded"), (2, "name=A Sqn"), (1, "name=Mortars&attachedto=Sgt Kell, Regt")];
+        let left = [kell[0], kell[1], kell[3]];
+        assert_eq!(list("", &left, |units| addresses(units, &shift(&list("", &kell, hosts), 2..3, 0))), ["", "", ""]);
     }
 
     /// On the deployment chart a unit is attached to the unit it is dropped on, by a name that means no other, each of a

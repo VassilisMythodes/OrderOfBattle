@@ -12,6 +12,7 @@ mod typefaces;
 use js_sys::{Array, Object, Reflect, JSON};
 use std::cell::{Cell, LazyCell, RefCell};
 use std::fmt::Write;
+use std::ops::Range;
 use symbol::{branch, Laid, Spot};
 use wasm_bindgen::prelude::*;
 use web_sys::{CanvasRenderingContext2d, Document, DragEvent, Element, FormData, HtmlCanvasElement, HtmlElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
@@ -114,8 +115,8 @@ struct Page {
     /// Which button the file picker is open for: "chart", "branch" or "kept", or the pad's picture
     /// picker's, "picture" or "trace".
     asked: Cell<&'static str>,
-    /// The unit each unit is attached to, settled at the first key typed into the designation field and empty until then:
-    /// see `carry`.
+    /// The unit each unit is attached to, settled at the first key typed into the designation field, or ahead of a unit that
+    /// is added or deleted, and empty until then: see `carry`.
     hosts: RefCell<Vec<Option<usize>>>,
     /// The units kept for reuse, each a file as Save unit as file writes it. The browser keeps them where it
     /// will; where it will not, they last as long as the page.
@@ -229,7 +230,12 @@ fn main() {
                 return page.assign(&[(page.at.get(), to)]);
             }
             let (from, asked) = page.asks(what);
+            let hosts = read(&page.units.borrow(), symbol::hosts);
+            let stop = branch(&page.units.borrow(), from);
+            let gone = if what == "cut" { from..stop } else { stop..stop };
+            page.part(&hosts, &gone);
             let at = symbol::edit(&mut page.units.borrow_mut(), from, asked);
+            let new = page.units.borrow().len() + gone.len() - hosts.len();
             {
                 let mut units = page.units.borrow_mut();
                 units[at].1 = fresh(&units[at].1, what);
@@ -238,6 +244,8 @@ fn main() {
                     units[from].1 = without(&units[from].1, &["collapsed"]);
                 }
             }
+            *page.hosts.borrow_mut() = symbol::shift(&hosts, gone, new);
+            page.carry();
             page.changed(at);
         });
     }
@@ -782,6 +790,17 @@ fn attached(fields: &str, to: &str) -> String {
     set(fields, "attachedto", to)
 }
 
+/// Says that the units with these names, one or more, are attached no longer, as the units they were attached to, `hosts` of
+/// them, were deleted.
+fn parted(names: &[String], hosts: usize) -> String {
+    let n = names.len();
+    let (rest, last) = if n > 3 { (&names[..3], format!("{} more", n - 3)) } else { (&names[..n - 1], names[n - 1].clone()) };
+    let all = if rest.is_empty() { last } else { format!("{} and {last}", rest.join(", ")) };
+    let (are, they) = if n == 1 { ("is", "it was") } else { ("are", "they were") };
+    let (unit, was) = if hosts == 1 { ("unit", "was") } else { ("units", "were") };
+    format!("{all} {are} no longer attached: the {unit} {they} attached to {was} deleted.")
+}
+
 /// A unit's fields read as `render` reads them: its own, else the look's. They are parsed when the first is asked for,
 /// as many a question about a large chart is answered by a few of its units, and here, not by the browser: a large chart
 /// reads tens of thousands of them, and each trip to the browser takes longer than all else that is done with one.
@@ -995,7 +1014,7 @@ impl Page {
         self.export(0, &symbol::dress(&svg, &get), &symbol::slug(&symbol::describe(&get)));
     }
 
-    /// Writes each unit's designation, as it now is, into the units attached to it. One that is cleared to be
+    /// Writes each unit's designation, as it now is, into the units attached to it, among `hosts`. One that is cleared to be
     /// typed again leaves the last there was.
     fn carry(&self) {
         let hosts = self.hosts.borrow();
@@ -1005,6 +1024,25 @@ impl Page {
         let addresses = read(&self.units.borrow(), |list| symbol::addresses(list, &hosts));
         for (unit, to) in self.units.borrow_mut().iter_mut().zip(addresses).filter(|(_, to)| !to.is_empty()) {
             unit.1 = attached(&unit.1, &to);
+        }
+    }
+
+    /// Ends the attachment of each unit that is attached to one of the units `gone`, which are about to be deleted, and says
+    /// which these are. `hosts` are the units that each unit is attached to.
+    fn part(&self, hosts: &[Option<usize>], gone: &Range<usize>) {
+        let look = self.settings();
+        let (mut names, mut to) = (vec![], vec![]);
+        for (i, unit) in self.units.borrow_mut().iter_mut().enumerate().filter(|(i, _)| !gone.contains(i)) {
+            if let Some(host) = hosts[i].filter(|host| gone.contains(host)) {
+                names.push(symbol::who(&reader(&unit.1, &look)));
+                unit.1 = attached(&unit.1, "");
+                if !to.contains(&host) {
+                    to.push(host);
+                }
+            }
+        }
+        if !names.is_empty() {
+            self.say(&parted(&names, to.len()));
         }
     }
 
@@ -1699,7 +1737,7 @@ impl Page {
                 return;
             }
         };
-        let (at, more) = (self.unit(), new.len());
+        let (at, more, hosts) = (self.unit(), new.len(), read(&self.units.borrow(), symbol::hosts));
         let stop = branch(&self.units.borrow(), at);
         {
             // the unit they join is collapsed no more, so that they are drawn
@@ -1707,6 +1745,8 @@ impl Page {
             units[at].1 = without(&units[at].1, &["collapsed"]);
             units.splice(stop..stop, new);
         }
+        *self.hosts.borrow_mut() = symbol::shift(&hosts, stop..stop, more);
+        self.carry();
         for i in (stop..stop + more).rev() {
             self.pick(i);
         }
@@ -1961,6 +2001,16 @@ mod tests {
             assert_eq!(drawn(d), None, "{d}");
         }
         assert_eq!(drawn(&"M0,0 ".repeat(own::MAX_SUBPATHS + 1).trim_end().to_string()), None, "more shapes than a mark holds");
+    }
+
+    /// The units whose attachment ended are named, three at the most.
+    #[test]
+    fn a_message_names_the_units_no_longer_attached() {
+        let said = |n: usize, hosts: usize| parted(&["A", "B", "C", "D", "E"][..n].iter().map(|s| s.to_string()).collect::<Vec<_>>(), hosts);
+        assert_eq!(said(1, 1), "A is no longer attached: the unit it was attached to was deleted.");
+        assert_eq!(said(2, 1), "A and B are no longer attached: the unit they were attached to was deleted.");
+        assert_eq!(said(3, 2), "A, B and C are no longer attached: the units they were attached to were deleted.");
+        assert_eq!(said(5, 1), "A, B, C and 2 more are no longer attached: the unit they were attached to was deleted.");
     }
 
     /// A unit that is added is a copy of the selected one but for what belongs to that one alone. A new subordinate that stood
