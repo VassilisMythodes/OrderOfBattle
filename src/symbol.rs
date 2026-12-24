@@ -438,9 +438,10 @@ fn letters(t: &str, caps: bool) -> Vec<char> {
             '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{2032}' | '`' | '\u{b4}' => '\'',
             '\u{201c}' | '\u{201d}' | '\u{201e}' | '\u{2033}' => '"',
             '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
-            c => c,
+            // almost every letter is a plain one, and a large chart measures its labels many times
+            c if c.is_ascii() => c,
+            c => PLAIN.iter().find(|p| p.0.contains(c)).map_or(c, |p| p.1),
         })
-        .map(|c| PLAIN.iter().find(|p| p.0.contains(c)).map_or(c, |p| p.1))
         .take(MAX_TEXT)
         .collect()
 }
