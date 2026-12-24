@@ -1,5 +1,5 @@
-//! The example charts: each one a chart saved as JSON, just as Save chart JSON writes one and Open
-//! chart JSON reads it. The page offers those of its own mode.
+//! The example charts: each one a chart saved as JSON, just as Save chart writes one and Open… reads
+//! it. The page offers those of its own mode.
 
 /// (mode, as `symbol::choices` names it; the chart's name; the chart as a JSON file)
 pub const PRESETS: &[(&str, &str, &str)] = &[
@@ -344,7 +344,7 @@ mod tests {
         }
     }
 
-    /// `cargo test gallery -- --ignored` also writes every example, as Save chart SVG would, to
+    /// `cargo test gallery -- --ignored` also writes every example, as Export SVG would, to
     /// target/examples/, to look over after changing the layout, the key or an example.
     #[test]
     #[ignore]
