@@ -45,14 +45,24 @@ It has two modes. The tabs at the top of the page switch between them, and each 
 - A unit with attached subordinates is marked reinforced (+), and a unit with detached subordinates
   is marked reduced (-). Losses are shown with the status Understrength.
 - Strength is drawn as a number followed by PERS, for example "531 PERS".
-- A formation with a blank strength shows its total: the headquarters element (HQ personnel and HQ
-  equipment) plus its organic and attached subordinate units of the same affiliation. Units in
-  support, detached units and units of a different affiliation are not counted.
+- A formation with a blank strength shows the calculated total: the headquarters element (HQ
+  personnel and HQ equipment) plus the organic and attached subordinate units of the same
+  affiliation. Units in support, detached units and units of a different affiliation are not counted.
+  The form shows the total on the administrative chart under the Strength field.
 - Equipment entered with a quantity, such as "3 Leman Russ", is totalled the same way.
+- Identical units, in the form, draws one symbol with 2 to 4 stacked frames. Strength, equipment and
+  the headquarters element are entered for one unit, and the chart multiplies them. A unit with a
+  strength of 100 and 3 identical units is drawn with 300 PERS and counts as 300 in every total above
+  it. The subordinates of a stacked unit are entered and drawn for one of the identical units.
+- A strength or a quantity of equipment that doesn't match the calculated total is allowed. The
+  symbol is marked "Check total" on the page, but not in exports, and the figure is listed under the
+  chart. Correct the figure, clear it, or tick Override to keep all the figures entered for that unit.
+- Overridden figures count in the totals of the formations above the unit. Until then, those totals
+  use the calculated ones.
 
 Under the chart, the page lists:
 
-- strength and equipment figures that don't match the total of the subordinate units;
+- units whose strength or equipment doesn't match the calculated total, each with an Override button;
 - units attached to a designation that no other unit on the chart has, or that several equally near
   units have;
 - embedded individuals that have subordinates or no parent unit;
@@ -64,7 +74,8 @@ Under the chart, the page lists:
 
 - Add individual adds a named individual to the selected unit, for example a heroic sergeant to an
   infantry platoon or a Thane to a throng. It is drawn as a small symbol next to the unit's symbol,
-  with its labels beside it and no connecting line.
+  with its labels beside it. A dashed line connects it to the unit, and follows it to another unit
+  when it is moved or attached there.
 - An individual has the same fields as a unit. Its strength and equipment are not added to the unit's
   totals.
 - To move an individual, drag it onto another unit or change its parent unit.
@@ -78,6 +89,10 @@ Under the chart, the page lists:
 - View switches between two charts of the same units. The administrative chart draws every unit under
   the unit it is assigned to. The deployment chart draws each attached unit, with its subordinates,
   under the unit it is attached to.
+- View can also show both charts side by side, to compare and edit them. A unit selected on one chart
+  is highlighted on the other. A unit can be dragged from one chart to the other: dropped on the
+  administrative chart it gets a new parent unit, and dropped on the deployment chart it is attached.
+  While both are shown, an export contains both charts in one image.
 - On the deployment chart, the unit it is attached to is marked (+) and the unit it is assigned to is
   marked (-). The attached unit shows the unit it is assigned to as its higher formation, unless
   another is entered. Strength and equipment totals follow the attached units.

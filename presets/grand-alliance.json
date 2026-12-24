@@ -56,7 +56,7 @@
             "name": "Karak Kadrin", "commander": "Thane Hakon", "wargear": "Axes, shields", "notes": "Main line", "location": "The Ridge", "sighted": "Dawn", "hqcount": "4",
             "subordinates": [
               { "folk": "dwarf", "icon": "clanwarriors", "mod1": "shields", "size": "regiment", "stack": 3, "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
-                "name": "Clan Warriors", "commander": "Thane Garil", "wargear": "Axes, shields", "notes": "First line", "location": "The Ridge", "sighted": "Dawn", "count": "600" },
+                "name": "Clan Warriors", "commander": "Thane Garil", "wargear": "Axes, shields", "notes": "First line", "location": "The Ridge", "sighted": "Dawn", "count": "200" },
               { "folk": "dwarf", "icon": "longbeards", "mod1": "greatweapons", "mod2": "veteran", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
                 "name": "Longbeards", "commander": "Gorek", "wargear": "Great axes", "notes": "Second line", "location": "The Ridge", "sighted": "Dawn", "count": "150",
                 "subordinates": [
@@ -104,7 +104,7 @@
             "name": "High Elf Foot", "commander": "Lord Calenor", "wargear": "Spears, bows", "notes": "Main line", "location": "Long Field", "sighted": "Dawn", "hqcount": "6",
             "subordinates": [
               { "folk": "highelf", "icon": "spears", "mod1": "shields", "size": "regiment", "stack": 2, "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
-                "name": "Spearmen", "commander": "Elthir", "wargear": "Spears, shields", "notes": "First line", "location": "Long Field", "sighted": "Dawn", "count": "480" },
+                "name": "Spearmen", "commander": "Elthir", "wargear": "Spears, shields", "notes": "First line", "location": "Long Field", "sighted": "Dawn", "count": "240" },
               { "folk": "highelf", "icon": "marines", "mod1": "bow", "size": "company", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
                 "name": "Sea Guard", "commander": "Orin", "wargear": "Spears, bows", "notes": "First line", "location": "Long Field", "sighted": "Dawn", "count": "160" },
               { "folk": "highelf", "icon": "bows", "mod1": "bow", "size": "company", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",

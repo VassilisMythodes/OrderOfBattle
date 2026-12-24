@@ -61,6 +61,25 @@ const UNDER: &str = "subordinates";
 /// and what the sheet's style calls it.
 const LIMITS: [&str; 2] = ["wide", "tall"];
 
+/// The elements that the page's two charts are drawn in, and the name of the radio buttons in each. The second is
+/// used only where both views are shown: it is the deployment chart, beside the administrative one.
+const TREES: [(&str, &str); 2] = [("tree", "unit"), ("tree-2", "unit-2")];
+
+/// A chart as it was last drawn on the page.
+struct Pane {
+    tree: Element,
+    /// Whether it is the deployment chart.
+    deployed: bool,
+    /// Its picture as it is saved, the name to save that under, and its width.
+    svg: String,
+    name: String,
+    width: f64,
+    /// Its symbols in the order of their targets, each with its depth, and the units each stands for: those hidden
+    /// under it too.
+    symbols: Vec<(usize, Laid)>,
+    places: Vec<Vec<usize>>,
+}
+
 /// What the page keeps between events.
 struct Page {
     win: Window,
@@ -75,11 +94,10 @@ struct Page {
     units: RefCell<Vec<(usize, String)>>,
     /// Which unit the form is editing.
     at: Cell<usize>,
-    /// The chart as last drawn, and the name to save it under: its downloads catch up with this.
-    drawn: RefCell<(String, String)>,
-    /// Its width, its symbols in the order of their targets, each with its depth, and which of them is being dragged.
-    laid: RefCell<(f64, Vec<(usize, Laid)>)>,
-    dragged: Cell<Option<usize>>,
+    /// The chart as last drawn, in one view or in both: its downloads catch up with this. And the units of the symbol
+    /// that is being dragged, if one is.
+    panes: RefCell<Vec<Pane>>,
+    dragged: RefCell<Vec<usize>>,
     timer: Cell<i32>,
     save: Closure<dyn FnMut()>,
     /// The chart's redraw while it waits for the typing to pause, else 0, and what runs it.
@@ -132,7 +150,7 @@ fn main() {
         page.fit(true);
         page.draw();
         page.keep();
-        page.show();
+        page.show(None);
         page.examples();
         page.record(&page.now());
         page.shelve(false);
@@ -190,15 +208,6 @@ fn main() {
     for limit in LIMITS {
         on(limit, "change", |page| page.fit(false));
     }
-    // the chart is not drawn again for this: it has not changed, and its targets keep the keyboard's place
-    on("tree", "change", |page| {
-        let picked: Option<usize> = page.doc.query_selector("#tree :checked").unwrap().and_then(|unit| unit.get_attribute("value")?.parse().ok());
-        if let Some(i) = picked {
-            page.pick(i);
-            page.mark();
-            page.able();
-        }
-    });
     for what in BUTTONS {
         on(what, "click", move |page| {
             // a dimmed button does nothing at all: the address is not so much as written again
@@ -210,12 +219,18 @@ fn main() {
             }
             let (from, asked) = page.asks(what);
             let at = symbol::edit(&mut page.units.borrow_mut(), from, asked);
+            // figures are overridden for one unit, not for a new one that starts as a copy of it
+            if ["add", "sibling"].contains(&what) {
+                let unit = &mut page.units.borrow_mut()[at].1;
+                *unit = without(unit, &["override"]);
+            }
             // a new subordinate goes where its parent unit goes, and is not itself attached; nor does it lay out
-            // units under it as its parent unit does, and it is drawn, so its parent unit is collapsed no more
+            // units under it as its parent unit does, or stand for several units; and it is drawn, so its parent
+            // unit is collapsed no more
             if what == "add" {
                 let mut units = page.units.borrow_mut();
                 // under what is an individual in name only, as it is a top unit, it is a unit
-                units[at].1 = without(&units[at].1.replace("relation=embedded", "relation="), &["attachedto", "layout", "stacksubs", "collapsed"]);
+                units[at].1 = without(&units[at].1.replace("relation=embedded", "relation="), &["attachedto", "layout", "stacksubs", "collapsed", "stack"]);
                 units[from].1 = without(&units[from].1, &["collapsed"]);
             }
             // an individual starts as a hero in its unit's look, with no name yet
@@ -226,7 +241,7 @@ fn main() {
             }
             page.pick(at);
             page.draw();
-            page.show();
+            page.show(None);
             page.later();
         });
     }
@@ -234,32 +249,55 @@ fn main() {
         let to = page.doc.get_element_by_id("parent").and_then(|s| Reflect::get(&s, &"value".into()).ok()?.as_string()?.parse().ok());
         page.assign(&[(page.at.get(), to.map_or(Spot::Top, Spot::Under))]);
     });
-    let tree = PAGE.with(|page| page.doc.get_element_by_id("tree").unwrap());
-    hear(&tree, "dragstart", |page, event| page.grab(event.unchecked_ref()));
-    // a symbol that the pointer has only just come to may take the drop without a "dragover"
-    for passing in ["dragenter", "dragover", "dragleave"] {
-        hear(&tree, passing, |page, event| {
-            let event: &DragEvent = event.unchecked_ref();
-            let aimed = page.aimed(event);
-            // a browser takes a drop only where the page says so
-            if let (Some(_), Some(data)) = (aimed, event.data_transfer()) {
-                event.prevent_default();
-                data.set_drop_effect("move");
+    for (pane, (id, _)) in TREES.into_iter().enumerate() {
+        let tree = PAGE.with(|page| page.doc.get_element_by_id(id).unwrap());
+        // the chart is not drawn again for this: it has not changed, and its targets keep the keyboard's place
+        hear(&tree, "change", move |page, event| {
+            let picked: Option<usize> = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.get_attribute("value")?.parse().ok());
+            if let Some(i) = picked {
+                page.pick(i);
+                page.mark();
+                page.able();
+                page.light();
+                page.show(Some(pane));
             }
-            page.point(aimed);
+        });
+        hear(&tree, "dragstart", move |page, event| page.grab(pane, event.unchecked_ref()));
+        // a symbol that the pointer has only just come to may take the drop without a "dragover"
+        for passing in ["dragenter", "dragover", "dragleave"] {
+            hear(&tree, passing, move |page, event| {
+                let event: &DragEvent = event.unchecked_ref();
+                let aimed = page.aimed(pane, event);
+                // a browser takes a drop only where the page says so
+                if let (Some(_), Some(data)) = (aimed, event.data_transfer()) {
+                    event.prevent_default();
+                    data.set_drop_effect("move");
+                }
+                page.point(pane, aimed);
+            });
+        }
+        hear(&tree, "drop", move |page, event| {
+            let aimed = page.aimed(pane, event.unchecked_ref());
+            page.point(pane, None);
+            if let Some((at, side)) = aimed {
+                event.prevent_default();
+                page.drop_on(pane, at, side);
+            }
+        });
+        hear(&tree, "dragend", move |page, _| {
+            page.dragged.take();
+            page.point(pane, None);
         });
     }
-    hear(&tree, "drop", |page, event| {
-        let aimed = page.aimed(event.unchecked_ref());
-        page.point(None);
-        if let (Some((at, side)), Some(from)) = (aimed, page.dragged.take()) {
-            event.prevent_default();
-            page.drop_on(from, at, side);
-        }
-    });
-    hear(&tree, "dragend", |page, _| {
-        page.dragged.set(None);
-        page.point(None);
+    let checks = PAGE.with(|page| page.doc.get_element_by_id("checks").unwrap());
+    hear(&checks, "click", |page, event| {
+        let Some(i) = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.get_attribute("data-override")?.parse::<usize>().ok()) else { return };
+        let fields = set(&page.units.borrow()[i].1, "override", "1");
+        page.units.borrow_mut()[i].1 = fields;
+        page.pick(i);
+        page.draw();
+        page.show(None);
+        page.later();
     });
     on("copy-look", "click", |page| {
         *page.copied.borrow_mut() = Some(symbol::wear("", &page.units.borrow()[page.at.get()].1));
@@ -712,24 +750,29 @@ fn png(img: HtmlImageElement, k: f64, file: String, button: Element) {
     }
 }
 
-/// A unit's fields once it is attached to the unit named `to`, or to none.
-fn attached(fields: &str, to: &str) -> String {
+/// A unit's fields with one of them set to `value`.
+fn set(fields: &str, field: &str, value: &str) -> String {
     let fields = UrlSearchParams::new_with_str(fields).unwrap();
-    fields.set("attachedto", to);
+    fields.set(field, value);
     fields.to_string().into()
 }
 
+/// A unit's fields once it is attached to the unit named `to`, or to none.
+fn attached(fields: &str, to: &str) -> String {
+    set(fields, "attachedto", to)
+}
+
 /// A unit's fields read as `render` reads them: its own, else the look's. They are parsed when the first is asked for,
-/// as many a question about a large chart is answered by a few of its units.
-fn reader(fields: &str, look: &str) -> impl Fn(&str) -> String {
-    let saved = [fields, look].map(String::from);
-    let saved = LazyCell::new(move || saved.map(|fields| UrlSearchParams::new_with_str(&fields).ok()));
-    move |k: &str| saved.iter().flatten().find_map(|q| q.get(k)).unwrap_or_default()
+/// as many a question about a large chart is answered by a few of its units, and here, not by the browser: a large chart
+/// reads tens of thousands of them, and each trip to the browser takes longer than all else that is done with one.
+fn reader<'a>(own: &'a str, look: &'a [(String, String)]) -> impl Fn(&str) -> String + 'a {
+    let own = LazyCell::new(|| symbol::fields(own));
+    move |k: &str| own.iter().chain(look).find(|f| f.0 == k).map_or(String::new(), |f| f.1.clone())
 }
 
 /// Hands `with` the units as the renderer reads them, without the look.
 fn read<T>(units: &[(usize, String)], with: impl FnOnce(&[symbol::Unit]) -> T) -> T {
-    let gets: Vec<_> = units.iter().map(|u| reader(&u.1, "")).collect();
+    let gets: Vec<_> = units.iter().map(|u| reader(&u.1, &[])).collect();
     let list: Vec<symbol::Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
     with(&list)
 }
@@ -866,9 +909,8 @@ impl Page {
             picture: HtmlImageElement::new().unwrap(),
             units: RefCell::new(symbol::from_link(&link)),
             at: Cell::new(0),
-            drawn: RefCell::default(),
-            laid: RefCell::default(),
-            dragged: Cell::default(),
+            panes: RefCell::default(),
+            dragged: RefCell::default(),
             timer: Cell::new(0),
             save: Closure::new(|| PAGE.with(Page::save)),
             waiting: Cell::new(0),
@@ -938,87 +980,125 @@ impl Page {
         }
     }
 
+    /// The chart settings as `reader` takes them.
+    fn settings(&self) -> Vec<(String, String)> {
+        symbol::fields(&query(&self.look))
+    }
+
     /// Draws the chart in its view, and offers its units and its colours in the fields that take one.
     fn chart(&self) {
         self.win.clear_timeout_with_handle(self.waiting.replace(0));
         let units = self.units.borrow();
-        let saved: Vec<UrlSearchParams> = units.iter().map(|u| UrlSearchParams::new_with_str(&u.1).unwrap()).collect();
-        let look = UrlSearchParams::new_with_str(&query(&self.look)).unwrap();
-        let look = &look;
-        let gets: Vec<_> = saved.iter().map(|s| move |k: &str| s.get(k).or_else(|| look.get(k)).unwrap_or_default()).collect();
+        let look = self.settings();
+        let gets: Vec<_> = units.iter().map(|u| reader(&u.1, &look)).collect();
         let list: Vec<symbol::Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
         suggest(&self.doc, "colours", list.iter().flat_map(|u| symbol::worn(u.1)));
         suggest(&self.doc, "units", symbol::calls(&list).into_iter().enumerate().filter(|(i, _)| !symbol::embedded(&list, *i)).map(|(_, call)| call));
-        symbol::arrange(&list, |list, places| self.lay(list, places));
-        // what does not add up is listed under the chart, and a chart that adds up lists nothing
+        // what does not add up is listed under the chart, and a chart that adds up lists nothing; what a unit can be told
+        // to override is marked on the chart as well
         let problems = symbol::checks(&list);
+        let flagged: Vec<usize> = problems.iter().filter_map(|p| p.1).collect();
+        let view = reader("", &look)("view");
+        let both = view == symbol::VIEWS[1].0;
+        self.panes.borrow_mut().clear();
+        // a drag that is under way was of a symbol that is gone
+        self.dragged.take();
+        for view in [Some(view.as_str()), both.then_some(symbol::VIEWS[0].0)].into_iter().flatten() {
+            let gets: Vec<_> = list.iter().map(|u| move |k: &str| if k == "view" { view.to_string() } else { u.1(k) }).collect();
+            let list: Vec<symbol::Unit> = list.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
+            symbol::arrange(&list, |list, places| self.lay(list, places, &flagged));
+        }
+        self.doc.get_element_by_id("sheets").unwrap().toggle_attribute_with_force("data-both", both).unwrap();
+        if !both {
+            self.doc.get_element_by_id(TREES[1].0).unwrap().set_inner_html("");
+        }
+        self.light();
         let heading = format!("<p>{} {} to check</p>", problems.len(), if problems.len() == 1 { "issue" } else { "issues" });
-        let problems: String = problems.iter().map(|p| format!("<li>{}</li>", symbol::esc(p))).collect();
+        let button = |i: usize| format!(" <button type=\"button\" data-override=\"{i}\">Override</button>");
+        let problems: String = problems.iter().map(|p| format!("<li>{}{}</li>", symbol::esc(&p.0), p.1.map(button).unwrap_or_default())).collect();
         self.doc.get_element_by_id("checks").unwrap().set_inner_html(&if problems.is_empty() { String::new() } else { format!("{heading}<ul>{problems}</ul>") });
         self.able();
     }
 
-    /// Lays out the symbols of the chart's view, the places given being those of the units each stands for in
-    /// the chart as it is kept, with a target over each to pick the first of them by. The downloads follow a
-    /// moment after the last change: a large chart's files are too much to write afresh at every keystroke.
-    fn lay(&self, list: &[symbol::Unit], places: &[Vec<usize>]) {
+    /// Lays out the symbols of one of the chart's views, the places given being those of the units each stands for in
+    /// the chart as it is kept, with a target over each to pick the first of them by, and marks those that stand for a
+    /// unit that is `flagged`. The downloads follow a moment after the last change: a large chart's files are too much
+    /// to write afresh at every keystroke.
+    fn lay(&self, list: &[symbol::Unit], places: &[Vec<usize>], flagged: &[usize]) {
         let (svg, [w, h], boxes) = symbol::chart(list);
+        let mut panes = self.panes.borrow_mut();
+        let (id, group) = TREES[panes.len()];
         // The targets lie behind the picture, which lets a click through to them, so the one picked shows behind its mark.
         // They are read out in the chart's order, each with its level, or an individual with its unit: the picture says no
         // more, and is skipped. A symbol that stands for several units says how many, and is lit while the form edits one it hides.
-        let (mut html, mut laid) = (String::new(), vec![]);
+        let (mut html, mut symbols) = (String::new(), vec![]);
         for (i, b) in boxes.iter().enumerate() {
             let mut units = places[i][..list[i].1("alike").parse().unwrap_or(1)].to_vec();
             units.sort();
-            laid.push((list[i].0, Laid { rect: *b, individual: symbol::embedded(list, i), units }));
-            let (at, more) = (self.at.get(), list[i].1("units").parse::<usize>().ok().filter(|n| *n > 1).map_or(String::new(), |n| format!("{n} units")));
+            symbols.push((list[i].0, Laid { rect: *b, individual: symbol::embedded(list, i), units }));
+            let more = list[i].1("units").parse::<usize>().ok().filter(|n| *n > 1).map_or(String::new(), |n| format!("{n} units"));
+            let flag = places[i].iter().any(|at| flagged.contains(at));
             let place = match symbol::over(list, i).filter(|_| symbol::embedded(list, i)) {
                 Some(unit) => format!("individual in {}", Some(list[unit].1("name")).filter(|name| !name.trim().is_empty()).unwrap_or_else(|| called(list[unit].1))),
                 None => format!("level {}", list[i].0 + 1),
             };
             let _ = write!(
                 html,
-                "<label draggable=\"true\" style=\"left:{}%;top:{}%;width:{}%;height:{}%\"{}{}><input type=\"radio\" name=\"unit\" value=\"{}\" aria-label=\"{}, {}{}\"{}></label>",
+                "<label draggable=\"true\" style=\"left:{}%;top:{}%;width:{}%;height:{}%\"{}{}><input type=\"radio\" name=\"{group}\" value=\"{}\" aria-label=\"{}, {}{}{}\"></label>",
                 b[0] / w * 100.0,
                 b[1] / h * 100.0,
                 b[2] / w * 100.0,
                 b[3] / h * 100.0,
                 if more.is_empty() { String::new() } else { format!(" data-units=\"{more}\"") },
-                if places[i][1..].contains(&at) { " class=\"holds\"" } else { "" },
+                if flag { " data-flag" } else { "" },
                 places[i][0],
                 symbol::esc(&symbol::describe(list[i].1)),
                 symbol::esc(&place),
                 if more.is_empty() { String::new() } else { format!(", {more}") },
-                if places[i][0] == at { " checked" } else { "" }
+                if flag { ", check total" } else { "" }
             );
         }
-        let tree = self.doc.get_element_by_id("tree").unwrap();
+        let tree = self.doc.get_element_by_id(id).unwrap();
         tree.set_inner_html(&(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)));
         // the stylesheet sizes the chart on the page, from its width at half size and its shape
         tree.set_attribute("style", &format!("--half:{}px;--ratio:{};background:{}", w / 2.0, w / h, symbol::paper(list[0].1))).unwrap();
-        *self.drawn.borrow_mut() = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(list)));
-        // a drag that is under way was of a symbol that is gone
-        *self.laid.borrow_mut() = (w, laid);
-        self.dragged.set(None);
+        let (svg, name) = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(list)));
+        panes.push(Pane { tree, deployed: list[0].1("view") == symbol::VIEWS[0].0, svg, name, width: w, symbols, places: places.to_vec() });
     }
 
-    /// Starts to drag the symbol whose target `event` comes from, and picks its unit. What follows the pointer is the
-    /// chart's own picture, cut to that symbol.
-    fn grab(&self, event: &DragEvent) {
+    /// Lights the picked unit on every chart shown: its symbol, or the one that it is hidden under.
+    fn light(&self) {
+        for pane in self.panes.borrow().iter() {
+            let targets = pane.tree.children();
+            for (i, units) in pane.places.iter().enumerate() {
+                let label = targets.item(i as u32).unwrap();
+                let input: web_sys::HtmlInputElement = label.first_element_child().unwrap().unchecked_into();
+                input.set_checked(units[0] == self.at.get());
+                label.toggle_attribute_with_force("data-holds", units[1..].contains(&self.at.get())).unwrap();
+            }
+        }
+    }
+
+    /// Starts to drag the symbol whose target on chart `pane` `event` comes from, and picks its unit. What follows the
+    /// pointer is that chart's own picture, cut to that symbol.
+    fn grab(&self, pane: usize, event: &DragEvent) {
         let label = event.target().and_then(|t| t.dyn_into::<Element>().ok());
         let input = label.as_ref().and_then(|label| label.first_element_child()?.dyn_into::<HtmlElement>().ok());
         let (Some(label), Some(input), Some(data)) = (label, input, event.data_transfer()) else { return };
         let unit = input.get_attribute("value").and_then(|v| v.parse().ok()).unwrap_or(usize::MAX);
-        let symbol = self.laid.borrow().1.iter().map(|(_, symbol)| (symbol.units.contains(&unit), symbol.rect)).enumerate().find(|(_, s)| s.0);
-        let Some((from, (_, [x, y, w, h]))) = symbol else { return };
+        let symbol = self.panes.borrow().get(pane).and_then(|pane| {
+            let symbol = pane.symbols.iter().find(|(_, symbol)| symbol.units.contains(&unit))?;
+            Some((symbol.1.units.clone(), symbol.1.rect, pane.svg.clone()))
+        });
+        let Some((units, [x, y, w, h], picture)) = symbol else { return };
         // not the label: Firefox takes no click on one that is far from where the button went down
         input.click();
-        self.dragged.set(Some(from));
+        *self.dragged.borrow_mut() = units;
         data.set_effect_allowed("move");
         // Firefox starts no drag that carries nothing; no text field takes a type of the page's own
         let _ = data.set_data("application/x-unit", "unit");
         let (ghost, own) = (self.doc.get_element_by_id("ghost").unwrap(), label.get_bounding_client_rect());
-        ghost.set_inner_html(&self.drawn.borrow().0);
+        ghost.set_inner_html(&picture);
         let svg = ghost.first_element_child().unwrap();
         // the boxes are measured from the picture's corner, which is not where its own measure starts
         let corner: Vec<f64> = svg.get_attribute("viewBox").unwrap().split(' ').map(|v| v.parse().unwrap()).collect();
@@ -1028,34 +1108,36 @@ impl Page {
         data.set_drag_image(&ghost, event.client_x() - own.left() as i32, event.client_y() - own.top() as i32);
     }
 
-    /// Where the dragged symbol would go if it were dropped at `event`: see `symbol::aim`. On the deployment chart units
-    /// are only attached to one another.
-    fn aimed(&self, event: &DragEvent) -> Option<(usize, &'static str)> {
-        let (from, laid, all) = (self.dragged.get()?, self.laid.borrow(), self.doc.get_element_by_id("tree")?.get_bounding_client_rect());
-        let scale = laid.0 / all.width();
-        symbol::aim(&laid.1, from, ((f64::from(event.client_x()) - all.left()) * scale, (f64::from(event.client_y()) - all.top()) * scale), self.deployed())
+    /// Where the dragged units would go if they were dropped at `event` on chart `pane`, which need not be the chart they
+    /// were dragged on: see `symbol::aim`. On the deployment chart units are only attached to one another, and an individual
+    /// only goes into a unit, also where the chart hides it.
+    fn aimed(&self, pane: usize, event: &DragEvent) -> Option<(usize, &'static str)> {
+        let (moved, panes) = (self.dragged.borrow(), self.panes.borrow());
+        let (first, pane) = (moved.first()?, panes.get(pane)?);
+        let individual = panes.iter().flat_map(|pane| &pane.symbols).any(|(_, symbol)| symbol.individual && symbol.units.contains(first));
+        let all = pane.tree.get_bounding_client_rect();
+        let scale = pane.width / all.width();
+        symbol::aim(&pane.symbols, &moved, ((f64::from(event.client_x()) - all.left()) * scale, (f64::from(event.client_y()) - all.top()) * scale), pane.deployed || individual)
     }
 
-    /// Shows where the dragged symbol would go, for the stylesheet to draw.
-    fn point(&self, aimed: Option<(usize, &str)>) {
-        if let Some(was) = self.doc.query_selector("#tree [data-drop]").unwrap() {
+    /// Shows where the dragged units would go on chart `pane`, for the stylesheet to draw.
+    fn point(&self, pane: usize, aimed: Option<(usize, &str)>) {
+        if let Some(was) = self.doc.query_selector("[data-drop]").unwrap() {
             was.remove_attribute("data-drop").unwrap();
         }
         if let Some((at, side)) = aimed {
-            self.doc.get_element_by_id("tree").unwrap().children().item(at as u32).unwrap().set_attribute("data-drop", side).unwrap();
+            self.panes.borrow()[pane].tree.children().item(at as u32).unwrap().set_attribute("data-drop", side).unwrap();
         }
     }
 
-    /// Whether the chart is drawn as deployed.
-    fn deployed(&self) -> bool {
-        reader("", &query(&self.look))("view") == symbol::VIEWS[0].0
-    }
-
-    /// Moves the units that symbol `from` stands for to where they were dropped: under symbol `at`, or on a side of it. On
+    /// Moves the dragged units to where they were dropped on chart `pane`: under its symbol `at`, or on a side of it. On
     /// the deployment chart they are attached there.
-    fn drop_on(&self, from: usize, at: usize, side: &str) {
-        let [moved, to] = [from, at].map(|i| self.laid.borrow().1[i].1.units.clone());
-        if !self.deployed() {
+    fn drop_on(&self, pane: usize, at: usize, side: &str) {
+        let (moved, (to, deployed)) = (self.dragged.take(), {
+            let pane = &self.panes.borrow()[pane];
+            (pane.symbols[at].1.units.clone(), pane.deployed)
+        });
+        if !deployed {
             let spots = symbol::spots(&self.units.borrow(), &moved, &to, side);
             return self.assign(&spots);
         }
@@ -1071,7 +1153,7 @@ impl Page {
         }
         self.pick(moved[0]);
         self.draw();
-        self.show();
+        self.show(None);
         self.later();
     }
 
@@ -1109,7 +1191,7 @@ impl Page {
 
     /// Marks each of the chart's buttons that would do nothing for the picked unit: it is dimmed, and a
     /// screen reader calls it unavailable. It still takes the keyboard, so nobody's place is lost. Lists the
-    /// units that the picked one can be moved under as well.
+    /// units that the picked one can be moved under as well, and says what its strength comes to.
     fn able(&self) {
         let (units, at, past) = (self.units.borrow(), self.at.get(), self.past.borrow());
         let others = [("paste-look", self.copied.borrow().is_none()), ("dress-under", branch(&units, at) == at + 1), ("undo", past.1 == 0), ("redo", past.1 + 1 >= past.0.len())];
@@ -1117,7 +1199,12 @@ impl Page {
             self.doc.get_element_by_id(what).unwrap().set_attribute("aria-disabled", if idle { "true" } else { "false" }).unwrap();
         }
         // each is set in by its level; the list is left alone while it stays the same, as a browser may be showing it
-        let (up, own, look) = (symbol::over(&units, at), at..branch(&units, at), query(&self.look));
+        let (up, own, look) = (symbol::over(&units, at), at..branch(&units, at), self.settings());
+        // what its figures come to, under the field for its strength, and what in them does not match, beside its override
+        let gets: Vec<_> = units[own.clone()].iter().map(|u| reader(&u.1, &look)).collect();
+        let (hint, odd) = symbol::figures(&units[own.clone()].iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<symbol::Unit>>());
+        self.doc.get_element_by_id("hint-count").unwrap().set_text_content(Some(if hint.is_empty() { "Leave blank on a formation to total its subordinate units." } else { &hint }));
+        self.doc.get_element_by_id("mismatch").unwrap().set_inner_html(&odd.iter().map(|what| format!("<p>{}.</p>", symbol::esc(what))).collect::<String>());
         // what each is called, and which are individuals, as no unit goes under one: read only if there are others to offer
         let others = LazyCell::new(|| read(&units, |list| (symbol::calls(list), (0..list.len()).map(|i| symbol::embedded(list, i)).collect::<Vec<_>>())));
         let option = |i: usize| {
@@ -1151,7 +1238,7 @@ impl Page {
         *self.units.borrow_mut() = units;
         self.pick(at);
         self.draw();
-        self.show();
+        self.show(None);
         self.later();
     }
 
@@ -1186,16 +1273,18 @@ impl Page {
         self.later();
     }
 
-    /// Brings the picked unit into sight when the chart is wider or taller than the sheet it lies on.
-    /// Only the sheet is moved, never the page.
-    fn show(&self) {
-        let (Ok(Some(unit)), Ok(Some(sheet))) = (self.doc.query_selector("#tree :is(:checked, .holds)"), self.doc.query_selector(".sheet")) else { return };
-        let (u, s) = (unit.get_bounding_client_rect(), sheet.get_bounding_client_rect());
-        if u.left() < s.left() || u.right() > s.right() {
-            sheet.set_scroll_left(sheet.scroll_left() + ((u.left() + u.right() - s.left() - s.right()) / 2.0) as i32);
-        }
-        if u.top() < s.top() || u.bottom() > s.bottom() {
-            sheet.set_scroll_top(sheet.scroll_top() + ((u.top() + u.bottom() - s.top() - s.bottom()) / 2.0) as i32);
+    /// Brings the picked unit into sight on every chart that is wider or taller than the sheet it lies on, but for the
+    /// one that it was picked on. Only the sheet is moved, never the page.
+    fn show(&self, but: Option<usize>) {
+        for (_, pane) in self.panes.borrow().iter().enumerate().filter(|(i, _)| Some(*i) != but) {
+            let (Ok(Some(unit)), Some(sheet)) = (pane.tree.query_selector(":is(:checked, [data-holds])"), pane.tree.parent_element()) else { continue };
+            let (u, s) = (unit.get_bounding_client_rect(), sheet.get_bounding_client_rect());
+            if u.left() < s.left() || u.right() > s.right() {
+                sheet.set_scroll_left(sheet.scroll_left() + ((u.left() + u.right() - s.left() - s.right()) / 2.0) as i32);
+            }
+            if u.top() < s.top() || u.bottom() > s.bottom() {
+                sheet.set_scroll_top(sheet.scroll_top() + ((u.top() + u.bottom() - s.top() - s.bottom()) / 2.0) as i32);
+            }
         }
     }
 
@@ -1222,14 +1311,19 @@ impl Page {
                 let _ = write!(limits, "--{limit}:{px}px;");
             }
         }
-        self.doc.query_selector(".sheet").unwrap().unwrap().set_attribute("style", &limits).unwrap();
+        self.doc.get_element_by_id("sheets").unwrap().set_attribute("style", &limits).unwrap();
     }
 
-    /// Points the chart's download links at the chart as last drawn.
+    /// Points the chart's download links at the chart as last drawn, both views in one picture where both are shown.
     fn keep(&self) {
-        let drawn = self.drawn.borrow();
-        self.export(1, &drawn.0, &drawn.1);
-        self.offer("chart-json", &self.json(&self.units.borrow()), &drawn.1);
+        let (units, panes) = (self.units.borrow(), self.panes.borrow());
+        if let [first, ..] = &panes[..] {
+            let look = self.settings();
+            let top = reader(&units[0].1, &look);
+            let both = panes.get(1).map(|second| symbol::dress(&symbol::pair([&first.svg, &second.svg], &top), &top));
+            self.export(1, both.as_ref().unwrap_or(&first.svg), &first.name);
+            self.offer("chart-json", &self.json(&units), &first.name);
+        }
         self.offer_unit();
     }
 
@@ -1430,7 +1524,8 @@ impl Page {
                 self.say("Browser storage is full. Your saved drawings will be lost when this page closes.");
             }
         }
-        let look = reader("", &query(&self.look));
+        let look = self.settings();
+        let look = reader("", &look);
         let mut html = String::new();
         for (i, mark) in marks.iter().enumerate() {
             let get = |k: &str| if k == "emblem" { mark.clone() } else { look(k) };
@@ -1471,7 +1566,7 @@ impl Page {
     /// Points Save unit JSON at the picked unit and all under it, a chart's file of its own.
     fn offer_unit(&self) {
         let (units, at) = (self.units.borrow(), self.at.get());
-        let name = symbol::slug(&symbol::describe(&reader(&units[at].1, &query(&self.look))));
+        let name = symbol::slug(&symbol::describe(&reader(&units[at].1, &self.settings())));
         self.offer("unit-json", &self.json(&units[at..branch(&units, at)]), &name);
     }
 
@@ -1575,7 +1670,7 @@ impl Page {
             self.pick(i);
         }
         self.draw();
-        self.show();
+        self.show(None);
         self.later();
     }
 
@@ -1646,7 +1741,7 @@ impl Page {
                 self.say("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
             }
         }
-        let look = query(&self.look);
+        let look = self.settings();
         let mut html = String::new();
         for (i, file) in kept.iter().enumerate() {
             let get = |key: &str| Reflect::get(&file, &key.into()).unwrap_or_default();
@@ -1654,7 +1749,8 @@ impl Page {
             if (get("mode") == "40k") != self.grim || !unit.is_object() {
                 continue;
             }
-            let get = reader(&fields(&unit, &self.form), &look);
+            let unit = fields(&unit, &self.form);
+            let get = reader(&unit, &look);
             let svg = symbol::render(&get).replacen("<svg ", &format!("<svg aria-hidden=\"true\" style=\"background:{}\" ", symbol::paper(&get)), 1);
             // the card's caption is short, the buttons read out the whole description, and the pointer finds it in the title
             let (name, caption) = (symbol::esc(&symbol::describe(&get)), symbol::esc(&called(&get)));
@@ -1721,7 +1817,7 @@ impl Page {
         self.pick(at);
         self.draw();
         self.shelve(false);
-        self.show();
+        self.show(None);
         self.address(&self.now());
     }
 
