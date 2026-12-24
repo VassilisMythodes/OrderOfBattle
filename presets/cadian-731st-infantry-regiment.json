@@ -1,0 +1,70 @@
+{
+  "mode": "40k",
+  "look": { "style": "munitorum", "title": "Cadian 731st Infantry Regiment", "footer": "Cadia stands" },
+  "unit": {
+    "folk": "guard", "icon": "infantry", "size": "regiment", "status": "bloodied", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+    "name": "Cadian 731st", "commander": "Colonel Ressa Varn", "wargear": "Lasguns, Chimeras", "notes": "Awaiting replacements", "hqcount": "2",
+    "subordinates": [
+      { "folk": "guard", "icon": "infantry", "size": "regiment", "command": true, "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+        "name": "Regimental HQ", "commander": "Maj. Delle", "wargear": "Vox-casters, auspex", "notes": "Second-in-command", "hqcount": "5",
+        "subordinates": [
+          { "folk": "guard", "icon": "personnel", "size": "team", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Personnel", "commander": "Capt. Harl", "wargear": "Muster rolls", "count": "4" },
+          { "folk": "guard", "icon": "intelligence", "size": "team", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Intelligence", "commander": "Capt. Imra", "wargear": "Auspex, maps", "count": "6" },
+          { "folk": "guard", "icon": "logistics", "size": "team", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Logistics", "commander": "Capt. Sorn", "wargear": "Data-slates", "notes": "Fuel short", "count": "5" },
+          { "folk": "guard", "icon": "signals", "size": "platoon", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Signals Platoon", "commander": "Lt. Aske", "wargear": "Vox-casters", "count": "28" },
+          { "folk": "guard", "icon": "medical", "size": "platoon", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Medicae Platoon", "commander": "Lt. Wenn", "wargear": "Medi-packs", "count": "30" },
+          { "folk": "prefectus", "icon": "commissar", "size": "team", "relation": "attached",
+            "name": "Commissars", "throng": "Officio Prefectus", "commander": "Commissar Hale", "wargear": "Bolt pistols", "count": "3" }
+        ] },
+      { "folk": "guard", "icon": "infantry", "size": "battalion", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+        "name": "1st Battalion", "commander": "Maj. Teague", "wargear": "Lasguns", "notes": "Holding the trench line", "hqcount": "5",
+        "subordinates": [
+          { "folk": "guard", "icon": "infantry", "size": "company", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "1st Company", "commander": "Capt. Ambry", "wargear": "Lasguns", "count": "158",
+            "subordinates": [
+              { "folk": "guard", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+                "name": "Sgt. Brand", "notes": "Colour sergeant" }
+            ] },
+          { "folk": "guard", "icon": "infantry", "size": "company", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "2nd Company", "commander": "Capt. Voss", "wargear": "Lasguns", "count": "149" },
+          { "folk": "guard", "icon": "infantry", "size": "company", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "3rd Company", "commander": "Capt. Moss", "wargear": "Lasguns", "notes": "Battalion reserve", "count": "161" },
+          { "folk": "guard", "icon": "heavyweapons", "mod1": "heavy", "size": "company", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Weapons Company", "commander": "Capt. Odo", "wargear": "Autocannons", "count": "94" }
+        ] },
+      { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "battalion", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+        "name": "2nd Battalion", "commander": "Maj. Lusk", "wargear": "28 Chimeras, 6 Sentinels", "hqcount": "5", "hqkit": "1 Chimera",
+        "subordinates": [
+          { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "4th Company", "commander": "Capt. Iro", "wargear": "16 Chimeras", "count": "155" },
+          { "folk": "guard", "icon": "mechinf", "mod2": "tracked", "size": "company", "status": "bloodied", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "5th Company", "commander": "Capt. Iro", "wargear": "11 Chimeras", "notes": "Also commands 4th Company", "count": "102" },
+          { "folk": "guard", "icon": "sentinel", "size": "platoon", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Sentinel Squadron", "commander": "Lt. Marr", "wargear": "6 Sentinels", "notes": "Screening the flank", "count": "6" }
+        ] },
+      { "folk": "guard", "icon": "heavyweapons", "size": "battalion", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+        "name": "Support Battalion", "commander": "Maj. Rook", "wargear": "Mortars, lascannons", "hqcount": "6",
+        "subordinates": [
+          { "folk": "guard", "icon": "mortar", "size": "company", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Mortar Battery", "commander": "Capt. Galt", "wargear": "12 Mortars", "count": "60" },
+          { "folk": "guard", "icon": "antitank", "mod1": "antiarmour", "size": "company", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Anti-tank Company", "commander": "Capt. Voll", "wargear": "Lascannons", "count": "80" },
+          { "folk": "guard", "icon": "engineer", "size": "platoon", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+            "name": "Engineer Platoon", "commander": "Lt. Brede", "wargear": "Demolition charges", "notes": "Laying mines", "count": "45" },
+          { "folk": "auxilla", "icon": "sniper", "mod1": "longlas", "size": "section", "relation": "attached",
+            "name": "Ratlings", "throng": "Militarum Auxilla", "commander": "Sgt. Pim", "wargear": "Long-las", "count": "20" }
+        ] },
+      { "folk": "guard", "icon": "maintenance", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#a9b98a", "colourname": "Cadian 731st",
+        "name": "Repair Company", "commander": "Capt. Orl", "wargear": "3 Atlas", "count": "64",
+        "subordinates": [
+          { "folk": "mechanicus", "icon": "enginseer", "size": "team", "relation": "support",
+            "name": "Tech-priests", "throng": "Forge Ferrox", "commander": "Enginseer Tyl", "wargear": "Servo-arms", "count": "4" }
+        ] }
+    ]
+  }
+}

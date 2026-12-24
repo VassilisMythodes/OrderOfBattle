@@ -1,0 +1,22 @@
+{
+  "mode": "fantasy",
+  "look": { "style": "plain", "border": "rule", "crest": "own", "crestown": "M18,0 L36,20 L50,16 L64,20 L82,0 L86,32 L100,54 L86,56 L90,72 L74,72 L64,92 L50,100 L36,92 L26,72 L10,72 L14,56 L0,54 L14,32 Z M26,42 L42,50 L40,56 L29,52 Z M74,42 L58,50 L60,56 L71,52 Z M42,78 L58,78 L50,88 Z", "title": "3rd Middenland Halberdiers", "sizenames": "troop=Detachment" },
+  "unit": {
+    "folk": "manling", "icon": "halberdiers", "size": "regiment", "fill": "custom", "colour": "#6ea0d8", "livery": "perpale", "colour2": "#f7f7f2", "colourname": "Middenland",
+    "name": "3rd Middenland", "commander": "Captain Ulrich Brandt", "hqcount": "4",
+    "subordinates": [
+      { "folk": "manling", "icon": "halberdiers", "size": "company", "fill": "custom", "colour": "#6ea0d8", "livery": "perpale", "colour2": "#f7f7f2", "colourname": "Middenland",
+        "name": "1st Company", "commander": "Sgt. Dieter Vogt", "count": "80",
+        "subordinates": [
+          { "folk": "manling", "icon": "priest", "relation": "embedded", "fill": "custom", "colour": "#f7f7f2",
+            "name": "Lothar Eisen", "notes": "Priest of Ulric" }
+        ] },
+      { "folk": "manling", "icon": "halberdiers", "size": "company", "fill": "custom", "colour": "#6ea0d8", "livery": "perpale", "colour2": "#f7f7f2", "colourname": "Middenland",
+        "name": "2nd Company", "commander": "Sgt. Konrad Beck", "count": "80" },
+      { "folk": "manling", "icon": "swordsmen", "size": "troop", "fill": "custom", "colour": "#6ea0d8", "livery": "perpale", "colour2": "#f7f7f2", "colourname": "Middenland",
+        "name": "Swordsmen", "commander": "Sgt. Jurgen Haas", "count": "40" },
+      { "folk": "manling", "icon": "bows", "size": "troop", "fill": "custom", "colour": "#6ea0d8", "livery": "perpale", "colour2": "#f7f7f2", "colourname": "Middenland",
+        "name": "Archers", "commander": "Sgt. Emil Roth", "count": "40" }
+    ]
+  }
+}

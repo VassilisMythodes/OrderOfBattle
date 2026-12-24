@@ -3,17 +3,12 @@
 
 /// (mode, as `symbol::choices` names it; the chart's name; the chart as a JSON file)
 pub const PRESETS: &[(&str, &str, &str)] = &[
-    ("", "The Throng of Duragrim Hold", include_str!("../presets/the-throng-of-duragrim-hold.json")),
-    ("", "The Horde at the Black Ford", include_str!("../presets/the-horde-at-the-black-ford.json")),
-    ("", "The Alliance of the West", include_str!("../presets/the-alliance-of-the-west.json")),
-    ("", "The Muster of Emberdeep", include_str!("../presets/the-muster-of-emberdeep.json")),
-    ("40k", "Cadian 412th Regiment", include_str!("../presets/cadian-412th-regiment.json")),
-    ("40k", "Siege of the Hadron Bastion", include_str!("../presets/siege-of-the-hadron-bastion.json")),
-    ("40k", "XIV Armoured Regiment", include_str!("../presets/xiv-armoured-regiment.json")),
-    ("40k", "Task Force Sable", include_str!("../presets/task-force-sable.json")),
-    ("40k", "Cinder Wardens Chapter", include_str!("../presets/cinder-wardens-chapter.json")),
-    ("40k", "Halvardine 61st Rifles", include_str!("../presets/halvardine-61st-rifles.json")),
-    ("40k", "Relief of Corvane Hive", include_str!("../presets/relief-of-corvane-hive.json")),
+    ("", "3rd Middenland Halberdiers", include_str!("../presets/3rd-middenland-halberdiers.json")),
+    ("", "Karaz-a-Karak and Karak Kadrin", include_str!("../presets/karaz-a-karak-and-karak-kadrin.json")),
+    ("", "Grand Alliance", include_str!("../presets/grand-alliance.json")),
+    ("40k", "Ultramarines 1st Demi-Company", include_str!("../presets/ultramarines-1st-demi-company.json")),
+    ("40k", "Cadian 731st Infantry Regiment", include_str!("../presets/cadian-731st-infantry-regiment.json")),
+    ("40k", "Army Group Meridian", include_str!("../presets/army-group-meridian.json")),
 ];
 
 #[cfg(test)]
