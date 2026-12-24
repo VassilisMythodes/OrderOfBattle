@@ -1573,7 +1573,8 @@ pub fn shift(hosts: &[Option<usize>], gone: std::ops::Range<usize>, new: usize) 
 /// What the `attachedto` field of each unit says to name the one it has among `hosts`: what `calls` calls that one or, if
 /// that names another unit too, its designation with those of as many units above it as it takes. Where a copy of the unit
 /// shares them all, the first of these that names it before any other, as `hosts` reads it. Blank if it has none. One that is
-/// now an individual can't be attached to: the first of these that names no unit is written, and `checks` lists it.
+/// now an individual can't be attached to: the first of these that names no unit is written, and `checks` lists it. Where each
+/// names another unit, it is the longest, which the fewest share.
 pub fn addresses(units: &[Unit], hosts: &[Option<usize>]) -> Vec<String> {
     let (designations, calls) = (designations(units), calls(units));
     let address = |i: usize| {
@@ -1590,7 +1591,7 @@ pub fn addresses(units: &[Unit], hosts: &[Option<usize>]) -> Vec<String> {
                 first.get_or_insert(to);
             }
         }
-        first.unwrap_or_else(|| calls[host].clone())
+        first.unwrap_or_else(|| if embedded(units, host) { above.join(", ") } else { calls[host].clone() })
     };
     (0..units.len()).map(address).collect()
 }
@@ -4282,9 +4283,14 @@ mod tests {
         assert_eq!(written, ["", "", "", "Kell, 1st Regt", "", ""]);
         left[3].1 = "name=Mortars&attachedto=Kell, 1st Regt";
         assert_eq!(list("", &left, hosts), [None; 6]);
+        // where another division has a unit of the same name in a regiment of the same name, each text names one or the other:
+        // the longest is written
+        let copied = [&left[..], &[kell[0], kell[1], kell[6]]].concat();
+        let to = |tree: &[(usize, &str)]| list("", tree, |units| addresses(units, &[None, None, None, Some(2)])).swap_remove(3);
+        assert_eq!(to(&copied), "Kell, 1st Regt, Div");
         // and no unit above it where it needs none: they may be renamed before it is a unit again, and has its mortars back
         left[5].1 = "name=Voss";
-        assert_eq!(list("", &left, |units| addresses(units, &[None, None, None, Some(2), None, None]))[3], "Kell");
+        assert_eq!(to(&left), "Kell");
     }
 
     /// On the deployment chart a unit is attached to the unit it is dropped on, by a name that means no other, each of a
