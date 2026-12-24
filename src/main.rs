@@ -323,9 +323,12 @@ fn main() {
         if typing || key.alt_key() || !(key.ctrl_key() || key.meta_key()) {
             return;
         }
-        let back = match key.key().to_lowercase().as_str() {
-            "z" => !key.shift_key(),
-            "y" => false,
+        // a Greek or a Cyrillic layout has a letter of another script on the key: there, its place on the keyboard counts
+        let back = match (key.key().to_lowercase().as_str(), key.code().as_str()) {
+            ("z", _) => !key.shift_key(),
+            ("y", _) => false,
+            (letter, "KeyZ") if !letter.is_ascii() => !key.shift_key(),
+            (letter, "KeyY") if !letter.is_ascii() => false,
             _ => return,
         };
         key.prevent_default();
