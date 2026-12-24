@@ -4257,22 +4257,26 @@ mod tests {
         assert_eq!(columns.len(), 3, "twelve staff cells against a stack of two stand in three columns: {columns:?}");
         // the key keeps every mark where it was, inside the chart's width, and none of its words or rules lies on a mark
         let (keyed, size_k, boxes_k, _) = grim_chart(&format!("{look}&legend=1"), &tree);
-        let vb_k = viewbox(&keyed);
         assert!(size_k[0] == size[0] && size_k[1] > size[1], "{size:?} {size_k:?}");
         assert!(boxes.iter().zip(&boxes_k).all(|(a, b)| (0..4).all(|k| (a[k] - b[k]).abs() < 0.02)));
-        let at = keyed.match_indices("<g transform=\"translate(").nth(boxes.len()).unwrap().0;
-        let (kx, ky) = keyed[at + 24..].split(')').next().unwrap().split_once(',').map(|(x, y)| (x.parse::<f64>().unwrap(), y.parse::<f64>().unwrap())).unwrap();
-        let mut words = keyed[at..].to_string();
-        while let Some(start) = words[1..].find("<g ").map(|s| s + 1) {
-            let stop = words[start..].find("</g>").unwrap() + start + 4;
-            words.replace_range(start..stop, "");
-        }
-        let marks: Vec<[f64; 4]> = boxes_k.iter().map(|b| [b[0] + vb_k[0], b[1] + vb_k[1], b[0] + b[2] + vb_k[0], b[1] + b[3] + vb_k[1]]).collect();
-        let drawn: Vec<(f64, f64)> = paths(&words).into_iter().flat_map(|p| p.1).flat_map(|s| s.0).collect();
-        assert!(drawn.len() > 100, "the key has words and rules");
-        for (x, y) in drawn.into_iter().map(|(x, y)| (x + kx, y + ky)) {
-            assert!(x > vb_k[0] && y > vb_k[1] && x < vb_k[0] + vb_k[2] && y < vb_k[1] + vb_k[3], "({x}, {y}) is outside the picture");
-            assert!(!marks.iter().any(|m| x > m[0] && x < m[2] && y > m[1] && y < m[3]), "({x}, {y}) of the key lies on a mark");
+        // and so it is with the key of a single unit, which is wider than the unit
+        let alone = grim_chart(&format!("{look}&legend=1"), &tree[..1]);
+        for (keyed, boxes) in [(&keyed, &boxes_k), (&alone.0, &alone.2)] {
+            let vb = viewbox(keyed);
+            let at = keyed.match_indices("<g transform=\"translate(").nth(boxes.len()).unwrap().0;
+            let (kx, ky) = keyed[at + 24..].split(')').next().unwrap().split_once(',').map(|(x, y)| (x.parse::<f64>().unwrap(), y.parse::<f64>().unwrap())).unwrap();
+            let mut words = keyed[at..].to_string();
+            while let Some(start) = words[1..].find("<g ").map(|s| s + 1) {
+                let stop = words[start..].find("</g>").unwrap() + start + 4;
+                words.replace_range(start..stop, "");
+            }
+            let marks: Vec<[f64; 4]> = boxes.iter().map(|b| [b[0] + vb[0], b[1] + vb[1], b[0] + b[2] + vb[0], b[1] + b[3] + vb[1]]).collect();
+            let drawn: Vec<(f64, f64)> = paths(&words).into_iter().flat_map(|p| p.1).flat_map(|s| s.0).collect();
+            assert!(drawn.len() > 100, "the key has words and rules");
+            for (x, y) in drawn.into_iter().map(|(x, y)| (x + kx, y + ky)) {
+                assert!(x > vb[0] && y > vb[1] && x < vb[0] + vb[2] && y < vb[1] + vb[3], "({x}, {y}) is outside the picture");
+                assert!(!marks.iter().any(|m| x > m[0] && x < m[2] && y > m[1] && y < m[3]), "({x}, {y}) of the key lies on a mark");
+            }
         }
         // it stands where it leaves the chart least tall: under the right, the short side, or wider than all, under the middle
         let taken = [[0.0, 0.0, 100.0, 1000.0], [400.0, 0.0, 100.0, 200.0]];
