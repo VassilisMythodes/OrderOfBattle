@@ -1850,10 +1850,10 @@ fn add(kit: &mut Vec<(String, String, u64)>, more: &[(String, String, u64)]) {
     }
 }
 
-/// Equipment in words again: "15 Leman Russ, 3 Vanquisher", ended with "and more" past `MAX_KINDS` kinds.
-fn listed(kit: &[(String, String, u64)]) -> String {
-    let more = (kit.len() > MAX_KINDS).then(|| "and more".to_string());
-    kit.iter().take(MAX_KINDS).map(|k| format!("{} {}", thousands(k.2), k.1)).chain(more).collect::<Vec<_>>().join(", ")
+/// Equipment in words again: "15 Leman Russ, 3 Vanquisher", ended with "and more" past `most` kinds, `MAX_KINDS` at the most.
+fn listed(kit: &[(String, String, u64)], most: usize) -> String {
+    let more = (kit.len() > most).then(|| "and more".to_string());
+    kit.iter().take(most).map(|k| format!("{} {}", thousands(k.2), k.1)).chain(more).collect::<Vec<_>>().join(", ")
 }
 
 /// What a unit holds with all under its command: its personnel, whether that is only a floor (a unit
@@ -2438,13 +2438,15 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
     // the strength of every formation, those under it indented under it
     let rows: Vec<usize> = (0..units.len()).filter(|&i| leads(units, i)).collect();
     if let Some(shallow) = rows.iter().map(|&i| units[i].0).min() {
+        // the rows share a limit on kinds: 40 in each of 500 rows took a browser 16 seconds
+        let most = (2000 / rows.len()).clamp(1, MAX_KINDS);
         let mut cells: Vec<[Vec<String>; 4]> = rows
             .iter()
             .map(|&i| {
                 let get = units[i].1;
                 let name = get("name").trim().to_string();
                 let staff = count_of(&get("hqcount")).map(|_| strength(&get("hqcount")));
-                let hq: Vec<String> = staff.into_iter().chain([listed(&kit_of(&get("hqkit")))]).filter(|t| !t.is_empty()).collect();
+                let hq: Vec<String> = staff.into_iter().chain([listed(&kit_of(&get("hqkit")), most)]).filter(|t| !t.is_empty()).collect();
                 [vec![if name.is_empty() { describe(get) } else { name }], vec![tallies[i].pers()], wrap(&hq.join(", "), &width, 600.0), vec![]]
             })
             .collect();
@@ -2460,7 +2462,7 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
         let at = [0.0, cols[0] + 48.0, cols[0] + cols[1] + 96.0, cols[0] + cols[1] + cols[2] + 144.0];
         // the equipment takes the rest of the key's width, or 900 at the least
         for (cell, &i) in cells.iter_mut().zip(&rows) {
-            cell[3] = wrap(&listed(&tallies[i].kit), &width, (wide - at[3]).max(900.0));
+            cell[3] = wrap(&listed(&tallies[i].kit, most), &width, (wide - at[3]).max(900.0));
             cols[3] = cell[3].iter().map(|l| width(l)).fold(cols[3], f64::max);
         }
         let end = at[3] + cols[3];
@@ -3732,20 +3734,25 @@ mod tests {
     }
 
 
-    /// A chain of fifty formations, each the next one's and each with nine kinds of equipment of its own, keeps
+    /// A chain of formations, each the next one's and each with twenty kinds of equipment of its own, keeps
     /// to the limit on kinds: its key lists no more in a row, and no total that the limit cut short is checked.
+    /// The rows of a long chain share a limit between them, for the HQ elements as for the totals.
     #[test]
     fn kinds_keep_to_their_limit() {
-        let tree: Vec<String> = (0..50).map(|i| format!("folk=guard&icon=armour&name=F{i}&hqkit={}", (0..9).map(|k| format!("1 k{i}x{k}")).collect::<Vec<_>>().join(","))).collect();
+        let tree: Vec<String> = (0..200).map(|i| format!("folk=guard&icon=armour&name=F{i}&hqkit={}", (0..20).map(|k| format!("1 k{i}x{k}")).collect::<Vec<_>>().join(","))).collect();
         let mut maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| "mode=40k&style=app6&legend=1".split('&').chain(u.split('&')).filter_map(|p| p.split_once('=')).collect()).collect();
         // the top states one kind that it holds, wrongly, and one that its full list had no room for
         maps[0].insert("wargear", "2 k0x0,1 k49x0");
         let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
         let units: Vec<Unit> = gets.iter().enumerate().map(|(i, get)| (i, get as _)).collect();
         assert_eq!(tallies(&units)[0].kit.len(), MAX_KINDS + 1);
-        assert_eq!(checks(&units), [("F0: equipment lists 2 k0x0, but the HQ element and subordinate units total 1.".to_string(), Some(0))]);
-        let (svg, ..) = chart(&units);
-        // 15 MB without the limit
+        // 17 MB with 40 kinds in every row, and 9 MB with them for the HQ elements alone
+        let long = chart(&units).0.len();
+        assert!(long < 7_000_000, "{long}");
+        let units = &units[..50];
+        assert_eq!(checks(units), [("F0: equipment lists 2 k0x0, but the HQ element and subordinate units total 1.".to_string(), Some(0))]);
+        let (svg, ..) = chart(units);
+        // more than 15 MB without the limit
         assert!(svg.len() < 4_000_000, "{}", svg.len());
     }
 
@@ -3775,8 +3782,8 @@ mod tests {
         let t = tallies(&units);
         // 5 at the battalion's HQ, 20 in each company, whatever B Coy states, and 6 attached; Lost gave no count
         assert_eq!((t[0].pers, t[0].pers()), (51, "51+".to_string()));
-        assert_eq!(listed(&t[0].kit), "9 Leman Russ, 2 Servitors");
-        assert_eq!((t[3].pers, listed(&t[3].kit)), (20, "4 Leman Russ".to_string()));
+        assert_eq!(listed(&t[0].kit, MAX_KINDS), "9 Leman Russ, 2 Servitors");
+        assert_eq!((t[3].pers, listed(&t[3].kit, MAX_KINDS)), (20, "4 Leman Russ".to_string()));
         assert_eq!(checks(&units), [
             ("B Coy: strength is 21, but the HQ element and subordinate units total 20.".to_string(), Some(3)),
             ("1 Sqn and 2 Sqn have the same unit type and equipment but different modifiers.".to_string(), None),
@@ -3799,7 +3806,7 @@ mod tests {
         let coy = |fields: &str| list(look, &[(0, "name=1st Bn"), (1, fields), (1, "name=B Coy&count=120&wargear=3 Leman Russ")], |units| {
             let t = tallies(units);
             assert!(checks(units).is_empty());
-            (t[0].pers(), listed(&t[0].kit))
+            (t[0].pers(), listed(&t[0].kit, MAX_KINDS))
         });
         for (fields, pers, kit) in [
             ("count=120&hqcount=10&wargear=3 Leman Russ&hqkit=1 Chimera", "240", "6 Leman Russ"),
@@ -3818,11 +3825,11 @@ mod tests {
         assert_eq!(misplaced, ["A", "B"].map(|name| format!("{name}: an embedded individual needs a parent unit and can't have subordinates. It is drawn as a unit.")));
         // the figures a field may hold: a count, an estimate, at least so many; words are no count
         assert_eq!([count_of("1,250"), count_of("40?"), count_of("8+"), count_of("4 tanks"), count_of("")], [Some((1250, None)), Some((40, Some('?'))), Some((8, Some('+'))), None, None]);
-        assert_eq!(listed(&kit_of("1 Rogal Dorn, Plasma pistol, 3 Rogal Dorns, 2 Leman Russ, 3 Atlas")), "4 Rogal Dorns, 2 Leman Russ, 3 Atlas");
+        assert_eq!(listed(&kit_of("1 Rogal Dorn, Plasma pistol, 3 Rogal Dorns, 2 Leman Russ, 3 Atlas"), MAX_KINDS), "4 Rogal Dorns, 2 Leman Russ, 3 Atlas");
         // a list names MAX_KINDS kinds at the most, and says that there were more
         let kinds = |n: usize| (0..n).map(|k| format!("1 k{k}")).collect::<Vec<_>>().join(",");
-        assert!(!listed(&kit_of(&kinds(MAX_KINDS))).contains("more"));
-        assert!([MAX_KINDS + 1, 1000].iter().all(|&n| listed(&kit_of(&kinds(n))).ends_with("1 k39, and more")));
+        assert!(!listed(&kit_of(&kinds(MAX_KINDS)), MAX_KINDS).contains("more"));
+        assert!([MAX_KINDS + 1, 1000].iter().all(|&n| listed(&kit_of(&kinds(n)), MAX_KINDS).ends_with("1 k39, and more")));
         assert_eq!(thousands(1234567), "1,234,567");
         // the patterns of the relations never meet the look's own
         for own in ["solid", "dashed", "dotted", "chain", "double", "barbed"] {
@@ -4808,7 +4815,7 @@ mod tests {
                     let n = (0..units.len()).filter(|&i| !embedded(units, i)).count();
                     assert!(describe_chart(list).ends_with(&format!(" {n} {}", if n == 1 { "unit" } else { "units" })), "{n}: {}", describe_chart(list));
                     let rows: Vec<String> = (0..list.len()).map(|i| format!("{} {}: {} [{}] {}", list[i].0, list[i].1("name"), shown(list, &t, i).0, list[i].1("stack"), places[i].len())).collect();
-                    (rows, format!("{}, {}", t[0].pers(), listed(&t[0].kit)))
+                    (rows, format!("{}, {}", t[0].pers(), listed(&t[0].kit, MAX_KINDS)))
                 })
             })
         };
