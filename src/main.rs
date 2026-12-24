@@ -115,8 +115,8 @@ struct Page {
     /// Which button the file picker is open for: "chart", "branch" or "kept", or the pad's picture
     /// picker's, "picture" or "trace".
     asked: Cell<&'static str>,
-    /// The unit each unit is attached to, settled at the first key typed into the designation field, or ahead of a unit that
-    /// is added or deleted, and empty until then: see `carry`.
+    /// The unit each unit is attached to, settled at the first key typed into the designation field, at the first change of
+    /// the relationship, or ahead of a unit that is added or deleted, and empty until then: see `carry`.
     hosts: RefCell<Vec<Option<usize>>>,
     /// The units kept for reuse, each a file as Save unit as file writes it. The browser keeps them where it
     /// will; where it will not, they last as long as the page.
@@ -177,17 +177,20 @@ fn main() {
         page.take_up();
     });
     // A unit's new designation is carried to the units attached to it as it is typed, ahead of the form's own
-    // handler. Who they are is settled at the first key: half a designation may be another unit's.
-    let name = PAGE.with(|page| page.form.elements().named_item("name").unwrap());
-    hear(&name, "focus", |page, _| page.hosts.borrow_mut().clear());
-    hear(&name, "input", |page, _| {
-        if page.hosts.borrow().is_empty() {
-            let hosts = read(&page.units.borrow(), symbol::hosts);
-            *page.hosts.borrow_mut() = hosts;
-        }
-        page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
-        page.carry();
-    });
+    // handler. Who they are is settled at the first key: half a designation may be another unit's. A relationship
+    // that makes it an individual, or a unit again, attaches them to no other unit either.
+    for field in ["name", "relation"] {
+        let field = PAGE.with(|page| page.form.elements().named_item(field).unwrap());
+        hear(&field, "focus", |page, _| page.hosts.borrow_mut().clear());
+        hear(&field, "input", |page, _| {
+            if page.hosts.borrow().is_empty() {
+                let hosts = read(&page.units.borrow(), symbol::hosts);
+                *page.hosts.borrow_mut() = hosts;
+            }
+            page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
+            page.carry();
+        });
+    }
     on("look", "input", |page| {
         page.take_up();
         page.soon();
