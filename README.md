@@ -9,7 +9,7 @@ It has two modes. The tabs at the top of the page switch between them, and each 
 - **Fantasy**: 26 factions (Dwarfs, Elves, Orcs, Goblins, Undead, Ogres, Lizardmen and more),
   927 unit types and 7 chart themes, from plain white to a grudge ledger on vellum, a ranger's
   pencilled map and a runestone.
-- **Warhammer 40,000**: the forces of the Imperium, Chaos and the xenos, with 816 unit types and
+- **Warhammer 40,000**: the forces of the Imperium, Chaos and the xenos, with 870 unit types and
   14 chart themes. The seven Military themes use NATO APP-6 frames, shaped by affiliation, and
   include a chinagraph overlay and a 1940s typescript. The seven Imperial themes use frames shaped by
   service, and include Munitorum parchment and a green dataslate. Unit types include NATO icons.
@@ -333,6 +333,9 @@ checksum in the workflow too. Until then the build stops.
   data or a traced image into one.
 - `src/main.rs`: connects the page to the renderer.
 - `src/presets.rs` and `presets/`: the example charts and the test that checks them.
+- `unit-icons/`: the icons of the forces in `imperial-forces-categories.md` that the icon library
+  (`Order-of-Battle-1500-SVG-Icons.zip`) lacks, as SVG files in the library's format. The same artwork
+  is in `src/imperial.rs`.
 - `index.html`: the page.
 
 ## Credits
