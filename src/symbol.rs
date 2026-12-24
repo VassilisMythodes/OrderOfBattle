@@ -5089,6 +5089,9 @@ mod tests {
         let floor = |count: &str| list("", &[(0, format!("name=A&count={count}")), (1, "count=40".into()), (1, "name=B".into())], checks);
         assert_eq!(floor("30"), [("A: strength is 30, but the HQ element and subordinate units total at least 40.".to_string(), Some(0))]);
         assert_eq!((floor("40"), floor("41"), floor("30?")), (vec![], vec![], vec![]));
+        // an override with the strength left blank keeps the equipment alone, and the strength is still added up
+        let blank = [(0, "name=Regiment"), (1, "name=Battalion&override=1&wargear=9 Leman Russ&hqcount=20"), (2, "name=Rifles&count=100&wargear=3 Leman Russ")];
+        assert_eq!(list("", &blank, |units| tallies(units)[0].told()), ["120", "9 Leman Russ"]);
         // the form's words for a unit and all under it, whether or not it is overridden
         let form = |at: usize, tree: &[(usize, String)]| list("", &tree[at..branch(tree, at)], figures);
         assert_eq!(form(0, &told), ("Calculated total: 1,050 PERS.".to_string(), vec![]));
