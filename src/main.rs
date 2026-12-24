@@ -355,7 +355,7 @@ fn main() {
     }
     on("keep-unit", "click", |page| {
         if page.kept.borrow().length() >= KEEPS {
-            page.say(&format!("The library is full ({KEEPS} units). Delete one to save another."));
+            page.say(&format!("The library is full. It holds {KEEPS} units, Fantasy and Warhammer 40,000 together. Delete a unit in either mode to save another."));
             return;
         }
         let file = {
@@ -1753,7 +1753,7 @@ impl Page {
             why.push(format!("Some units in this file belong to {there} ({other}). Switch modes to import them."));
         }
         if over > 0 {
-            why.push(format!("Some units in this file weren't added ({over}). The library is full ({KEEPS} units)."));
+            why.push(format!("Some units in this file weren't added ({over}). The library is full. It holds {KEEPS} units, Fantasy and Warhammer 40,000 together."));
         }
         if !taken && why.is_empty() {
             why.push("This file has no new units for the library.".into());
