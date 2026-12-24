@@ -1590,7 +1590,8 @@ fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<us
             _ => get(k),
         });
         let as_what = if embedded(units, i) { EMBEDDED + i } else { relation(units, i) };
-        let this = (as_what, frame_of(get).1, bare, open(i).map(|j| kind[j]).collect::<Vec<_>>());
+        // a formation is no unit without subordinates, though it is drawn like one where its own are left out
+        let this = (as_what, frame_of(get).1, leads(units, i), bare, open(i).map(|j| kind[j]).collect::<Vec<_>>());
         kind[i] = kinds.iter().position(|k| *k == this).unwrap_or_else(|| {
             kinds.push(this);
             kinds.len() - 1
@@ -4859,6 +4860,13 @@ mod tests {
         let (rows, all) = drawn("levels=3", &regiment);
         assert_eq!((rows.len(), rows[1].as_str(), rows[3].as_str(), &all), (14, "1 1st Battalion: 520 [1] 66", "2 1st Company: 100 [1] 13", &total));
         list("levels=2", &regiment, |units| arrange(units, |list, _| assert!(list.len() == 4 && (0..4).all(|i| leads(list, i)))));
+        // a formation with its subordinates left out is not stacked with a unit that has none, or it would drop out of that table
+        let coys = |two: &str| [(0, "name=Bn&stacksubs=1"), (1, "name=1st Coy&count=40"), (1, two), (2, "name=P&count=30"), (1, "name=3rd Coy&hqcount=10&collapsed=1"), (2, "name=P&count=30")].map(|(depth, unit)| (depth, unit.to_string()));
+        for (look, two) in [("", "name=2nd Coy&hqcount=10&collapsed=1"), ("levels=2", "name=2nd Coy&hqcount=10")] {
+            let tree = coys(two);
+            assert_eq!(drawn(look, &tree).0, ["0 Bn: 120 [] 1", "1 1st Coy: 40 [] 1", "1 2nd–3rd Coy: 2 × 40 PERS [2] 4"], "{look}");
+            list(look, &tree, |units| arrange(units, |list, _| assert_eq!([0, 1, 2].map(|i| leads(list, i)), [true, false, true], "{look}")));
+        }
         // nor does any other chart, in either view, lose a unit or a figure, whatever it stacks and collapses
         let mut throw = dice(11);
         for round in 0..300 {
