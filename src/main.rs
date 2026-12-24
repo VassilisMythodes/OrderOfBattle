@@ -796,6 +796,19 @@ fn set(fields: &str, field: &str, value: &str) -> String {
     fields.to_string().into()
 }
 
+/// Notes a chart's link for Undo to come back to, with the unit that is picked, unless that is how the chart stood last. A
+/// change made after an undo leaves nothing to redo.
+fn note((links, at): &mut (Vec<(String, usize)>, usize), link: &str, picked: usize) {
+    if links.get(*at).is_none_or(|now| now.0 != link) {
+        links.truncate(*at + 1);
+        links.push((link.into(), picked));
+        if links.len() > UNDOS + 1 {
+            links.remove(0);
+        }
+        *at = links.len() - 1;
+    }
+}
+
 /// A unit's fields once it is attached to the unit named `to`, or to none.
 fn attached(fields: &str, to: &str) -> String {
     set(fields, "attachedto", to)
@@ -1878,19 +1891,9 @@ impl Page {
         format!("{}&{}", query(&self.look), symbol::to_link(&self.units.borrow()))
     }
 
-    /// Notes the chart as it stands, for Undo to come back to, unless that is how it stood last. A change
-    /// made after an undo leaves nothing to redo.
+    /// Notes the chart as it stands, for Undo to come back to: see `note`.
     fn record(&self, link: &str) {
-        let mut past = self.past.borrow_mut();
-        let (links, at) = &mut *past;
-        if links.get(*at).is_none_or(|now| now.0 != link) {
-            links.truncate(*at + 1);
-            links.push((link.into(), self.at.get()));
-            if links.len() > UNDOS + 1 {
-                links.remove(0);
-            }
-            *at = links.len() - 1;
-        }
+        note(&mut self.past.borrow_mut(), link, self.at.get());
     }
 
     /// Undo, or Redo: brings the chart back as it stood before its last change, or after it.
@@ -2022,6 +2025,26 @@ mod tests {
             assert_eq!(drawn(d), None, "{d}");
         }
         assert_eq!(drawn(&"M0,0 ".repeat(own::MAX_SUBPATHS + 1).trim_end().to_string()), None, "more shapes than a mark holds");
+    }
+
+    /// Undo goes back over the last fifty changes, each with the unit that was picked, and a change after an undo ends what
+    /// there was to redo.
+    #[test]
+    fn a_change_is_noted_for_undo() {
+        let mut past = (vec![], 0);
+        for (link, picked) in [("a", 1), ("b", 2), ("b", 7), ("c", 3)] {
+            note(&mut past, link, picked);
+        }
+        let entry = |link: &str, picked: usize| (link.to_string(), picked);
+        assert_eq!(past, (vec![entry("a", 1), entry("b", 2), entry("c", 3)], 2), "a chart that has not changed is noted once");
+        past.1 = 1;
+        assert_eq!(past.0[past.1], entry("b", 2));
+        note(&mut past, "d", 4);
+        assert_eq!(past, (vec![entry("a", 1), entry("b", 2), entry("d", 4)], 2));
+        for i in 0..60 {
+            note(&mut past, &i.to_string(), i);
+        }
+        assert_eq!((past.0.len(), past.1, &past.0[0], &past.0[50]), (51, 50, &entry("9", 9), &entry("59", 59)));
     }
 
     /// The units whose attachment ended are named, three at the most.
