@@ -1571,16 +1571,27 @@ pub fn shift(hosts: &[Option<usize>], gone: std::ops::Range<usize>, new: usize) 
 }
 
 /// What the `attachedto` field of each unit says to name the one it has among `hosts`: what `calls` calls that one or, if
-/// that names another unit too, its designation with those of as many units above it as it takes. Blank if it has none. One
-/// that is now an individual can't be attached to: it is named in full, so no other unit is taken for it, and `checks` lists it.
+/// that names another unit too, its designation with those of as many units above it as it takes. Where a copy of the unit
+/// shares them all, the first of these that names it before any other, as `hosts` reads it. Blank if it has none. One that is
+/// now an individual can't be attached to: it is named in full, so that another unit is taken for it only where that names
+/// it as well, and `checks` lists it.
 pub fn addresses(units: &[Unit], hosts: &[Option<usize>]) -> Vec<String> {
     let (designations, calls) = (designations(units), calls(units));
     let address = |i: usize| {
         let Some(host) = hosts.get(i).copied().flatten().filter(|&h| h < units.len()) else { return String::new() };
         // shortcut: five designations at most, which the form's field has room for, until a chart needs more
         let above: Vec<String> = std::iter::successors(Some(host), |&p| over(units, p)).map(|p| units[p].1("name").trim().to_string()).take_while(|name| !name.is_empty()).take(5).collect();
-        let longer = (1..=above.len()).map(|n| above[..n].join(", "));
-        std::iter::once(calls[host].clone()).chain(longer).find(|to| meant(units, &designations, i, to) == [host]).unwrap_or_else(|| if embedded(units, host) { above.join(", ") } else { calls[host].clone() })
+        let mut first = None;
+        for to in std::iter::once(calls[host].clone()).chain((1..=above.len()).map(|n| above[..n].join(", "))) {
+            let all = meant(units, &designations, i, &to);
+            if all == [host] {
+                return to;
+            }
+            if all.first() == Some(&host) {
+                first.get_or_insert(to);
+            }
+        }
+        first.unwrap_or_else(|| if embedded(units, host) { above.join(", ") } else { calls[host].clone() })
     };
     (0..units.len()).map(address).collect()
 }
@@ -4251,6 +4262,11 @@ mod tests {
         let throng = [(0, "name=Throng"), (1, "name=Karaz"), (2, "name=Miners&attachedto=Vanguard"), (1, "name=Kadrin"), (2, "name=Vanguard")];
         let (now, written) = after(&throng, 3..3, &[(2, "name=Vanguard"), (3, "name=Slayers&attachedto=Miners")]);
         assert_eq!((now, written[2].as_str()), (vec![None, None, Some(6), None, None, None, None], "Vanguard, Kadrin"));
+        // beside a copy of its regiment no text names the company alone: one that names it first is written, not a shorter one
+        // that would name the 1st Regiment's
+        let twins = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=1st Bn"), (3, "name=A Coy"), (1, "name=2nd Regt"), (2, "name=1st Bn"), (3, "name=A Coy"), (1, "name=Guns&attachedto=A Coy, 1st Bn, 2nd Regt")];
+        let (now, written) = after(&twins, 7..7, &[(1, "name=2nd Regt"), (2, "name=1st Bn"), (3, "name=A Coy")]);
+        assert_eq!((now[10], written[10].as_str()), (Some(6), "A Coy, 1st Bn, 2nd Regt"));
         // a unit that its last subordinate leaves an individual was not deleted: what names it now names no other unit
         let kell = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=Kell&relation=embedded"), (3, "name=A Sqn"), (2, "name=Mortars&attachedto=Kell"), (1, "name=2nd Regt"), (2, "name=Kell")];
         let mut left = [kell[0], kell[1], kell[2], kell[4], kell[5], kell[6]];
