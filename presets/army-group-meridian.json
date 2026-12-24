@@ -1,0 +1,152 @@
+{
+  "mode": "40k",
+  "look": { "style": "app6", "border": "double", "frames": "service", "title": "Army Group Meridian", "marking": "Restricted: command staff only", "footer": "Situation at 0600 hrs, day 14" },
+  "unit": [
+    { "folk": "guard", "icon": "aquila", "size": "armygroup", "warband": true, "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+      "name": "Army Group Meridian", "commander": "General Ysolde Karr", "wargear": "Three regiments", "notes": "Seize the Halden crossings", "location": "Halden Valley", "sighted": "Day 14, 0600", "hqcount": "20",
+      "subordinates": [
+        { "folk": "guard", "icon": "aquila", "size": "armygroup", "command": true, "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+          "name": "Group HQ", "commander": "Lt. Gen. Vane", "wargear": "Vox, auspex", "notes": "Chief of staff", "location": "Fort Arren", "sighted": "0600", "hqcount": "15",
+          "subordinates": [
+            { "folk": "guard", "icon": "intelligence", "size": "section", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+              "name": "Intelligence", "commander": "Col. Imber", "wargear": "Auspex", "notes": "Air photos", "location": "Fort Arren", "sighted": "0600", "count": "24" },
+            { "folk": "guard", "icon": "logistics", "size": "section", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+              "name": "Logistics", "commander": "Col. Fenn", "wargear": "Cogitators", "notes": "Fuel: 4 days", "location": "Fort Arren", "sighted": "0600", "count": "30" },
+            { "folk": "guard", "icon": "signals", "size": "company", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+              "name": "Signals", "commander": "Capt. Aske", "wargear": "Vox masts", "notes": "Net open", "location": "Hill 88", "sighted": "0600", "count": "120" },
+            { "folk": "guard", "icon": "mp", "size": "company", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+              "name": "Provosts", "commander": "Capt. Dray", "wargear": "Shotguns", "notes": "Clear Route 6", "location": "Grid 1840", "sighted": "0500", "count": "90" },
+            { "folk": "guard", "icon": "medical", "size": "company", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+              "name": "Medicae", "commander": "Capt. Wenn", "wargear": "Ambulances", "notes": "200 beds", "location": "Grid 1739", "sighted": "0500", "count": "140" },
+            { "folk": "telepathica", "icon": "astropath", "size": "team", "relation": "attached", "fill": "custom", "colour": "#b5e4ec", "colourname": "Other services",
+              "name": "Astropaths", "throng": "Telepathica", "commander": "Adept Ilse", "wargear": "Choir", "notes": "Fleet link", "location": "Fort Arren", "sighted": "0600", "count": "6" },
+            { "folk": "prefectus", "icon": "commissar", "size": "section", "relation": "attached", "fill": "custom", "colour": "#b5e4ec", "colourname": "Other services",
+              "name": "Commissars", "throng": "Prefectus", "commander": "Lord Drace", "wargear": "Bolt pistols", "notes": "Discipline", "location": "Fort Arren", "sighted": "0600", "count": "12" }
+          ] },
+        { "folk": "guard", "icon": "infantry", "size": "regiment", "pips": 2, "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th", "badge": "M50,0 L61,35 L98,35 L68,57 L79,92 L50,70 L21,92 L32,57 L2,35 L39,35 Z", "badgename": "Mordian star",
+          "name": "Mordian 36th", "commander": "Colonel Aldric Stroh", "wargear": "Lasguns, autocannons", "notes": "Holds the south bank", "motto": "We do not yield ground", "deeds": "Armageddon", "location": "South bank", "sighted": "0545", "hqcount": "25",
+          "subordinates": [
+            { "folk": "prefectus", "icon": "commissar", "relation": "embedded", "fill": "custom", "colour": "#b5e4ec", "colourname": "Other services",
+              "name": "Viktor Rehn", "notes": "Regimental commissar" },
+            { "folk": "guard", "icon": "infantry", "size": "battalion", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+              "name": "1st Rifle Bn", "commander": "Maj. Kehl", "wargear": "Lasguns", "notes": "Left sector", "location": "Grid 1544", "sighted": "0545", "hqcount": "6",
+              "subordinates": [
+                { "folk": "guard", "icon": "infantry", "size": "company", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "1st Co", "commander": "Capt. Arno", "wargear": "Lasguns", "notes": "Dug in", "location": "Grid 1544", "sighted": "0545", "count": "154" },
+                { "folk": "guard", "icon": "infantry", "size": "company", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "2nd Co", "commander": "Capt. Weil", "wargear": "Lasguns", "notes": "Dug in", "location": "Grid 1644", "sighted": "0545", "count": "149" },
+                { "folk": "guard", "icon": "infantry", "size": "company", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "3rd Co", "commander": "Capt. Lorn", "wargear": "Lasguns", "notes": "Reserve", "location": "Grid 1542", "sighted": "0530", "count": "156" },
+                { "folk": "guard", "icon": "heavyweapons", "mod1": "heavy", "size": "company", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "Weapons Co", "commander": "Capt. Brice", "wargear": "Autocannons", "notes": "Overwatch", "location": "Hill 88", "sighted": "0545", "count": "90" },
+                { "folk": "guard", "icon": "antitank", "mod1": "antiarmour", "size": "platoon", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "Anti-tank", "commander": "Lt. Osk", "wargear": "Lascannons", "notes": "Overwatch", "location": "Grid 1544", "sighted": "0545", "count": "30" },
+                { "folk": "auxilla", "icon": "ogryn", "size": "platoon", "relation": "attached", "fill": "custom", "colour": "#b5e4ec", "colourname": "Other services",
+                  "name": "Ogryns", "throng": "Auxilla", "commander": "Lt. Brask", "wargear": "Ripper guns", "notes": "Reserve", "location": "Grid 1542", "sighted": "0530", "count": "30" }
+              ] },
+            { "folk": "guard", "icon": "infantry", "size": "battalion", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+              "name": "2nd Rifle Bn", "commander": "Maj. Reiss", "wargear": "Lasguns", "notes": "Right sector", "location": "Grid 1844", "sighted": "0545", "hqcount": "6",
+              "subordinates": [
+                { "folk": "guard", "icon": "infantry", "size": "company", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "4th Co", "commander": "Capt. Dorn", "wargear": "Lasguns", "notes": "Dug in", "location": "Grid 1844", "sighted": "0545", "count": "151" },
+                { "folk": "guard", "icon": "infantry", "size": "company", "status": "bloodied", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "5th Co", "commander": "Capt. Hale", "wargear": "Lasguns", "notes": "Lost 60 men", "location": "Grid 1944", "sighted": "0530", "count": "95" },
+                { "folk": "guard", "icon": "infantry", "size": "company", "attachedto": "1st Tank Bn", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "6th Co", "commander": "Capt. Tarn", "wargear": "Lasguns", "notes": "With tanks", "location": "Route 6", "sighted": "0545", "count": "158", "direction": 45 },
+                { "folk": "guard", "icon": "mortar", "size": "company", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "Mortar Bty", "commander": "Capt. Roth", "wargear": "18 Mortars", "notes": "Smoke: 0615", "location": "Grid 1842", "sighted": "0545", "count": "80" },
+                { "folk": "guard", "icon": "engineer", "size": "company", "attachedto": "1st Tank Bn", "fill": "custom", "colour": "#8fb0e6", "colourname": "Mordian 36th",
+                  "name": "Engineers", "commander": "Capt. Sorn", "wargear": "12 Boats", "notes": "Cross: 0620", "location": "Grid 1744", "sighted": "0600", "count": "110" },
+                { "folk": "auxilla", "icon": "sniper", "mod1": "longlas", "size": "section", "relation": "attached", "fill": "custom", "colour": "#b5e4ec", "colourname": "Other services",
+                  "name": "Ratlings", "throng": "Auxilla", "commander": "Sgt. Pim", "wargear": "Long-las", "notes": "Far bank", "location": "Grid 1745", "sighted": "0400", "count": "20" }
+              ] }
+          ] },
+        { "folk": "guard", "icon": "armour", "size": "regiment", "pips": 3, "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th", "badge": "M20,30 L32,30 L32,12 L44,12 L44,30 L50,30 L50,8 L62,8 L62,30 L68,30 L68,14 L80,14 L80,66 L66,96 L34,96 L20,66 Z", "badgename": "Narmenian fist",
+          "name": "Narmenian 14th", "commander": "Colonel Petra Voss", "wargear": "30 Leman Russ", "notes": "Main effort: cross at Bridge 2", "motto": "Steel first", "deeds": "Vervunhive", "location": "Route 6", "sighted": "0600", "hqcount": "18",
+          "subordinates": [
+            { "folk": "guard", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+              "name": "Sgt. Holt", "notes": "Tank ace, 31 kills" },
+            { "folk": "guard", "icon": "armour", "size": "battalion", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+              "name": "1st Tank Bn", "commander": "Maj. Kolt", "wargear": "30 Leman Russ", "notes": "Main effort", "location": "Route 6", "sighted": "0600", "hqcount": "12",
+              "subordinates": [
+                { "folk": "guard", "icon": "armour", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "A Co", "commander": "Capt. Vero", "wargear": "10 Leman Russ", "notes": "Leading", "location": "Route 6", "sighted": "0600", "count": "60", "direction": 45 },
+                { "folk": "guard", "icon": "armour", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "B Co", "commander": "Capt. Senn", "wargear": "10 Leman Russ", "notes": "Second wave", "location": "Route 6", "sighted": "0600", "count": "60", "direction": 45 },
+                { "folk": "guard", "icon": "armour", "mod2": "tracked", "size": "company", "attachedto": "1st Rifle Bn", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "C Co", "commander": "Capt. Ruhl", "wargear": "10 Leman Russ", "notes": "Hull down", "location": "Grid 1544", "sighted": "0600", "count": "60" },
+                { "folk": "guard", "icon": "flametank", "mod2": "tracked", "size": "platoon", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "Flame Tanks", "commander": "Lt. Marr", "wargear": "3 Hellhounds", "notes": "Bunker line", "location": "Route 6", "sighted": "0600", "count": "9" },
+                { "folk": "guard", "icon": "armouredrecon", "mod2": "tracked", "size": "platoon", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "Scouts", "commander": "Lt. Jude", "wargear": "Salamanders", "notes": "Screening", "location": "Grid 2144", "sighted": "0500", "count": "18", "direction": 90 },
+                { "folk": "guard", "icon": "heavyarmour", "mod2": "tracked", "size": "section", "relation": "attached", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+                  "name": "Heavy Tanks", "throng": "HQ reserve", "commander": "Capt. Orlo", "wargear": "2 Baneblades", "notes": "On call", "location": "Route 6", "sighted": "0600", "count": "20" }
+              ] },
+            { "folk": "guard", "icon": "spartillery", "size": "battalion", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+              "name": "Support Bn", "commander": "Maj. Hadl", "wargear": "Basilisks", "notes": "Fire support", "location": "Grid 1638", "sighted": "0600", "hqcount": "10",
+              "subordinates": [
+                { "folk": "guard", "icon": "spartillery", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "1st Bty", "commander": "Capt. Lent", "wargear": "6 Basilisks", "notes": "Fire: 0610", "location": "Grid 1638", "sighted": "0600", "count": "36" },
+                { "folk": "guard", "icon": "airdefence", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "2nd Bty", "commander": "Capt. Nye", "wargear": "6 Hydras", "notes": "Air defence", "location": "Grid 1744", "sighted": "0600", "count": "18" },
+                { "folk": "guard", "icon": "engineer", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "Bridging", "commander": "Capt. Orr", "wargear": "2 Bridges", "notes": "On call", "location": "Route 6", "sighted": "0600", "count": "70" },
+                { "folk": "guard", "icon": "supply", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "Supply", "commander": "Capt. Fane", "wargear": "20 Trojans", "notes": "Fuel, shells", "location": "Grid 1635", "sighted": "0500", "count": "60" },
+                { "folk": "guard", "icon": "maintenance", "mod2": "tracked", "size": "platoon", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "Recovery", "commander": "Lt. Kord", "wargear": "4 Atlas", "notes": "On call", "location": "Grid 1638", "sighted": "0500", "count": "40" },
+                { "folk": "mechanicus", "icon": "enginseer", "size": "team", "relation": "support", "fill": "custom", "colour": "#b5e4ec", "colourname": "Other services",
+                  "name": "Tech-priests", "throng": "Forge Ferrox", "commander": "Adept Tyl", "wargear": "Servo-arms", "notes": "Repairs", "location": "Grid 1638", "sighted": "0500", "count": "8" }
+              ] }
+          ] },
+        { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "regiment", "pips": 4, "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th", "badge": "M50,20 L62,34 L98,14 L88,40 L98,44 L78,58 L82,66 L62,66 L50,88 L38,66 L18,66 L22,58 L2,44 L12,40 L2,14 L38,34 Z", "badgename": "Elysian wings",
+          "name": "Elysian 64th", "commander": "Colonel Maro Teyn", "wargear": "Lascarbines, grav-chutes", "notes": "Seizes Bridge 2 from the air", "motto": "From the sky", "deeds": "Taros", "location": "Airfield 3", "sighted": "0600", "hqcount": "20",
+          "subordinates": [
+            { "folk": "navy", "icon": "liaison", "relation": "embedded", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+              "name": "Lt. Voigt", "notes": "Navy liaison officer" },
+            { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "battalion", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+              "name": "1st Drop Bn", "commander": "Maj. Corr", "wargear": "Lascarbines", "notes": "North end", "location": "Airfield 3", "sighted": "0600", "hqcount": "6",
+              "subordinates": [
+                { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "company", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+                  "name": "1st Drop Co", "commander": "Capt. Ryle", "wargear": "Lascarbines", "notes": "Lift 1", "location": "Airfield 3", "sighted": "0600", "count": "130", "direction": 0 },
+                { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "company", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+                  "name": "2nd Drop Co", "commander": "Capt. Sabe", "wargear": "Lascarbines", "notes": "Lift 1", "location": "Airfield 3", "sighted": "0600", "count": "128", "direction": 0 },
+                { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "company", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+                  "name": "3rd Drop Co", "commander": "Capt. Finn", "wargear": "Lascarbines", "notes": "Lift 2", "location": "Airfield 3", "sighted": "0600", "count": "131" },
+                { "folk": "guard", "icon": "antitank", "mod1": "antiarmour", "mod2": "drop", "size": "platoon", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+                  "name": "Anti-tank", "commander": "Lt. Gale", "wargear": "Missiles", "notes": "Lift 2", "location": "Airfield 3", "sighted": "0600", "count": "36" },
+                { "folk": "tempestus", "icon": "infantry", "mod2": "drop", "size": "platoon", "relation": "attached", "fill": "custom", "colour": "#b5e4ec", "colourname": "Other services",
+                  "name": "Scions", "throng": "Tempestus", "commander": "Prime Rook", "wargear": "Hot-shot las", "notes": "On Bridge 2", "location": "Grid 2045", "sighted": "0545", "count": "30" }
+              ] },
+            { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "battalion", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+              "name": "2nd Drop Bn", "commander": "Maj. Dace", "wargear": "Lascarbines", "notes": "South end", "location": "Airfield 3", "sighted": "0600", "hqcount": "6",
+              "subordinates": [
+                { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "company", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+                  "name": "4th Drop Co", "commander": "Capt. Moss", "wargear": "Lascarbines", "notes": "Lift 1", "location": "Airfield 3", "sighted": "0600", "count": "127", "direction": 0 },
+                { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "company", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+                  "name": "5th Drop Co", "commander": "Capt. Pell", "wargear": "Lascarbines", "notes": "Lift 2", "location": "Airfield 3", "sighted": "0600", "count": "132" },
+                { "folk": "guard", "icon": "sentinel", "mod2": "drop", "size": "platoon", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+                  "name": "Walkers", "commander": "Lt. Ives", "wargear": "6 Sentinels", "notes": "Lift 2", "location": "Airfield 3", "sighted": "0600", "count": "6" },
+                { "folk": "guard", "icon": "armouredrecon", "mod2": "wheeled", "size": "platoon", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+                  "name": "Raiders", "commander": "Lt. Wray", "wargear": "8 Tauros", "notes": "Lift 2", "location": "Airfield 3", "sighted": "0600", "count": "16" },
+                { "folk": "guard", "icon": "recon", "mod2": "drop", "size": "platoon", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
+                  "name": "Pathfinders", "commander": "Lt. Shaw", "wargear": "Beacons", "notes": "On ground", "location": "Grid 2145", "sighted": "0400", "count": "24" }
+              ] }
+          ] }
+      ] },
+    { "folk": "navy", "icon": "rotary", "size": "brigade", "layout": "vertical", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+      "name": "204th Wing", "commander": "Wg. Cdr. Lys", "wargear": "Aircraft", "notes": "Air support", "location": "Airfield 3", "sighted": "0600", "hqcount": "30",
+      "subordinates": [
+        { "folk": "navy", "icon": "rotary", "size": "company", "attachedto": "1st Drop Bn", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+          "name": "Red Sqn", "commander": "Cdr. Vash", "wargear": "24 Valkyries", "notes": "Lifts 1, 2", "location": "Airfield 3", "sighted": "0600", "count": "96" },
+        { "folk": "navy", "icon": "rotary", "size": "company", "attachedto": "2nd Drop Bn", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+          "name": "Blue Sqn", "commander": "Cdr. Noor", "wargear": "24 Valkyries", "notes": "Lifts 1, 2", "location": "Airfield 3", "sighted": "0600", "count": "96" },
+        { "folk": "navy", "icon": "fixedwing", "size": "company", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+          "name": "Fighters", "commander": "Cdr. Cade", "wargear": "12 Lightnings", "notes": "Air cover", "location": "In flight", "sighted": "0600", "count": "12" },
+        { "folk": "navy", "icon": "fixedwing", "size": "company", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+          "name": "Bombers", "commander": "Cdr. Orne", "wargear": "6 Marauders", "notes": "Strike: 0605", "location": "In flight", "sighted": "0600", "count": "36" },
+        { "folk": "navy", "icon": "maintenance", "size": "company", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+          "name": "Ground Crew", "commander": "Lt. Bray", "wargear": "Fuel, bombs", "notes": "Rearm: 0640", "location": "Airfield 1", "sighted": "0600", "count": "150" }
+      ] }
+  ]
+}

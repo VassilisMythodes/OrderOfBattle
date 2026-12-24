@@ -1,0 +1,22 @@
+{
+  "mode": "40k",
+  "look": { "style": "ecclesiarchy", "seal": "none", "title": "Ultramarines 1st Demi-Company", "sizenames": "platoon=Demi-company" },
+  "unit": {
+    "folk": "astartes", "icon": "battleline", "size": "platoon", "fill": "custom", "colour": "#23479a", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Ultramarines",
+    "name": "1st Demi-Company", "throng": "5th Company", "commander": "Lieutenant Cassian", "hqcount": "2",
+    "subordinates": [
+      { "folk": "astartes", "icon": "chaplain", "relation": "embedded", "fill": "custom", "colour": "#1b1b1b", "charge": "custom", "chargecolour": "#ffffff",
+        "name": "Chaplain Orten" },
+      { "folk": "astartes", "icon": "battleline", "size": "squad", "fill": "custom", "colour": "#23479a", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Ultramarines",
+        "name": "1st Squad", "commander": "Sgt. Varro", "count": "10" },
+      { "folk": "astartes", "icon": "battleline", "size": "squad", "fill": "custom", "colour": "#23479a", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Ultramarines",
+        "name": "2nd Squad", "commander": "Sgt. Decian", "count": "10" },
+      { "folk": "astartes", "icon": "battleline", "size": "squad", "fill": "custom", "colour": "#23479a", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Ultramarines",
+        "name": "3rd Squad", "commander": "Sgt. Priscus", "count": "10" },
+      { "folk": "astartes", "icon": "closesupport", "mod2": "jump", "size": "squad", "fill": "custom", "colour": "#23479a", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Ultramarines",
+        "name": "7th Squad", "commander": "Sgt. Lucan", "count": "10" },
+      { "folk": "astartes", "icon": "firesupport", "size": "squad", "fill": "custom", "colour": "#23479a", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Ultramarines",
+        "name": "9th Squad", "commander": "Sgt. Tavian", "count": "10" }
+    ]
+  }
+}

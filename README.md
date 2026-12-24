@@ -226,56 +226,44 @@ The Customise section of the form changes the selected unit only.
 ## Examples
 
 The examples at the top of the page each replace the current chart with a finished one. The
-download icon beside an example saves it as a chart file.
+download icon beside an example saves it as a chart file. Each mode has a small, a medium and a
+large chart. The larger the chart, the more labels and notes its units have.
 
-| Example | Mode | Theme |
-| --- | --- | --- |
-| The Throng of Duragrim Hold | Fantasy | Grudge ledger |
-| The Horde at the Black Ford | Fantasy | Ranger's map |
-| The Alliance of the West | Fantasy | Illuminated manuscript |
-| The Muster of Emberdeep | Fantasy | Runestone |
-| Cadian 412th Regiment | Warhammer 40,000 | Munitorum parchment |
-| Siege of the Hadron Bastion | Warhammer 40,000 | Krieg trench map |
-| XIV Armoured Regiment | Warhammer 40,000 | NATO, full colour |
-| Task Force Sable | Warhammer 40,000 | Inquisitorial dossier |
-| Cinder Wardens Chapter | Warhammer 40,000 | Ecclesiarchy missal |
-| Halvardine 61st Rifles | Warhammer 40,000 | 1940s typescript |
-| Relief of Corvane Hive | Warhammer 40,000 | Green dataslate |
+| Example | Mode | Size | Theme |
+| --- | --- | --- | --- |
+| 3rd Middenland Halberdiers | Fantasy | Small | Plain |
+| Karaz-a-Karak and Karak Kadrin | Fantasy | Medium | Grudge ledger |
+| Grand Alliance | Fantasy | Large | Illuminated manuscript |
+| Ultramarines 1st Demi-Company | Warhammer 40,000 | Small | Ecclesiarchy missal |
+| Cadian 731st Infantry Regiment | Warhammer 40,000 | Medium | Munitorum parchment |
+| Army Group Meridian | Warhammer 40,000 | Large | NATO, full colour |
 
-- The Muster of Emberdeep shows the customisation options: two clans with liveries and a badge on every
-  unit, a custom crest, a guild with its echelon as text in a different lettering, two mirrored
-  gyrocopter flights, honours, a motto, battle honours and a custom icon.
-- Cinder Wardens Chapter is a Space Marine Chapter: Chapter Command with the Librarius, Reclusiam
-  and Apothecarion, the veteran, battle, reserve and scout companies, the Armoury and the fleet.
-- Halvardine 61st Rifles repeats the regiment's badge on each unit and as the chart's crest, and
-  distinguishes its companies by hatching.
-- The Cadian, siege and armoured regiments are regimental charts: the headquarters with its staff,
-  battalions under Majors, companies under Captains, platoons or tank squadrons under Lieutenants,
-  and specialist companies (repair and recovery, siege engineers, the tanks' support company)
-  directly under the regiment. Only a headquarters unit has the staff line, with the echelon of the
-  formation it commands. Officers' tanks and Chimeras are entered in the headquarters element of
-  their battalion or company, so every formation's strength adds up.
-- The Cadian regiment's forward observers, snipers and recovery platoon are attached to infantry
-  companies. Set View to Deployment chart to see them there.
-- Relief of Corvane Hive has three top units with different commanders: an infantry battalion, a Space
-  Marine strike force and an air group. Its deployment chart shows the platoons and flights that are
-  attached across them.
-- The Throng of Duragrim Hold, the Cadian regiment and Relief of Corvane Hive have individuals in some
-  of their units.
-- The Cadian and armoured regiments use the organisation chart display. The siege regiment shows
-  all labels, with the location and date-time group of each unit.
-- The three regimental charts have about forty units each, the Chapter about fifty, The Muster of
-  Emberdeep and the Halvardine 61st Rifles about a dozen, and the others about twenty.
-- The examples fill in most of the form, so their files show the names and values of nearly every
-  field.
+- The small charts have six or seven symbols. Each unit shows its designation, commander and strength.
+- The medium charts have about 25 symbols. Each unit also shows its equipment, and some have notes.
+- The large charts have 55 and 61 symbols. Each unit also shows its location, date-time group and
+  notes. The three armies of the Grand Alliance and the three regiments of the Army Group have a
+  motto, a battle honour and a badge.
+- The Dwarf throng has one colour for each hold. The formations with troops from both holds have both
+  colours.
+- In the Grand Alliance the Empire's units have the colours of their provinces or cities, and the
+  Dwarfs those of their holds.
+- Army Group Meridian has an infantry, an armoured and a drop troop regiment, each in one colour. The
+  Imperial Navy wing in support of them is a second top unit.
+- Both large charts have units attached to other formations. Set View to Deployment chart to see them
+  there.
+- The Cadian regiment has a headquarters with its staff, battalions under Majors, companies under
+  Captains, and a repair company directly under the regiment. Only the headquarters unit has the staff
+  line, with the echelon of the formation it commands.
+- Between them the examples use most of the form's fields, so their files show the names and values
+  of those fields.
 
 Each example is a chart file in `presets/`, listed by name in `src/presets.rs`. `cargo test` opens
 every one and fails if an example has:
 
 - a key that matches no field of the form, or an id its mode doesn't have;
 - a label that is too long, or that contains a character the letterings can't draw;
-- a figure that doesn't add up, units of the same type with different modifiers, or a colour with
-  too little contrast;
+- a figure that doesn't add up, units of the same type and equipment with different modifiers, or a
+  colour with too little contrast;
 - a chart too wide to fit a window about 1220 pixels wide without scrolling.
 
 ## Run it

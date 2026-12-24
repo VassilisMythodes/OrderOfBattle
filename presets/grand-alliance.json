@@ -1,0 +1,140 @@
+{
+  "mode": "fantasy",
+  "look": { "style": "illuminated", "title": "Grand Alliance of Men, Dwarfs and High Elves", "marking": "Council of war at Bechafen", "footer": "Positions at dawn, 12 Sigmarzeit" },
+  "unit": {
+    "folk": "coalition", "icon": "warcouncil", "size": "alliance", "warband": true,
+    "name": "Grand Alliance", "commander": "Council of war", "wargear": "Three armies", "notes": "Holding the upper Talabec", "location": "Bechafen", "sighted": "12 Sigmarzeit", "hqcount": "30",
+    "subordinates": [
+      { "folk": "manling", "icon": "lord", "size": "army", "fill": "custom", "colour": "#a57fc4", "livery": "perpale", "colour2": "#ecc94b", "colourname": "Ostermark", "badge": "M50,0 L57,18 L76,12 L65,28 L80,42 L60,41 L50,58 L40,41 L20,42 L35,28 L24,12 L43,18 Z M38,52 L46,62 L30,100 L24,96 Z M62,52 L54,62 L70,100 L76,96 Z", "badgename": "Twin-tailed comet",
+        "name": "Army of the Empire", "commander": "Count Wolfram Hertwig", "wargear": "State troops, knights, guns", "notes": "Holds the left", "motto": "Faith, steel and gunpowder", "deeds": "Gates of Kislev", "location": "Mill Hill", "sighted": "12 Sigmarzeit", "hqcount": "20",
+        "subordinates": [
+          { "folk": "manling", "icon": "priest", "relation": "embedded", "fill": "custom", "colour": "#a57fc4", "livery": "perpale", "colour2": "#ecc94b", "colourname": "Ostermark",
+            "name": "Egon Marr", "notes": "Warrior Priest" },
+          { "folk": "manling", "icon": "wizard", "relation": "embedded", "fill": "custom", "colour": "#d9604f",
+            "name": "Anselm Voss", "notes": "Bright Wizard" },
+          { "folk": "manling", "icon": "halberdiers", "size": "battle", "fill": "custom", "colour": "#a57fc4", "livery": "perpale", "colour2": "#ecc94b", "colourname": "Ostermark",
+            "name": "State Troops", "commander": "Gen. Adler", "wargear": "Mixed arms", "notes": "Main line", "location": "Mill Hill", "sighted": "Dawn", "hqcount": "12",
+            "subordinates": [
+              { "folk": "manling", "icon": "halberdiers", "size": "regiment", "fill": "custom", "colour": "#6ea0d8", "livery": "perpale", "colour2": "#f7f7f2", "colourname": "Middenland",
+                "name": "3rd Middenland", "commander": "Capt. Brandt", "wargear": "Halberds", "notes": "First line", "location": "Mill Hill", "sighted": "Dawn", "count": "244" },
+              { "folk": "manling", "icon": "spears", "mod1": "shields", "size": "regiment", "status": "bloodied", "fill": "custom", "colour": "#a57fc4", "livery": "perpale", "colour2": "#ecc94b", "colourname": "Ostermark",
+                "name": "9th Ostermark", "commander": "Capt. Lenz", "wargear": "Spears, shields", "notes": "Lost 60 men", "location": "Mill Hill", "sighted": "Dawn", "count": "180" },
+              { "folk": "manling", "icon": "swordsmen", "mod1": "shields", "size": "regiment", "fill": "custom", "colour": "#d9604f", "livery": "perpale", "colour2": "#ecc94b", "colourname": "Talabecland",
+                "name": "5th Talabec", "commander": "Capt. Ritter", "wargear": "Swords, shields", "notes": "Second line", "location": "Mill Hill", "sighted": "Dawn", "count": "220" },
+              { "folk": "manling", "icon": "greatswords", "mod1": "plate", "mod2": "elite", "size": "company", "fill": "custom", "colour": "#8f2a22", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Carroburg",
+                "name": "Greatswords", "commander": "Sgt. Krieger", "wargear": "Plate armour", "notes": "Bodyguard", "location": "Mill Hill", "sighted": "Dawn", "count": "80" },
+              { "folk": "manling", "icon": "handguns", "mod1": "blackpowder", "mod2": "elite", "size": "company", "fill": "custom", "colour": "#2b2b2b", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Nuln",
+                "name": "Ironsides", "commander": "Sgt. Faber", "wargear": "Handguns", "notes": "Strongpoint", "location": "Old Mill", "sighted": "Dawn", "count": "100" },
+              { "folk": "manling", "icon": "scouts", "mod1": "bow", "mod2": "light", "size": "troop", "fill": "custom", "colour": "#8fbf78", "livery": "perpale", "colour2": "#d9604f", "colourname": "Hochland",
+                "name": "Huntsmen", "commander": "Jost Becker", "wargear": "Bows", "notes": "Covers ford", "location": "Birch Wood", "sighted": "Night", "count": "40" },
+              { "folk": "manling", "icon": "mobs", "mod2": "levy", "size": "company", "fill": "custom", "colour": "#a57fc4", "livery": "perpale", "colour2": "#ecc94b", "colourname": "Ostermark",
+                "name": "Free Company", "commander": "Kurt Hahn", "wargear": "Mixed arms", "notes": "Camp guard", "location": "Bechafen", "sighted": "Dawn", "count": "120" }
+            ] },
+          { "folk": "manling", "icon": "knights", "size": "battle", "fill": "custom", "colour": "#f7f7f2", "livery": "perpale", "colour2": "#d9604f", "colourname": "Reikland",
+            "name": "Reserve Wing", "commander": "Gen. Kessler", "wargear": "Lances, guns", "notes": "Held back", "location": "Low Meadow", "sighted": "Dawn", "hqcount": "10",
+            "subordinates": [
+              { "folk": "manling", "icon": "knights", "mod1": "polearms", "mod2": "elite", "size": "company", "fill": "custom", "colour": "#f7f7f2", "livery": "perpale", "colour2": "#d9604f", "colourname": "Reikland",
+                "name": "Reiksguard", "commander": "Capt. Falk", "wargear": "Lances", "notes": "Army reserve", "location": "Low Meadow", "sighted": "Dawn", "count": "100" },
+              { "folk": "manling", "icon": "knights", "mod1": "greatweapons", "mod2": "heavy", "size": "company", "fill": "custom", "colour": "#6ea0d8", "livery": "perpale", "colour2": "#f7f7f2", "colourname": "Middenland",
+                "name": "White Wolves", "commander": "Ulf Harke", "wargear": "Great hammers", "notes": "Army reserve", "location": "Low Meadow", "sighted": "Dawn", "count": "80" },
+              { "folk": "manling", "icon": "mountedscouts", "mod1": "repeating", "size": "troop", "attachedto": "High Elf Horse", "fill": "custom", "colour": "#d9604f", "livery": "perpale", "colour2": "#ecc94b", "colourname": "Talabecland",
+                "name": "Outriders", "commander": "Sgt. Lang", "wargear": "Repeater guns", "notes": "Flank guard", "location": "East road", "sighted": "Dawn", "count": "40", "direction": 60 },
+              { "folk": "manling", "icon": "mountedscouts", "mod1": "blackpowder", "mod2": "light", "size": "troop", "fill": "custom", "colour": "#a57fc4", "livery": "perpale", "colour2": "#ecc94b", "colourname": "Ostermark",
+                "name": "Pistoliers", "commander": "Sgt. Arndt", "wargear": "Pistols", "notes": "Screening", "location": "North bank", "sighted": "Night", "count": "40", "direction": 0 },
+              { "folk": "manling", "icon": "cannon", "size": "file", "fill": "custom", "colour": "#2b2b2b", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Nuln",
+                "name": "1st Battery", "commander": "Emil Strasser", "wargear": "3 Cannons", "notes": "Target: ford", "location": "Mill Hill", "sighted": "Dawn", "count": "9" },
+              { "folk": "manling", "icon": "stonethrower", "size": "file", "fill": "custom", "colour": "#2b2b2b", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Nuln",
+                "name": "2nd Battery", "commander": "Karl Wenzel", "wargear": "2 Mortars", "notes": "Target: ford", "location": "Low Meadow", "sighted": "Dawn", "count": "6" },
+              { "folk": "manling", "icon": "volleygun", "size": "file", "attachedto": "State Troops", "fill": "custom", "colour": "#2b2b2b", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Nuln",
+                "name": "3rd Battery", "commander": "Hugo Brenner", "wargear": "2 Helblasters", "notes": "Fire support", "location": "Mill Hill", "sighted": "Dawn", "count": "6" }
+            ] }
+        ] },
+      { "folk": "dwarf", "icon": "lord", "size": "army", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin", "badge": "M8,6 L92,6 L92,44 L60,44 L60,100 L40,100 L40,44 L8,44 Z", "badgename": "Dwarf hammer",
+        "name": "Dwarf Throng", "commander": "King Ungrim Ironfist", "wargear": "Axes, handguns, cannons", "notes": "Holds the centre", "motto": "Khazukan Kazakit-ha!", "deeds": "High Pass", "location": "The Ridge", "sighted": "12 Sigmarzeit", "hqcount": "8",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "karak", "size": "battle", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+            "name": "Karak Kadrin", "commander": "Thane Hakon", "wargear": "Axes, shields", "notes": "Main line", "location": "The Ridge", "sighted": "Dawn", "hqcount": "4",
+            "subordinates": [
+              { "folk": "dwarf", "icon": "clanwarriors", "mod1": "shields", "size": "regiment", "stack": 3, "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+                "name": "Clan Warriors", "commander": "Thane Garil", "wargear": "Axes, shields", "notes": "First line", "location": "The Ridge", "sighted": "Dawn", "count": "600" },
+              { "folk": "dwarf", "icon": "longbeards", "mod1": "greatweapons", "mod2": "veteran", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+                "name": "Longbeards", "commander": "Gorek", "wargear": "Great axes", "notes": "Second line", "location": "The Ridge", "sighted": "Dawn", "count": "150",
+                "subordinates": [
+                  { "folk": "dwarf", "icon": "smith", "relation": "embedded", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+                    "name": "Kargun", "notes": "Runesmith" }
+                ] },
+              { "folk": "dwarf", "icon": "hammerers", "mod1": "greatweapons", "mod2": "royal", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+                "name": "Hammerers", "commander": "Thane Ull", "wargear": "Great hammers", "notes": "Bodyguard", "location": "The Ridge", "sighted": "Dawn", "count": "80" },
+              { "folk": "dwarf", "icon": "slayers", "mod2": "unbreakable", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+                "name": "Slayers", "commander": "Rorek", "wargear": "Slayer axes", "notes": "First assault", "location": "North bank", "sighted": "Dawn", "count": "120", "direction": 0 },
+              { "folk": "dwarf", "icon": "crossbows", "mod1": "crossbow", "size": "company", "attachedto": "State Troops", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+                "name": "Quarrellers", "commander": "Mundri", "wargear": "Crossbows", "notes": "Fire support", "location": "Mill Hill", "sighted": "Dawn", "count": "140" },
+              { "folk": "dwarf", "icon": "miners", "mod2": "tunnelling", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+                "name": "Miners", "commander": "Rodrin", "wargear": "Pickaxes", "notes": "Digging in", "location": "The Ridge", "sighted": "Night", "count": "80" },
+              { "folk": "dwarf", "icon": "scouts", "mod1": "crossbow", "mod2": "vanguard", "size": "troop", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+                "name": "Rangers", "commander": "Ketil", "wargear": "Crossbows", "notes": "Scouting", "location": "Peak Pass", "sighted": "Night", "count": "60" }
+            ] },
+          { "folk": "dwarf", "icon": "karak", "size": "battle", "fill": "custom", "colour": "#9fb7b9", "colourname": "Zhufbar",
+            "name": "Zhufbar", "commander": "Thane Gund", "wargear": "Handguns", "notes": "Holds crossing", "location": "Stone Bridge", "sighted": "Dawn", "hqcount": "4",
+            "subordinates": [
+              { "folk": "dwarf", "icon": "ironbreakers", "mod1": "shields", "mod2": "heavy", "size": "company", "fill": "custom", "colour": "#9fb7b9", "colourname": "Zhufbar",
+                "name": "Ironbreakers", "commander": "Glorin", "wargear": "Axes, shields", "notes": "First line", "location": "Stone Bridge", "sighted": "Dawn", "count": "100" },
+              { "folk": "dwarf", "icon": "irondrakes", "mod1": "drakefire", "size": "company", "fill": "custom", "colour": "#9fb7b9", "colourname": "Zhufbar",
+                "name": "Irondrakes", "commander": "Thori", "wargear": "Drakeguns", "notes": "First line", "location": "Stone Bridge", "sighted": "Dawn", "count": "60" },
+              { "folk": "dwarf", "icon": "handguns", "mod1": "blackpowder", "size": "company", "fill": "custom", "colour": "#9fb7b9", "colourname": "Zhufbar",
+                "name": "Thunderers", "commander": "Galin", "wargear": "Handguns", "notes": "Second line", "location": "Stone Bridge", "sighted": "Dawn", "count": "120" },
+              { "folk": "dwarf", "icon": "cannon", "size": "file", "fill": "custom", "colour": "#9fb7b9", "colourname": "Zhufbar",
+                "name": "4th Battery", "commander": "Logazor", "wargear": "3 Cannons", "notes": "Target: bridge", "location": "The Ridge", "sighted": "Dawn", "count": "9",
+                "subordinates": [
+                  { "folk": "dwarf", "icon": "engineer", "relation": "embedded", "fill": "custom", "colour": "#9fb7b9", "colourname": "Zhufbar",
+                    "name": "Skalf", "notes": "Engineer" }
+                ] },
+              { "folk": "dwarf", "icon": "volleygun", "size": "file", "fill": "custom", "colour": "#9fb7b9", "colourname": "Zhufbar",
+                "name": "5th Battery", "commander": "Varn", "wargear": "2 Organ guns", "notes": "Target: bridge", "location": "Stone Bridge", "sighted": "Dawn", "count": "6" },
+              { "folk": "dwarf", "icon": "gyrocopter", "mod2": "flying", "size": "file", "fill": "custom", "colour": "#9fb7b9", "colourname": "Zhufbar",
+                "name": "1st Flight", "commander": "Ebbi", "wargear": "4 Gyrocopters", "notes": "Scouting", "location": "North bank", "sighted": "Dawn", "count": "4", "direction": 0 }
+            ] }
+        ] },
+      { "folk": "highelf", "icon": "lord", "size": "army", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan", "badge": "M50,0 L62,22 L58,38 L74,28 L86,54 L80,80 L50,100 L20,80 L14,54 L28,40 L36,54 L42,28 Z", "badgename": "Flame of Asuryan",
+        "name": "Host of Ulthuan", "commander": "Prince Aerandir", "wargear": "Spears, bows, lances", "notes": "Holds the right", "motto": "For Ulthuan", "deeds": "Finuval Plain", "location": "Long Field", "sighted": "12 Sigmarzeit", "hqcount": "10",
+        "subordinates": [
+          { "folk": "highelf", "icon": "wizard", "relation": "embedded", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+            "name": "Ilvaris", "notes": "Archmage" },
+          { "folk": "highelf", "icon": "spears", "size": "battle", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+            "name": "High Elf Foot", "commander": "Lord Calenor", "wargear": "Spears, bows", "notes": "Main line", "location": "Long Field", "sighted": "Dawn", "hqcount": "6",
+            "subordinates": [
+              { "folk": "highelf", "icon": "spears", "mod1": "shields", "size": "regiment", "stack": 2, "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Spearmen", "commander": "Elthir", "wargear": "Spears, shields", "notes": "First line", "location": "Long Field", "sighted": "Dawn", "count": "480" },
+              { "folk": "highelf", "icon": "marines", "mod1": "bow", "size": "company", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Sea Guard", "commander": "Orin", "wargear": "Spears, bows", "notes": "First line", "location": "Long Field", "sighted": "Dawn", "count": "160" },
+              { "folk": "highelf", "icon": "bows", "mod1": "bow", "size": "company", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Archers", "commander": "Faelar", "wargear": "Longbows", "notes": "Second line", "location": "Long Field", "sighted": "Dawn", "count": "200" },
+              { "folk": "highelf", "icon": "axemen", "mod1": "greatweapons", "mod2": "elite", "size": "company", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "White Lions", "commander": "Korlaen", "wargear": "Great axes", "notes": "Bodyguard", "location": "Long Field", "sighted": "Dawn", "count": "80" },
+              { "folk": "highelf", "icon": "swordsmen", "mod1": "greatweapons", "mod2": "elite", "size": "company", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Swordmasters", "commander": "Belisar", "wargear": "Great swords", "notes": "Army reserve", "location": "Old Farm", "sighted": "Dawn", "count": "60" },
+              { "folk": "highelf", "icon": "halberdiers", "mod2": "elite", "size": "company", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Phoenix Guard", "commander": "Caradan", "wargear": "Halberds", "notes": "Army reserve", "location": "Old Farm", "sighted": "Dawn", "count": "60" },
+              { "folk": "highelf", "icon": "skirmishers", "mod1": "bow", "mod2": "ambush", "size": "troop", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Shadow Warriors", "commander": "Nethil", "wargear": "Longbows", "notes": "Scouting", "location": "Far Wood", "sighted": "Night", "count": "40" }
+            ] },
+          { "folk": "highelf", "icon": "lancers", "size": "battle", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+            "name": "High Elf Horse", "commander": "Lord Thalion", "wargear": "Lances, bows", "notes": "Right flank", "location": "East road", "sighted": "Dawn", "hqcount": "6",
+            "subordinates": [
+              { "folk": "highelf", "icon": "lancers", "mod1": "polearms", "size": "company", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Silver Helms", "commander": "Arandil", "wargear": "Lances", "notes": "Second wave", "location": "East road", "sighted": "Dawn", "count": "100", "direction": 45 },
+              { "folk": "highelf", "icon": "knights", "mod1": "polearms", "mod2": "elite", "size": "troop", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Dragon Princes", "commander": "Imrael", "wargear": "Lances", "notes": "Main effort", "location": "East road", "sighted": "Dawn", "count": "40", "direction": 45 },
+              { "folk": "highelf", "icon": "horsearchers", "mod1": "bow", "mod2": "light", "size": "troop", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Reavers", "commander": "Lirael", "wargear": "Spears, bows", "notes": "Screening", "location": "Far Wood", "sighted": "Night", "count": "60", "direction": 90 },
+              { "folk": "highelf", "icon": "chariots", "size": "file", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Tiranoc", "commander": "Tharin", "wargear": "6 Chariots", "notes": "Second wave", "location": "East road", "sighted": "Dawn", "count": "12" },
+              { "folk": "highelf", "icon": "boltthrower", "mod1": "repeating", "size": "file", "attachedto": "Zhufbar", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "6th Battery", "commander": "Maelin", "wargear": "4 Eagle Claws", "notes": "Fire support", "location": "Stone Bridge", "sighted": "Dawn", "count": "8" },
+              { "folk": "highelf", "icon": "eagles", "mod2": "flying", "size": "band", "status": "expected", "fill": "custom", "colour": "#7fc4bd", "livery": "chief", "colour2": "#f7f7f2", "colourname": "Ulthuan",
+                "name": "Eagle Flight", "commander": "Aerion", "wargear": "5 Great Eagles", "notes": "Due at noon", "location": "Erengrad", "sighted": "Night", "count": "5" }
+            ] }
+        ] }
+    ]
+  }
+}

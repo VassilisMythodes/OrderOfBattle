@@ -1,0 +1,72 @@
+{
+  "mode": "fantasy",
+  "look": { "style": "ledger", "title": "Throng of Karaz-a-Karak and Karak Kadrin", "footer": "Strengths as mustered at Karak Kadrin" },
+  "unit": {
+    "folk": "dwarf", "icon": "highking", "size": "army", "fill": "custom", "colour": "#6b93bf", "livery": "perpale", "colour2": "#efa95f", "colourname": "Karaz-a-Karak",
+    "name": "Combined Throng", "commander": "High King Thorgrim Grudgebearer", "wargear": "Axe of Grimnir, Throne of Power", "notes": "Marching on Karak Ungor", "hqcount": "5",
+    "subordinates": [
+      { "folk": "dwarf", "icon": "battlestandard", "relation": "embedded", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+        "name": "Bromgar Ulfsson", "notes": "Standard bearer" },
+      { "folk": "dwarf", "icon": "karak", "size": "battle", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+        "name": "Karaz-a-Karak", "commander": "Thane Skorri Angrimsson", "wargear": "Axes, hammers, handguns", "hqcount": "4",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "hammerers", "mod1": "greatweapons", "size": "company", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "High King's Guard", "commander": "Hadrin Okrisson", "wargear": "Great hammers", "notes": "Army reserve", "count": "100" },
+          { "folk": "dwarf", "icon": "ironbreakers", "mod1": "plate", "size": "company", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "Ironbreakers", "commander": "Morek Skalfsson", "wargear": "Axes, gromril armour", "count": "120",
+            "subordinates": [
+              { "folk": "dwarf", "icon": "smith", "relation": "embedded", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+                "name": "Thrund Hakonsson", "notes": "Runesmith" }
+            ] },
+          { "folk": "dwarf", "icon": "longbeards", "mod1": "greatweapons", "mod2": "veteran", "size": "company", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "Longbeards", "commander": "Magnir Yorrisson", "wargear": "Great axes", "count": "160" },
+          { "folk": "dwarf", "icon": "clanwarriors", "mod1": "shields", "size": "regiment", "stack": 3, "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "Clan Warriors", "commander": "Thane Storri Ketilsson", "wargear": "Axes, shields", "count": "600" },
+          { "folk": "dwarf", "icon": "handguns", "mod1": "blackpowder", "size": "company", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "Thunderers", "commander": "Bodri Garilsson", "wargear": "Handguns", "count": "120" },
+          { "folk": "dwarf", "icon": "anvilofdoom", "mod1": "runic", "size": "band", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "Anvil Guards", "commander": "Runelord Kragg the Grim", "wargear": "Anvil of Doom", "count": "3" }
+        ] },
+      { "folk": "dwarf", "icon": "karak", "size": "battle", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+        "name": "Karak Kadrin", "commander": "King Ungrim Ironfist", "wargear": "Axe of Dargo, Slayer Crown", "hqcount": "3",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "hammerers", "mod1": "greatweapons", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+            "name": "Drakebeard Guard", "commander": "Thane Ull Hammerhand", "wargear": "Great hammers", "count": "80" },
+          { "folk": "dwarf", "icon": "slayers", "mod2": "unbreakable", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+            "name": "Slayers", "commander": "Rorek the Scarred", "wargear": "Slayer axes", "notes": "Leads the assault", "count": "150",
+            "subordinates": [
+              { "folk": "dwarf", "icon": "dragonslayers", "relation": "embedded", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+                "name": "Skag Borrisson", "notes": "Dragon Slayer" }
+            ] },
+          { "folk": "dwarf", "icon": "clanwarriors", "mod1": "shields", "size": "regiment", "stack": 2, "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+            "name": "Clan Warriors", "commander": "Thane Garil Hakonsson", "wargear": "Axes, shields", "count": "400" },
+          { "folk": "dwarf", "icon": "crossbows", "mod1": "crossbow", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+            "name": "Quarrellers", "commander": "Mundri Thorisson", "wargear": "Crossbows", "count": "140" },
+          { "folk": "dwarf", "icon": "irondrakes", "mod1": "drakefire", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+            "name": "Irondrakes", "commander": "Norgrim Drongsson", "wargear": "Drakeguns", "count": "60" }
+        ] },
+      { "folk": "dwarf", "icon": "mountaineers", "size": "regiment", "fill": "custom", "colour": "#6b93bf", "livery": "perpale", "colour2": "#efa95f", "colourname": "Karaz-a-Karak",
+        "name": "Vanguard", "commander": "Thane Rodrin Skagsson", "wargear": "Axes, crossbows, picks", "notes": "Troops of both holds", "hqcount": "2",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "scouts", "mod1": "crossbow", "mod2": "vanguard", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+            "name": "Rangers", "commander": "Ketil Finnsson", "wargear": "Crossbows, great axes", "notes": "Scouting the pass", "count": "80" },
+          { "folk": "dwarf", "icon": "miners", "mod2": "tunnelling", "size": "company", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "Miners", "commander": "Barin Krakisson", "wargear": "Pickaxes, blasting charges", "notes": "Clearing the old tunnels", "count": "100" },
+          { "folk": "dwarf", "icon": "gyrocopter", "mod2": "flying", "size": "file", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "Gyrocopter Flight", "commander": "Dorin Varnsson", "wargear": "3 Gyrocopters", "count": "3" }
+        ] },
+      { "folk": "dwarf", "icon": "engineersguild", "size": "company", "fill": "custom", "colour": "#6b93bf", "livery": "perpale", "colour2": "#efa95f", "colourname": "Karaz-a-Karak",
+        "name": "War Machines", "throng": "Engineers' Guild", "commander": "Burlok Damminson", "wargear": "Cannons, stone throwers", "notes": "Crews of both holds", "hqcount": "4",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "cannon", "size": "file", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "1st Battery", "commander": "Lunn Gorimsson", "wargear": "2 Cannons", "count": "6" },
+          { "folk": "dwarf", "icon": "volleygun", "size": "file", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
+            "name": "2nd Battery", "commander": "Okri Magnirsson", "wargear": "2 Organ guns", "count": "6" },
+          { "folk": "dwarf", "icon": "stonethrower", "size": "file", "status": "expected", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+            "name": "3rd Battery", "commander": "Furgil Bodrisson", "wargear": "2 Grudge throwers", "notes": "Three days behind", "count": "6" },
+          { "folk": "dwarf", "icon": "goblinhewer", "size": "band", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
+            "name": "4th Battery", "commander": "Yorri Drakisson", "wargear": "1 Goblin-hewer", "count": "3" }
+        ] }
+    ]
+  }
+}
