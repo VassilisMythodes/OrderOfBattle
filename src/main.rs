@@ -189,10 +189,10 @@ fn main() {
     on("look", "input", |page| {
         page.take_up();
         page.soon();
-        // the kept units are drawn as they would join the chart, in its look
-        page.shelve(false);
         page.later();
     });
+    // the kept units are drawn as they would join the chart, in its look: once a setting is whole, not at every key of it
+    on("look", "change", |page| page.shelve(false));
     // another tab of this page has kept or forgotten a unit or a mark: this one takes it up, or would write over it
     let win = PAGE.with(|page| page.win.clone());
     hear(&win, "storage", |page, _| {
