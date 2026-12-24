@@ -489,6 +489,9 @@ fn main() {
             }
         }
     });
+    // the last step: the deploy looks for this mark on the built page, as a panic anywhere above leaves a page that is
+    // drawn and dead
+    PAGE.with(|page| page.doc.body().unwrap().set_attribute("data-ready", "").unwrap());
 }
 
 /// The marks kept in this browser, as it holds them now: a stranger's to the page as much as any file,
