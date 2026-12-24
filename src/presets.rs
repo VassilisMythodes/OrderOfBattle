@@ -254,10 +254,11 @@ mod tests {
                 if w / 4.0 > ROOM {
                     wide.push(format!("{name} is {w:.0} wide"));
                 }
-                // every formation's figures add up, and units alike wear alike
-                wrong.extend(checks(list).into_iter().map(|c| format!("{name}: {}", c.0)));
             };
             open(mode, name, text, |list| {
+                // every formation's figures add up, and units alike wear alike, in the whole chart, as the page checks it:
+                // a view leaves out the units that are collapsed or hidden
+                wrong.extend(checks(list).into_iter().map(|c| format!("{name}: {}", c.0)));
                 arrange(list, &mut look);
                 let gets: Vec<_> = list.iter().map(|u| move |k: &str| if k == "view" { VIEWS[0].0.to_string() } else { u.1(k) }).collect();
                 arrange(&list.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<Unit>>(), &mut look);
