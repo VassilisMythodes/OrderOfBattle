@@ -2791,13 +2791,18 @@ fn reorder<T>(units: &[(usize, T)], moved: &[(usize, Spot)]) -> Vec<(usize, usiz
 
 /// Moves units to their spots, every unit still attached to the unit it was attached to. Returns the chart's new order: the
 /// depth of each unit, the place it had, and what its `attachedto` field now says, blank if that names no unit. Or says why
-/// they stay: another unit would have the name of one that a unit is attached to, and be taken for it.
+/// they stay: another unit would have the name of one that a unit is attached to, and be taken for it, or that one would be
+/// an individual, which no unit is attached to.
 pub fn reassign(units: &[Unit], moved: &[(usize, Spot)]) -> Result<Vec<(usize, usize, String)>, String> {
     let (was, order) = (hosts(units), reorder(units, moved));
     let list: Vec<Unit> = order.iter().map(|&(depth, i)| (depth, units[i].1)).collect();
     let hosts: Vec<Option<usize>> = order.iter().map(|o| was[o.1].and_then(|host| order.iter().position(|o| o.1 == host))).collect();
     let (designations, addresses) = (designations(&list), addresses(&list, &hosts));
     for (i, host) in hosts.iter().enumerate().filter_map(|(i, host)| Some((i, (*host)?))) {
+        if embedded(&list, host) {
+            let name = who(list[host].1);
+            return Err(format!("Not moved. {} is attached to {name}, which would become an embedded individual. Change the command relationship of {name} first.", who(list[i].1)));
+        }
         // one that is now under the unit attached to it is named by nothing, which `checks` lists
         if meant(&list, &designations, i, &addresses[i]).first().is_some_and(|&now| now != host) {
             return Err(format!("Not moved. Two units there would have the designation \"{}\", and {} is attached to one of them. Rename one of them first.", who(list[host].1), who(list[i].1)));
@@ -4159,6 +4164,14 @@ mod tests {
         assert_eq!((moved("name=Mortars", 3, Spot::Under(4)), moved("name=Mortars&attachedto=C Coy", 3, Spot::Under(4))), (Ok("".into()), Ok("".into())));
         // a unit moved under the one that is attached to it is left for `checks` to list
         assert_eq!(moved("name=Mortars&attachedto=B Coy", 4, Spot::Under(9)), Ok("B Coy".into()));
+        // nor does a move leave a unit attached to an individual, which one so marked becomes once it has a parent unit and no
+        // subordinates: where its last one leaves it, or it leaves the top of the chart
+        let hero = "name=Sgt Kell&relation=embedded";
+        let marked = |to: &str, moved: usize, spot: Spot| list("", &[(0, "name=Regt"), (1, hero), (2, "name=A Sqn"), (1, to), (0, "name=Capt Voss&relation=embedded")], |units| reassign(units, &[(moved, spot)]));
+        let why = |name: &str| Err(format!("Not moved. Mortars is attached to {name}, which would become an embedded individual. Change the command relationship of {name} first."));
+        assert_eq!(marked("name=Mortars&attachedto=Sgt Kell", 2, Spot::Under(0)), why("Sgt Kell"));
+        assert_eq!(marked("name=Mortars&attachedto=Capt Voss", 4, Spot::Under(0)), why("Capt Voss"));
+        assert!(marked("name=Mortars", 2, Spot::Under(0)).is_ok() && marked("name=Mortars&attachedto=Sgt Kell", 2, Spot::Under(1)).is_ok());
         // two designations that differ only in the case of their letters are one, in any alphabet, and both are offered with
         // their parent units; an individual's is no unit's
         let greek = [(0, "name=Regt"), (1, "name=1st Bn"), (2, "name=Λόχος"), (2, "name=B Coy"), (1, "name=2nd Bn"), (2, "name=ΛΌΧΟΣ"), (3, "name=B Coy&relation=embedded")];
