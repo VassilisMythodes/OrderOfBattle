@@ -117,7 +117,7 @@ struct Page {
     /// The unit each unit is attached to, settled at the first key typed into the designation field and empty until then:
     /// see `carry`.
     hosts: RefCell<Vec<Option<usize>>>,
-    /// The units kept for reuse, each a file as Save unit JSON writes it. The browser keeps them where it
+    /// The units kept for reuse, each a file as Save unit as file writes it. The browser keeps them where it
     /// will; where it will not, they last as long as the page.
     kept: RefCell<Array>,
     /// The chart as it stood after each of its last changes, as links, and which of them it stands at now.
@@ -334,7 +334,7 @@ fn main() {
         key.prevent_default();
         page.walk(back);
     });
-    // Save unit JSON is pointed at the picked unit as it is clicked, before the browser follows it
+    // Save unit as file is pointed at the picked unit as it is clicked, before the browser follows it
     for event in ["click", "contextmenu"] {
         on("unit-json", event, |page| page.offer_unit());
     }
@@ -358,7 +358,7 @@ fn main() {
             let (file, depth) = (page.kept.borrow().get(i), page.units.borrow()[page.unit()].0 + 1);
             page.add(page.units_of(&file, depth));
         } else if let Some(i) = number("data-forget") {
-            // nothing brings a forgotten unit back, and Forget stands beside Add
+            // nothing brings a deleted unit back, and Delete stands beside Add
             if !page.win.confirm_with_message("Delete this unit from the library? This can't be undone.").unwrap_or(false) {
                 return;
             }
@@ -456,7 +456,7 @@ fn main() {
         let _ = web_sys::Url::revoke_object_url(&page.picture.src());
         page.say("This image couldn't be read. Try another file.");
     });
-    // Your marks: what the pad's choice holds now is kept, to be worn again on any unit
+    // Save to library, on the pad: what the pad's choice holds now is kept, to be worn again on any unit
     on("own-pad-keep", "click", |page| {
         let mark = page.aim().and_then(|(field, _)| Reflect::get(&field, &"value".into()).ok()?.as_string()).unwrap_or_default();
         let why = if !wearable(&mark) {
@@ -482,7 +482,7 @@ fn main() {
                 page.put(&mark);
             }
         } else if let Some(i) = number("data-forget").filter(|&i| i < page.marks.borrow().len()) {
-            // nothing brings a forgotten mark back, and Forget stands beside Add
+            // nothing brings a deleted drawing back, and Delete stands beside Use
             if page.win.confirm_with_message("Delete this drawing from the library? Units that already use it are not affected.").unwrap_or(false) {
                 page.marks.borrow_mut().remove(i);
                 page.rack(true);
@@ -868,11 +868,11 @@ impl Page {
         let mode = if grim { "40k" } else { "" };
         doc.query_selector(&format!(".modes [data-mode='{mode}']")).unwrap().unwrap().set_attribute("aria-current", "page").unwrap();
         if grim {
-            // the mode survives every reset of the look, and the page speaks of the Imperial Guard
+            // the mode survives every reset of the look, and the page speaks of Warhammer 40,000
             look.query_selector("[name=mode]").unwrap().unwrap().set_attribute("value", mode).unwrap();
             doc.document_element().unwrap().set_attribute("class", "grim").unwrap();
             doc.get_element_by_id("reset").unwrap().set_attribute("href", "#mode=40k").unwrap();
-            doc.set_title("Order of Battle: Imperial Guard charts");
+            doc.set_title("Order of Battle: Warhammer 40,000 charts");
             let swaps = doc.query_selector_all("[data-g]").unwrap();
             for i in 0..swaps.length() {
                 let el: Element = swaps.item(i).unwrap().unchecked_into();
@@ -1595,7 +1595,7 @@ impl Page {
         link.set_attribute("download", &format!("{name}.json")).unwrap();
     }
 
-    /// Points Save unit JSON at the picked unit and all under it, a chart's file of its own.
+    /// Points Save unit as file at the picked unit and all under it, a chart's file of its own.
     fn offer_unit(&self) {
         let (units, at) = (self.units.borrow(), self.at.get());
         let name = symbol::slug(&symbol::describe(&reader(&units[at].1, &self.settings())));
@@ -1720,7 +1720,7 @@ impl Page {
         self.add(parse(text, "a unit").and_then(|file| self.units_of(&file, depth)));
     }
 
-    /// Keeps the units of a file: one that Save kept units wrote, or one unit's file. What is kept
+    /// Keeps the units of a file: one that Export library wrote, or one unit's file. What is kept
     /// already is not kept twice.
     fn take(&self, text: &str) {
         let file = match parse(text, "a unit") {

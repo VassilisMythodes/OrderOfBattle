@@ -80,9 +80,9 @@ const EMBEDDED: usize = 4;
 /// two hide more of the labels.
 pub const DISPLAYS: &[(&str, &str)] = &[("org", "Organisation chart"), ("names", "Designation and strength only"), ("nonotes", "All labels except notes")];
 
-/// The labels each display leaves out, by its id.
 /// The displays that leave out each unit's direction of movement, and with it the key's arrow.
 const STILL: &[&str] = &["org", "names"];
+/// The labels each display leaves out, by its id.
 const HIDDEN: &[(&str, &[&str])] =&[("org", &["sighted", "location"]), ("names", &["sighted", "location", "wargear", "commander", "notes", "throng", "motto", "deeds"]), ("nonotes", &["notes"])];
 
 /// (id, label) of the chart's views. The page lists the default, the administrative chart, first, with no
