@@ -1782,7 +1782,7 @@ fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
         let [sum, sumkit] = now.told();
         held[n] = all;
         // the HQ element of a unit that has none under it but those attached to it is what it holds itself
-        let hq = |held: &str, own: &str| if get(held).trim().is_empty() && leads(&list, n) && !leads(units, i) { get(own) } else { get(held) };
+        let hq = |held: &str, own: &str| if !get(own).trim().is_empty() && leads(&list, n) && !leads(units, i) { get(own) } else { get(held) };
         told[n] = vec![("count", count), ("wargear", wargear), ("hqcount", hq("hqcount", "count")), ("hqkit", hq("hqkit", "wargear")), ("total", sum), ("totalkit", sumkit)];
         if drawn > 1 {
             told[n].push(("stack", drawn.min(4).to_string()));
@@ -1912,10 +1912,10 @@ impl Tally {
 }
 
 /// What a unit holds itself. A formation holds what its HQ holds, as the fields for that say. A unit that
-/// commands none holds what its strength and its wargear say, unless those same fields say otherwise.
+/// commands none holds what its strength and its wargear say, each by itself, and what those same fields say where one is blank.
 fn holds(units: &[Unit], i: usize) -> Tally {
     let (get, led) = (units[i].1, under(units, i).any(|j| commands(units, i, j)));
-    let own = |hq: &str, stated: &str| if led || !get(hq).trim().is_empty() { get(hq) } else { get(stated) };
+    let own = |hq: &str, stated: &str| if led || get(stated).trim().is_empty() { get(hq) } else { get(stated) };
     let count = own("hqcount", "count");
     let mut t = Tally::of(&count, &own("hqkit", "wargear"));
     // a formation's HQ that gives no count has nobody but whom its units count
@@ -3769,6 +3769,21 @@ mod tests {
             _ => gets[0](k),
         });
         assert!(svg.contains(&alone[alone.find('>').unwrap() + 1..alone.len() - 6]), "the battalion is not drawn with its strength and (+-)");
+        // a unit that commands none holds the strength and the equipment it states, whatever its HQ fields say, and what those
+        // say only where it states nothing; a strength in words is not known, though its HQ personnel are a number: both are meant
+        let coy = |fields: &str| list(look, &[(0, "name=1st Bn"), (1, fields), (1, "name=B Coy&count=120&wargear=3 Leman Russ")], |units| {
+            let t = tallies(units);
+            assert!(checks(units).is_empty());
+            (t[0].pers(), listed(&t[0].kit))
+        });
+        for (fields, pers, kit) in [
+            ("count=120&hqcount=10&wargear=3 Leman Russ&hqkit=1 Chimera", "240", "6 Leman Russ"),
+            ("hqcount=10&wargear=3 Leman Russ&hqkit=1 Chimera", "130", "6 Leman Russ"),
+            ("count=4 tanks&hqcount=10", "120+", "3 Leman Russ"),
+            ("hqcount=10&hqkit=1 Chimera", "130", "1 Chimera, 3 Leman Russ"),
+        ] {
+            assert_eq!(coy(fields), (pers.to_string(), kit.to_string()), "{fields}");
+        }
         // solid lines to its own, dashed to the attached, dotted to the one in support, chain to the detached
         for dashes in ["14 8", "0.01 10", "16 5 3 5"] {
             assert_eq!(svg.matches(&format!("stroke-dasharray=\"{dashes}\"")).count(), 1, "{dashes}");
@@ -4798,6 +4813,10 @@ mod tests {
             let staff = list(&format!("view=deployment{look}"), &guard, |units| arrange(units, |list, _| ["hqcount", "hqkit"].map(|k| list[0].1(k))));
             assert_eq!(staff, ["50", "3 Chimeras"], "{look}");
         }
+        // that is its strength and its equipment, which count ahead of what its HQ fields say
+        let guard = [(0, "name=Guard&count=50&hqcount=5&wargear=3 Chimeras&hqkit=1 Leman Russ"), guard[1], guard[2]];
+        let row = list("view=deployment", &guard, |units| arrange(units, |list, _| ["hqcount", "hqkit", "total", "totalkit"].map(|k| list[0].1(k))));
+        assert_eq!(row, ["50", "3 Chimeras", "80", "3 Chimeras"]);
         // strengths may differ, and are added up
         let mut other = regiment.clone();
         other[1].1 = other[1].1.replace("hqcount=20", "hqcount=21");
