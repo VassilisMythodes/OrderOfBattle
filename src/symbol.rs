@@ -1517,9 +1517,10 @@ fn leads(units: &[Unit], i: usize) -> bool {
 /// after it where two units share one, "1st Platoon, B Company".
 pub fn calls(units: &[Unit]) -> Vec<String> {
     let names: Vec<String> = units.iter().map(|u| u.1("name").trim().to_string()).collect();
-    let shared = |name: &str| names.iter().filter(|n| n.eq_ignore_ascii_case(name)).count() > 1;
+    let lower = designations(units);
+    let shared = |name: &str| lower.iter().filter(|n| *n == name).count() > 1;
     let call = |i: usize| match over(units, i).map(|p| &names[p]) {
-        Some(parent) if !names[i].is_empty() && !parent.is_empty() && shared(&names[i]) => format!("{}, {parent}", names[i]),
+        Some(parent) if !lower[i].is_empty() && !parent.is_empty() && shared(&lower[i]) => format!("{}, {parent}", names[i]),
         _ => names[i].clone(),
     };
     (0..units.len()).map(call).collect()
@@ -4158,6 +4159,10 @@ mod tests {
         assert_eq!((moved("name=Mortars", 3, Spot::Under(4)), moved("name=Mortars&attachedto=C Coy", 3, Spot::Under(4))), (Ok("".into()), Ok("".into())));
         // a unit moved under the one that is attached to it is left for `checks` to list
         assert_eq!(moved("name=Mortars&attachedto=B Coy", 4, Spot::Under(9)), Ok("B Coy".into()));
+        // two designations that differ only in the case of their letters are one, in any alphabet, and both are offered with
+        // their parent units; an individual's is no unit's
+        let greek = [(0, "name=Regt"), (1, "name=1st Bn"), (2, "name=Λόχος"), (2, "name=B Coy"), (1, "name=2nd Bn"), (2, "name=ΛΌΧΟΣ"), (3, "name=B Coy&relation=embedded")];
+        assert_eq!(list("", &greek, calls)[2..], ["Λόχος, 1st Bn", "B Coy", "2nd Bn", "ΛΌΧΟΣ, 2nd Bn", "B Coy"]);
     }
 
     /// On the deployment chart a unit is attached to the unit it is dropped on, by a name that means no other, each of a
