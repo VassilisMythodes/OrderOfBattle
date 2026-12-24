@@ -2933,7 +2933,7 @@ const PACKED: &str = "chart=";
 
 /// The most a packed link may unpack to: far more than a chart of 500 units holds, and far short of
 /// what a link that unpacked without end would take of a browser's memory.
-const MAX_UNPACKED: usize = 1 << 22;
+pub const MAX_UNPACKED: usize = 1 << 22;
 
 /// URL-safe base64, which nothing between one browser and another changes in a link.
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
