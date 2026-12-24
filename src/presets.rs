@@ -178,11 +178,14 @@ mod tests {
             };
             kept.insert(key.clone(), text);
         }
-        // a box the form ticks at first stays ticked unless the file clears it
-        for (name, tag) in form {
-            if attr(tag, "type") == Some("checkbox") && tag.contains(" checked") && !object.iter().any(|(k, _)| k == name) {
-                kept.insert(name.to_string(), "1".into());
-            }
+        // what the file leaves out is as the form has it at first: a box ticked, a colour or a number set
+        for (name, tag) in form.iter().filter(|(name, _)| !object.iter().any(|(k, _)| k == name)) {
+            let first = match attr(tag, "type") {
+                Some("checkbox") if tag.contains(" checked") => Some("1"),
+                Some("color" | "number") => attr(tag, "value"),
+                _ => None,
+            };
+            kept.extend(first.map(|v| (name.to_string(), v.to_string())));
         }
         kept.retain(|_, v| !v.is_empty());
         kept
