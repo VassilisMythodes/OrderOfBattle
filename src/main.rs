@@ -121,8 +121,9 @@ struct Page {
     /// The units kept for reuse, each a file as Save unit as file writes it. The browser keeps them where it
     /// will; where it will not, they last as long as the page.
     kept: RefCell<Array>,
-    /// The chart as it stood after each of its last changes, as links, and which of them it stands at now.
-    past: RefCell<(Vec<String>, usize)>,
+    /// The chart as it stood after each of its last changes, as links, each with the unit last picked while it stood so,
+    /// and which of them it stands at now.
+    past: RefCell<(Vec<(String, usize)>, usize)>,
     /// What is drawn on the pad: each shape's points on its grid, and whether it closes. While `pen` is
     /// down, the last shape takes the next point.
     pad: RefCell<Vec<(Vec<[i32; 2]>, bool)>>,
@@ -263,7 +264,13 @@ fn main() {
         hear(&tree, "change", move |page, event| {
             let picked: Option<usize> = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.get_attribute("value")?.parse().ok());
             if let Some(i) = picked {
+                // a change still waiting to be noted is noted with the unit it was made to
+                page.record(&page.now());
                 page.pick(i);
+                let mut past = page.past.borrow_mut();
+                let now = past.1;
+                past.0[now].1 = i;
+                drop(past);
                 page.mark();
                 page.able();
                 page.light();
@@ -1876,9 +1883,9 @@ impl Page {
     fn record(&self, link: &str) {
         let mut past = self.past.borrow_mut();
         let (links, at) = &mut *past;
-        if links.get(*at).map(String::as_str) != Some(link) {
+        if links.get(*at).is_none_or(|now| now.0 != link) {
             links.truncate(*at + 1);
-            links.push(link.into());
+            links.push((link.into(), self.at.get()));
             if links.len() > UNDOS + 1 {
                 links.remove(0);
             }
@@ -1901,7 +1908,7 @@ impl Page {
             })
         };
         // the address is written once, for the chart as it then stands
-        let Some(link) = link else { return self.save() };
+        let Some((link, at)) = link else { return self.save() };
         // as a link opens: the head is the look's fields and the first unit's
         let mut units = symbol::from_link(&link);
         // the limits on the chart's size share the look's form but belong to the screen, and stay as they are
@@ -1917,7 +1924,7 @@ impl Page {
             }
             units[0].1 = own.to_string().into();
         }
-        let at = self.at.get().min(units.len() - 1);
+        let at = at.min(units.len() - 1);
         *self.units.borrow_mut() = units;
         self.pick(at);
         self.draw();
