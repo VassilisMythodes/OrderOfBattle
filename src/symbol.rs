@@ -1579,8 +1579,8 @@ pub fn addresses(units: &[Unit], hosts: &[Option<usize>]) -> Vec<String> {
     let (designations, calls) = (designations(units), calls(units));
     let address = |i: usize| {
         let Some(host) = hosts.get(i).copied().flatten().filter(|&h| h < units.len()) else { return String::new() };
-        // shortcut: five designations at most, which the form's field has room for, until a chart needs more
-        let above: Vec<String> = std::iter::successors(Some(host), |&p| over(units, p)).map(|p| units[p].1("name").trim().to_string()).take_while(|name| !name.is_empty()).take(5).collect();
+        // shortcut: ten designations at most, which the form's field has room for, until a chart needs more
+        let above: Vec<String> = std::iter::successors(Some(host), |&p| over(units, p)).map(|p| units[p].1("name").trim().to_string()).take_while(|name| !name.is_empty()).take(10).collect();
         let mut first = None;
         for to in std::iter::once(calls[host].clone()).chain((1..=above.len()).map(|n| above[..n].join(", "))) {
             let all = meant(units, &designations, i, &to);
@@ -4268,6 +4268,13 @@ mod tests {
         let twins = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=1st Bn"), (3, "name=A Coy"), (1, "name=2nd Regt"), (2, "name=1st Bn"), (3, "name=A Coy"), (1, "name=Guns&attachedto=A Coy, 1st Bn, 2nd Regt")];
         let (now, written) = after(&twins, 7..7, &[(1, "name=2nd Regt"), (2, "name=1st Bn"), (3, "name=A Coy")]);
         assert_eq!((now[10], written[10].as_str()), (Some(6), "A Coy, 1st Bn, 2nd Regt"));
+        // where two brigades are alike down to their sections, it takes the designation of every unit up to the brigade
+        let brigade = |name| [(1, name), (2, "name=1st Regt"), (3, "name=1st Bn"), (4, "name=A Coy"), (5, "name=1st Plt"), (6, "name=1st Sect")];
+        let (one, two, section) = (brigade("name=1st Bde"), brigade("name=2nd Bde"), "1st Sect, 1st Plt, A Coy, 1st Bn, 1st Regt, 2nd Bde");
+        let guns = format!("name=Guns&attachedto={section}");
+        let alike = [&[(0, "name=Div")][..], &one, &two, &[(1, guns.as_str())]].concat();
+        let (now, written) = after(&alike, 14..14, &[(1, "name=HQ")]);
+        assert_eq!((now[13], written[13].as_str()), (Some(12), section));
         // a unit that its last subordinate leaves an individual was not deleted: what names it now names no other unit
         let kell = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=Kell&relation=embedded"), (3, "name=A Sqn"), (2, "name=Mortars&attachedto=Kell"), (1, "name=2nd Regt"), (2, "name=Kell")];
         let mut left = [kell[0], kell[1], kell[2], kell[4], kell[5], kell[6]];
