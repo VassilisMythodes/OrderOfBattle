@@ -201,9 +201,10 @@ fn main() {
         page.shelve(false);
     });
     // the chart's downloads are written as they are asked for, by a click or by the menu that saves a link, and the
-    // chart is saved first; ahead of the PNG's own handler, which paints what the SVG link holds
+    // chart is saved first; ahead of the PNG's own handler, which paints what the SVG link holds. A middle click or
+    // a drag takes the link with no click event, so the press of the button writes them too
     for id in ["chart-json", "chart-svg", "chart-png"] {
-        for event in ["click", "contextmenu"] {
+        for event in ["click", "contextmenu", "mousedown"] {
             on(id, event, |page| {
                 page.win.clear_timeout_with_handle(page.timer.get());
                 page.save();
@@ -334,8 +335,8 @@ fn main() {
         key.prevent_default();
         page.walk(back);
     });
-    // Save unit as file is pointed at the picked unit as it is clicked, before the browser follows it
-    for event in ["click", "contextmenu"] {
+    // Save unit as file is pointed at the picked unit as it is pressed or clicked, before the browser follows it
+    for event in ["click", "contextmenu", "mousedown"] {
         on("unit-json", event, |page| page.offer_unit());
     }
     on("keep-unit", "click", |page| {
