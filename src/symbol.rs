@@ -22,12 +22,14 @@ const HONOURS: f64 = 18.0;
 pub const MAX_TEXT: usize = 48;
 /// Drawn for a character the lettering has no glyph for.
 const UNKNOWN: &str = "M1,1.5 L3,1.5 L3,4.5 L1,4.5 Z";
-/// ponytail: accented Latin letters are written without their accents, and letters of other scripts
-/// as the box above. Add glyphs to the fonts when a label needs them.
+/// ponytail: the accented Latin letters of European languages are written without their accents, and letters of other
+/// scripts as the box above. Add glyphs to the fonts when a label needs them.
 #[rustfmt::skip]
 const PLAIN: &[(&str, char)] = &[
-    ("ÀÁÂÃÄÅĀ", 'A'), ("Ç", 'C'), ("ÈÉÊËĒ", 'E'), ("ÌÍÎÏĪ", 'I'), ("Ñ", 'N'), ("ÒÓÔÕÖØŌ", 'O'), ("ÙÚÛÜŪ", 'U'), ("ÝŸ", 'Y'),
-    ("àáâãäåā", 'a'), ("ç", 'c'), ("èéêëē", 'e'), ("ìíîïī", 'i'), ("ñ", 'n'), ("òóôõöøō", 'o'), ("ùúûüū", 'u'), ("ýÿ", 'y'),
+    ("ÀÁÂÃÄÅĀĂĄ", 'A'), ("ÇĆĈĊČ", 'C'), ("ĎĐ", 'D'), ("ÈÉÊËĒĔĖĘĚ", 'E'), ("ĜĞĠĢ", 'G'), ("ĤĦ", 'H'), ("ÌÍÎÏĪĨĬĮİ", 'I'), ("Ĵ", 'J'), ("Ķ", 'K'), ("ĹĻĽŁ", 'L'),
+    ("ÑŃŅŇ", 'N'), ("ÒÓÔÕÖØŌŎŐ", 'O'), ("ŔŖŘ", 'R'), ("ŚŜŞŠȘ", 'S'), ("ŢŤŦȚ", 'T'), ("ÙÚÛÜŪŨŬŮŰŲ", 'U'), ("Ŵ", 'W'), ("ÝŸŶ", 'Y'), ("ŹŻŽ", 'Z'),
+    ("àáâãäåāăą", 'a'), ("çćĉċč", 'c'), ("ďđ", 'd'), ("èéêëēĕėęě", 'e'), ("ĝğġģ", 'g'), ("ĥħ", 'h'), ("ìíîïīĩĭįı", 'i'), ("ĵ", 'j'), ("ķ", 'k'), ("ĺļľł", 'l'),
+    ("ñńņň", 'n'), ("òóôõöøōŏő", 'o'), ("ŕŗř", 'r'), ("śŝşšș", 's'), ("ţťŧț", 't'), ("ùúûüūũŭůűų", 'u'), ("ŵ", 'w'), ("ýÿŷ", 'y'), ("źżž", 'z'),
 ];
 
 /// (id, label) of the affiliations. Every theme has a colour set for each, in this order.
@@ -426,10 +428,12 @@ fn sizename(get: &dyn Fn(&str) -> String, id: &str) -> Option<String> {
 }
 
 /// The characters a label is drawn with: in capitals if `caps`, the curly quotes and long dashes that
-/// phones type as their plain forms, and never more than `MAX_TEXT` of them.
+/// phones type as their plain forms, and never more than `MAX_TEXT` of them. An accent typed after its
+/// letter, a soft hyphen and a character of no width are left out.
 fn letters(t: &str, caps: bool) -> Vec<char> {
     let t = if caps { t.trim().to_uppercase() } else { t.trim().to_string() };
     t.chars()
+        .filter(|c| !matches!(c, '\u{300}'..='\u{36f}' | '\u{ad}' | '\u{200b}'..='\u{200d}'))
         .map(|c| match c {
             '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{2032}' | '`' | '\u{b4}' => '\'',
             '\u{201c}' | '\u{201d}' | '\u{201e}' | '\u{2033}' => '"',
@@ -3278,6 +3282,26 @@ mod tests {
         let drawn = |name| mark(&[("labels", "1"), ("name", name)]).split("</title>").nth(1).unwrap().to_string();
         assert_eq!(drawn("Thorek\u{2019}s \u{2013} Own"), drawn("Thorek's - Own"));
         assert_eq!(drawn("Khaz\u{e2}d-d\u{fb}m"), drawn("KHAZAD-DUM"));
+        // in every lettering an accented letter, or one that an accent is typed after, is drawn as the plain one, and nothing
+        // is drawn for a mark that shows nothing
+        let accented = [
+            ("ĂĄ", "ăą", "A"), ("ĆĈĊČ", "ćĉċč", "C"), ("ĎĐ", "ďđ", "D"), ("ĔĖĘĚ", "ĕėęě", "E"), ("ĜĞĠĢ", "ĝğġģ", "G"), ("ĤĦ", "ĥħ", "H"),
+            ("ĨĬĮİ", "ĩĭįı", "I"), ("Ĵ", "ĵ", "J"), ("Ķ", "ķ", "K"), ("ĹĻĽŁ", "ĺļľł", "L"), ("ŃŅŇ", "ńņň", "N"), ("ŎŐ", "ŏő", "O"), ("ŔŖŘ", "ŕŗř", "R"),
+            ("ŚŜŞŠȘ", "śŝşšș", "S"), ("ŢŤŦȚ", "ţťŧț", "T"), ("ŨŬŮŰŲ", "ũŭůűų", "U"), ("Ŵ", "ŵ", "W"), ("Ŷ", "ŷ", "Y"), ("ŹŻŽ", "źżž", "Z"),
+        ];
+        for hand in [Hand::Pen, Hand::Type(STONECRAFT, true), Hand::Type(VELTHOVEN, false), Hand::Type(BLOCKLETTER, true)] {
+            for (large, small, plain) in accented {
+                let letters = large.chars().map(|c| (c, plain.to_string())).chain(small.chars().map(|c| (c, plain.to_lowercase())));
+                for (c, plain) in letters {
+                    assert_eq!(set(&c.to_string(), hand), set(&plain, hand), "{c}");
+                }
+            }
+            for (name, plain) in [("Dvořák", "Dvorak"), ("Škoda", "Skoda"), ("Łódź", "Lodz"), ("Erdős", "Erdos"), ("İstanbul", "Istanbul"), ("Cafe\u{301}", "Cafe"), ("Iron\u{ad}\u{200b}\u{200c}\u{200d}guard", "Ironguard")] {
+                assert_eq!(set(name, hand), set(plain, hand), "{name}");
+                assert!(set(name, hand).0.iter().all(|g| g.0 != UNKNOWN), "{name} has a box");
+            }
+        }
+        check(&mark(&[("labels", "1"), ("name", "\u{200b}"), ("inscription", "\u{ad}"), ("tag1", "\u{301}")]));
         // the marks the renderer writes itself, and the plain forms it turns typed characters into, all have glyphs,
         // and every typeface has a glyph for every letter of the pen, the blackletter for every small letter too,
         // so no label can be written in one lettering only
