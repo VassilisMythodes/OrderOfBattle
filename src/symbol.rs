@@ -3341,6 +3341,13 @@ mod tests {
         assert!(found("40k", "nurgle").contains(&"Plaguebearers") && found("40k", "ork").contains(&"Boyz") && !found("40k", "ork").contains(&"Minefield"));
         assert_eq!(found("", "no such thing"), [""; 0]);
         assert_eq!(within("40k", "Common", "russ"), ["Armour (Leman Russ)"]);
+        // every force that imperial-forces-categories.md names in bold, or lists as an earlier one, has a unit type. The
+        // Chambers Militant are only a list of others
+        let file = include_str!("../imperial-forces-categories.md");
+        let bold = file.lines().filter_map(|l| l.trim_start().strip_prefix("- **")?.split("**").next());
+        let earlier = file.lines().skip_while(|l| !l.starts_with("| ---")).skip(1).filter_map(|l| l.split(['|', ',', '(']).nth(1));
+        let missing: Vec<&str> = bold.chain(earlier).filter(|name| *name != "Chambers Militant" && found("40k", name).is_empty()).collect();
+        assert!(missing.is_empty(), "no unit type: {missing:?}");
         // with nothing to find, all are shown
         assert!(["", " ", "-"].iter().all(|words| found("", words).len() == ICONS.len()));
     }
