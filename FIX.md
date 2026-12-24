@@ -767,24 +767,25 @@ The orchestrator fills this in. States: open, in work, merged, dropped.
 
 | # | Finding | Lane | State |
 | --- | --- | --- | --- |
-| 1 | Strength counted wrong in the totals above | A | open |
-| 2 | Delete or add moves an attachment | B2 | open |
-| 3 | A bad library file wipes the library | B1 | open |
-| 4 | A chart too big for a link | B1 | open |
-| 5 | A crafted link freezes the page | A | open |
-| 6 | Move left and right break up a stack | B2 | open |
-| 7 | Undo selects a different unit | B2 | open |
-| 8 | A file over 500 units is cut short | B1 | open |
-| 9 | Central European letters drawn as a box | A | open |
-| 10 | Ctrl+Z on a Greek or Cyrillic layout | B2 | open |
-| 11 | Redraw spends half its time writing numbers | A | open |
-| 12 | Every save rebuilds three downloads | B1 | open |
-| 13 | The deploy check passes on a dead page | B2, C | open |
-| 14 | The examples test misses hidden units | C | open |
-| 15 | New-unit inheritance is untested | B2 | open |
-| 16 | Four rules with no failing test | A, B2 | open |
-| 17 | A collapsed formation drops out of the key | A | open |
-| 18 | One unchecked download in the build | C | open |
-| 19 | Texts that no longer match the app | C, B2 | open |
-| 20 | Small leftovers | C, B2 | open |
-| S1-S10 | The ten smaller findings | second pass | open |
+| 1 | Strength counted wrong in the totals above | A | merged |
+| 2 | Delete or add moves an attachment | B2 | merged; in full, as decided |
+| 3 | A bad library file wipes the library | B1 | merged |
+| 4 | A chart too big for a link | B1 | merged |
+| 5 | A crafted link freezes the page | A | merged |
+| 6 | Move left and right break up a stack | B2 | merged |
+| 7 | Undo selects a different unit | B2 | merged |
+| 8 | A file over 500 units is cut short | B1 | merged |
+| 9 | Central European letters drawn as a box | A | merged |
+| 10 | Ctrl+Z on a Greek or Cyrillic layout | B2 | merged; it matches the code of the key, not its place |
+| 11 | Redraw spends half its time writing numbers | A | merged |
+| 12 | Every save rebuilds three downloads | B1 | merged |
+| 13 | The deploy check passes on a dead page | B2, C | merged |
+| 14 | The examples test misses hidden units | C | merged |
+| 15 | New-unit inheritance is untested | B2 | merged |
+| 16 | Four rules with no failing test | A, B2 | merged |
+| 17 | A collapsed formation drops out of the key | A | merged |
+| 18 | One unchecked download in the build | C | merged |
+| 19 | Texts that no longer match the app | C, B2 | merged |
+| 20 | Small leftovers | C, B2 | merged; this file goes with it |
+| S1-S4, S6, S8-S10 | Eight of the ten smaller findings | A, B1, B2, C | merged |
+| S5, S7 | The other two | none | dropped, as decided |
