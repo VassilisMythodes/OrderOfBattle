@@ -1654,9 +1654,9 @@ impl Page {
                 return;
             }
         };
-        // a change still waiting to be written to the address would write over the chart opened
-        self.win.clear_timeout_with_handle(self.timer.get());
         if self.win.history().unwrap().push_state_with_url(&JsValue::NULL, "", Some(&url)).is_ok() {
+            // a change still waiting to be written to the address would write over the chart opened
+            self.win.clear_timeout_with_handle(self.timer.get());
             let _ = self.win.location().reload();
         } else {
             // Firefox takes an address of 1 MB at most
