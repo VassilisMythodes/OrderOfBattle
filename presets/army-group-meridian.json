@@ -2,21 +2,21 @@
   "mode": "40k",
   "look": { "style": "app6", "border": "double", "frames": "service", "title": "Army Group Meridian", "marking": "Restricted: command staff only", "footer": "Situation at 0600 hrs, day 14" },
   "unit": [
-    { "folk": "guard", "icon": "aquila", "size": "armygroup", "warband": true, "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
-      "name": "Army Group Meridian", "commander": "General Ysolde Karr", "wargear": "Three regiments", "notes": "Seize the Halden crossings", "location": "Halden Valley", "sighted": "Day 14, 0600", "hqcount": "20",
+    { "folk": "guard", "icon": "aquila", "size": "army", "warband": true, "fill": "custom", "colour": "#efe6d2", "colourname": "Ground Command",
+      "name": "Ground Command", "commander": "General Ysolde Karr", "wargear": "Two regiments", "notes": "Secure the north bank", "location": "Halden Valley", "sighted": "Day 14, 0600", "hqcount": "20",
       "subordinates": [
-        { "folk": "guard", "icon": "aquila", "size": "armygroup", "command": true, "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
-          "name": "Group HQ", "commander": "Lt. Gen. Vane", "wargear": "Vox, auspex", "notes": "Chief of staff", "location": "Fort Arren", "sighted": "0600", "hqcount": "15",
+        { "folk": "guard", "icon": "aquila", "size": "army", "command": true, "fill": "custom", "colour": "#efe6d2", "colourname": "Ground Command",
+          "name": "Ground HQ", "commander": "Lt. Gen. Vane", "wargear": "Vox, auspex", "notes": "Chief of staff", "location": "Fort Arren", "sighted": "0600", "hqcount": "15",
           "subordinates": [
-            { "folk": "guard", "icon": "intelligence", "size": "section", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+            { "folk": "guard", "icon": "intelligence", "size": "section", "fill": "custom", "colour": "#efe6d2", "colourname": "Ground Command",
               "name": "Intelligence", "commander": "Col. Imber", "wargear": "Auspex", "notes": "Air photos", "location": "Fort Arren", "sighted": "0600", "count": "24" },
-            { "folk": "guard", "icon": "logistics", "size": "section", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+            { "folk": "guard", "icon": "logistics", "size": "section", "fill": "custom", "colour": "#efe6d2", "colourname": "Ground Command",
               "name": "Logistics", "commander": "Col. Fenn", "wargear": "Cogitators", "notes": "Fuel: 4 days", "location": "Fort Arren", "sighted": "0600", "count": "30" },
-            { "folk": "guard", "icon": "signals", "size": "company", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+            { "folk": "guard", "icon": "signals", "size": "company", "fill": "custom", "colour": "#efe6d2", "colourname": "Ground Command",
               "name": "Signals", "commander": "Capt. Aske", "wargear": "Vox masts", "notes": "Net open", "location": "Hill 88", "sighted": "0600", "count": "120" },
-            { "folk": "guard", "icon": "mp", "size": "company", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+            { "folk": "guard", "icon": "mp", "size": "company", "fill": "custom", "colour": "#efe6d2", "colourname": "Ground Command",
               "name": "Provosts", "commander": "Capt. Dray", "wargear": "Shotguns", "notes": "Clear Route 6", "location": "Grid 1840", "sighted": "0500", "count": "90" },
-            { "folk": "guard", "icon": "medical", "size": "company", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+            { "folk": "guard", "icon": "medical", "size": "company", "fill": "custom", "colour": "#efe6d2", "colourname": "Ground Command",
               "name": "Medicae", "commander": "Capt. Wenn", "wargear": "Ambulances", "notes": "200 beds", "location": "Grid 1739", "sighted": "0500", "count": "140" },
             { "folk": "telepathica", "icon": "astropath", "size": "team", "relation": "attached", "fill": "custom", "colour": "#b5e4ec", "colourname": "Other services",
               "name": "Astropaths", "throng": "Telepathica", "commander": "Adept Ilse", "wargear": "Choir", "notes": "Fleet link", "location": "Fort Arren", "sighted": "0600", "count": "6" },
@@ -79,7 +79,7 @@
                   "name": "Flame Tanks", "commander": "Lt. Marr", "wargear": "3 Hellhounds", "notes": "Bunker line", "location": "Route 6", "sighted": "0600", "count": "9" },
                 { "folk": "guard", "icon": "armouredrecon", "mod2": "tracked", "size": "platoon", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
                   "name": "Scouts", "commander": "Lt. Jude", "wargear": "Salamanders", "notes": "Screening", "location": "Grid 2144", "sighted": "0500", "count": "18", "direction": 90 },
-                { "folk": "guard", "icon": "heavyarmour", "mod2": "tracked", "size": "section", "relation": "attached", "fill": "custom", "colour": "#efe6d2", "colourname": "Army Group HQ",
+                { "folk": "guard", "icon": "heavyarmour", "mod2": "tracked", "size": "section", "relation": "attached", "fill": "custom", "colour": "#efe6d2", "colourname": "Ground Command",
                   "name": "Heavy Tanks", "throng": "HQ reserve", "commander": "Capt. Orlo", "wargear": "2 Baneblades", "notes": "On call", "location": "Route 6", "sighted": "0600", "count": "20" }
               ] },
             { "folk": "guard", "icon": "spartillery", "size": "battalion", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
@@ -87,8 +87,8 @@
               "subordinates": [
                 { "folk": "guard", "icon": "spartillery", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
                   "name": "1st Bty", "commander": "Capt. Lent", "wargear": "6 Basilisks", "notes": "Fire: 0610", "location": "Grid 1638", "sighted": "0600", "count": "36" },
-                { "folk": "guard", "icon": "airdefence", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
-                  "name": "2nd Bty", "commander": "Capt. Nye", "wargear": "6 Hydras", "notes": "Air defence", "location": "Grid 1744", "sighted": "0600", "count": "18" },
+                { "folk": "guard", "icon": "airdefence", "mod2": "tracked", "size": "company", "attachedto": "204th Wing", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
+                  "name": "2nd Bty", "commander": "Capt. Nye", "wargear": "6 Hydras", "notes": "Air defence", "location": "Airfield 3", "sighted": "0600", "count": "18" },
                 { "folk": "guard", "icon": "engineer", "mod2": "tracked", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
                   "name": "Bridging", "commander": "Capt. Orr", "wargear": "2 Bridges", "notes": "On call", "location": "Route 6", "sighted": "0600", "count": "70" },
                 { "folk": "guard", "icon": "supply", "size": "company", "fill": "custom", "colour": "#e6c04a", "colourname": "Narmenian 14th",
@@ -98,9 +98,13 @@
                 { "folk": "mechanicus", "icon": "enginseer", "size": "team", "relation": "support", "fill": "custom", "colour": "#b5e4ec", "colourname": "Other services",
                   "name": "Tech-priests", "throng": "Forge Ferrox", "commander": "Adept Tyl", "wargear": "Servo-arms", "notes": "Repairs", "location": "Grid 1638", "sighted": "0500", "count": "8" }
               ] }
-          ] },
-        { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "regiment", "pips": 4, "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th", "badge": "M50,20 L62,34 L98,14 L88,40 L98,44 L78,58 L82,66 L62,66 L50,88 L38,66 L18,66 L22,58 L2,44 L12,40 L2,14 L38,34 Z", "badgename": "Elysian wings",
-          "name": "Elysian 64th", "commander": "Colonel Maro Teyn", "wargear": "Lascarbines, grav-chutes", "notes": "Seizes Bridge 2 from the air", "motto": "From the sky", "deeds": "Taros", "location": "Airfield 3", "sighted": "0600", "hqcount": "20",
+          ] }
+      ] },
+    { "folk": "navy", "icon": "aquila", "size": "army", "warband": true, "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+      "name": "Air Command", "commander": "Admiral Idris Thale", "wargear": "One regiment, one wing", "notes": "Seize Bridge 2, cover the crossing", "location": "Airfield 3", "sighted": "Day 14, 0600", "hqcount": "20",
+      "subordinates": [
+        { "folk": "guard", "icon": "infantry", "mod2": "drop", "size": "regiment", "relation": "attached", "pips": 4, "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th", "badge": "M50,20 L62,34 L98,14 L88,40 L98,44 L78,58 L82,66 L62,66 L50,88 L38,66 L18,66 L22,58 L2,44 L12,40 L2,14 L38,34 Z", "badgename": "Elysian wings",
+          "name": "Elysian 64th", "throng": "Astra Militarum", "commander": "Colonel Maro Teyn", "wargear": "Lascarbines, grav-chutes", "notes": "Seizes Bridge 2 from the air", "motto": "From the sky", "deeds": "Taros", "location": "Airfield 3", "sighted": "0600", "hqcount": "20",
           "subordinates": [
             { "folk": "navy", "icon": "liaison", "relation": "embedded", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
               "name": "Lt. Voigt", "notes": "Navy liaison officer" },
@@ -132,21 +136,21 @@
                 { "folk": "guard", "icon": "recon", "mod2": "drop", "size": "platoon", "fill": "custom", "colour": "#a9c79a", "colourname": "Elysian 64th",
                   "name": "Pathfinders", "commander": "Lt. Shaw", "wargear": "Beacons", "notes": "On ground", "location": "Grid 2145", "sighted": "0400", "count": "24" }
               ] }
+          ] },
+        { "folk": "navy", "icon": "rotary", "size": "brigade", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+          "name": "204th Wing", "commander": "Wg. Cdr. Lys", "wargear": "Aircraft", "notes": "Air support", "location": "Airfield 3", "sighted": "0600", "hqcount": "30",
+          "subordinates": [
+            { "folk": "navy", "icon": "rotary", "size": "company", "attachedto": "1st Drop Bn", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+              "name": "Red Sqn", "commander": "Cdr. Vash", "wargear": "24 Valkyries", "notes": "Lifts 1, 2", "location": "Airfield 3", "sighted": "0600", "count": "96" },
+            { "folk": "navy", "icon": "rotary", "size": "company", "attachedto": "2nd Drop Bn", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+              "name": "Blue Sqn", "commander": "Cdr. Noor", "wargear": "24 Valkyries", "notes": "Lifts 1, 2", "location": "Airfield 3", "sighted": "0600", "count": "96" },
+            { "folk": "navy", "icon": "fixedwing", "size": "company", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+              "name": "Fighters", "commander": "Cdr. Cade", "wargear": "12 Lightnings", "notes": "Air cover", "location": "In flight", "sighted": "0600", "count": "12" },
+            { "folk": "navy", "icon": "fixedwing", "size": "company", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+              "name": "Bombers", "commander": "Cdr. Orne", "wargear": "6 Marauders", "notes": "Strike: 0605", "location": "In flight", "sighted": "0600", "count": "36" },
+            { "folk": "navy", "icon": "maintenance", "size": "company", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
+              "name": "Ground Crew", "commander": "Lt. Bray", "wargear": "Fuel, bombs", "notes": "Rearm: 0640", "location": "Airfield 1", "sighted": "0600", "count": "150" }
           ] }
-      ] },
-    { "folk": "navy", "icon": "rotary", "size": "brigade", "layout": "vertical", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
-      "name": "204th Wing", "commander": "Wg. Cdr. Lys", "wargear": "Aircraft", "notes": "Air support", "location": "Airfield 3", "sighted": "0600", "hqcount": "30",
-      "subordinates": [
-        { "folk": "navy", "icon": "rotary", "size": "company", "attachedto": "1st Drop Bn", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
-          "name": "Red Sqn", "commander": "Cdr. Vash", "wargear": "24 Valkyries", "notes": "Lifts 1, 2", "location": "Airfield 3", "sighted": "0600", "count": "96" },
-        { "folk": "navy", "icon": "rotary", "size": "company", "attachedto": "2nd Drop Bn", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
-          "name": "Blue Sqn", "commander": "Cdr. Noor", "wargear": "24 Valkyries", "notes": "Lifts 1, 2", "location": "Airfield 3", "sighted": "0600", "count": "96" },
-        { "folk": "navy", "icon": "fixedwing", "size": "company", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
-          "name": "Fighters", "commander": "Cdr. Cade", "wargear": "12 Lightnings", "notes": "Air cover", "location": "In flight", "sighted": "0600", "count": "12" },
-        { "folk": "navy", "icon": "fixedwing", "size": "company", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
-          "name": "Bombers", "commander": "Cdr. Orne", "wargear": "6 Marauders", "notes": "Strike: 0605", "location": "In flight", "sighted": "0600", "count": "36" },
-        { "folk": "navy", "icon": "maintenance", "size": "company", "fill": "custom", "colour": "#d5dbe3", "colourname": "Imperial Navy",
-          "name": "Ground Crew", "commander": "Lt. Bray", "wargear": "Fuel, bombs", "notes": "Rearm: 0640", "location": "Airfield 1", "sighted": "0600", "count": "150" }
       ] }
   ]
 }
