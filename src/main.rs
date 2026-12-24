@@ -229,25 +229,13 @@ fn main() {
             }
             let (from, asked) = page.asks(what);
             let at = symbol::edit(&mut page.units.borrow_mut(), from, asked);
-            // figures are overridden for one unit, not for a new one that starts as a copy of it
-            if ["add", "sibling"].contains(&what) {
-                let unit = &mut page.units.borrow_mut()[at].1;
-                *unit = without(unit, &["override"]);
-            }
-            // a new subordinate goes where its parent unit goes, and is not itself attached; nor does it lay out
-            // units under it as its parent unit does, or stand for several units; and it is drawn, so its parent
-            // unit is collapsed no more
-            if what == "add" {
+            {
                 let mut units = page.units.borrow_mut();
-                // under what is an individual in name only, as it is a top unit, it is a unit
-                units[at].1 = without(&units[at].1.replace("relation=embedded", "relation="), &["attachedto", "layout", "stacksubs", "collapsed", "stack"]);
-                units[from].1 = without(&units[from].1, &["collapsed"]);
-            }
-            // an individual starts as a hero in its unit's look, with no name yet
-            if what == "individual" {
-                let unit = &mut page.units.borrow_mut()[at].1;
-                let own = unit.split('&').filter(|f| f.starts_with("folk=") || f.starts_with("standing=")).collect::<Vec<_>>().join("&");
-                *unit = format!("{}&{own}&icon=hero&relation=embedded&labels=1", symbol::wear("", unit));
+                units[at].1 = fresh(&units[at].1, what);
+                // a new subordinate is drawn, so its parent unit is collapsed no more
+                if what == "add" {
+                    units[from].1 = without(&units[from].1, &["collapsed"]);
+                }
             }
             page.pick(at);
             page.draw();
@@ -670,6 +658,25 @@ fn fields(object: &JsValue, form: &HtmlFormElement) -> String {
 /// A unit's fields, as a link keeps them, but for those of these names.
 fn without(fields: &str, names: &[&str]) -> String {
     fields.split('&').filter(|f| !names.contains(&f.split('=').next().unwrap_or_default())).collect::<Vec<_>>().join("&")
+}
+
+/// The fields that a unit starts with once the button `what` has put it on the chart as a copy of another, whose `fields`
+/// these are.
+fn fresh(fields: &str, what: &str) -> String {
+    match what {
+        // a new subordinate goes where its parent unit goes, and is not itself attached; nor does it lay out units under it
+        // as its parent unit does, or stand for several units; and under what is an individual in name only, as it is a top
+        // unit, it is a unit
+        "add" => without(&fields.replace("relation=embedded", "relation="), &["override", "attachedto", "layout", "stacksubs", "collapsed", "stack"]),
+        // figures are overridden for one unit, not for a new one that starts as a copy of it
+        "sibling" => without(fields, &["override"]),
+        // an individual starts as a hero in its unit's look, with no name yet
+        "individual" => {
+            let own = fields.split('&').filter(|f| f.starts_with("folk=") || f.starts_with("standing=")).collect::<Vec<_>>().join("&");
+            format!("{}&{own}&icon=hero&relation=embedded&labels=1", symbol::wear("", fields))
+        }
+        _ => fields.into(),
+    }
 }
 
 /// Lists a unit of a JSON file, or each of a list of them, and all under it, the way a chart keeps them, up to
@@ -1951,5 +1958,21 @@ mod tests {
             assert_eq!(drawn(d), None, "{d}");
         }
         assert_eq!(drawn(&"M0,0 ".repeat(own::MAX_SUBPATHS + 1).trim_end().to_string()), None, "more shapes than a mark holds");
+    }
+
+    /// A unit that is added is a copy of the selected one but for what belongs to that one alone. A new subordinate that stood
+    /// for three units, as its parent unit does, would count nine times in the totals above it.
+    #[test]
+    fn a_new_unit_takes_over_what_it_should() {
+        let unit = "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=embedded&attachedto=B&layout=column&stacksubs=1&collapsed=1&stack=3&override=1";
+        assert_eq!(fresh(unit, "add"), "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=");
+        assert_eq!(fresh(unit, "sibling"), unit.replace("&override=1", ""));
+        assert_eq!(fresh(unit, "twin"), unit);
+        let hero = fresh(unit, "individual");
+        let has = |field: &str| hero.split('&').any(|f| f == field);
+        assert!(["folk=guard", "standing=foe", "icon=hero", "relation=embedded", "labels=1", "fill=custom", "colour=%23a9b98a"].iter().all(|f| has(f)), "{hero}");
+        assert!(["name=", "count=", "attachedto=", "layout=", "stacksubs=", "collapsed=", "stack=", "override="].iter().all(|f| !hero.contains(f)), "{hero}");
+        // a field is left out by its whole name
+        assert_eq!(without("name=A&stack=3&stacksubs=1&override=1", &["stack", "override"]), "name=A&stacksubs=1");
     }
 }
