@@ -255,17 +255,19 @@ large chart. The larger the chart, the more labels and notes its units have.
 
 - The small charts have six or seven symbols. Each unit shows its designation, commander and strength.
 - The medium charts have about 25 symbols. Each unit also shows its equipment, and some have notes.
-- The large charts have 55 and 61 symbols. Each unit also shows its location, date-time group and
+- The large charts have 55 and 62 symbols. Each unit also shows its location, date-time group and
   notes. The three armies of the Grand Alliance and the three regiments of the Army Group have a
   motto, a battle honour and a badge.
-- The Dwarf throng has one colour for each hold. The formations with troops from both holds have both
-  colours.
+- The Dwarf chart has two commands: the throng of Karaz-a-Karak under High King Thorgrim, and the
+  throng of Karak Kadrin under King Ungrim. Each hold has one colour.
 - In the Grand Alliance the Empire's units have the colours of their provinces or cities, and the
   Dwarfs those of their holds.
-- Army Group Meridian has an infantry, an armoured and a drop troop regiment, each in one colour. The
-  Imperial Navy wing in support of them is a second top unit.
-- Both large charts have units attached to other formations. Set View to Deployment chart to see them
-  there.
+- Army Group Meridian also has two commands. Ground Command, under a general, has an infantry and an
+  armoured regiment. Air Command, under an Imperial Navy admiral, has an air wing and an attached drop
+  troop regiment. Each regiment has one colour.
+- The Dwarf chart and both large charts have units attached to other formations. Set View to
+  Deployment chart to see them there. In the two charts with two commands, some of these units serve
+  under the other commander.
 - The Cadian regiment has a headquarters with its staff, battalions under Majors, companies under
   Captains, and a repair company directly under the regiment. Only the headquarters unit has the staff
   line, with the echelon of the formation it commands.
