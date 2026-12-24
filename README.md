@@ -11,8 +11,8 @@ It has two modes. The tabs at the top of the page switch between them, and each 
   pencilled map and a runestone.
 - **Warhammer 40,000**: the Imperial Guard and the Space Marines, with 66 unit types and 14 chart
   themes. The seven Military themes use NATO APP-6 frames, shaped by affiliation, and include a
-  field manual and a 1940s typescript. The seven Imperial themes use frames shaped by service, and
-  include Munitorum parchment and a green dataslate. Unit types cover NATO icons and Imperial ones:
+  chinagraph overlay and a 1940s typescript. The seven Imperial themes use frames shaped by service,
+  and include Munitorum parchment and a green dataslate. Unit types cover NATO icons and Imperial ones:
   Commissars, Enginseers, psykers, Ogryns, Titans, and the Space Marines' squads, Terminators,
   Dreadnoughts, Librarians, Chaplains, Apothecaries, Techmarines, vehicles and drop pods.
 
@@ -155,7 +155,8 @@ the file names.
 - `unit` is the top unit, or a list of units if the chart has several top units.
 - Each unit lists its subordinate units under `subordinates`. An individual is a subordinate with
   `"relation": "embedded"`.
-- The other fields are the fields of the form. Export a chart to see their names and values.
+- The other fields are the fields of the form. Use Save chart and open the file to see their names
+  and values.
 - A missing field takes the form's default value. `true` and `false` tick and clear a checkbox, and
   numbers can be written without quotes.
 - A key that matches no field of the form is ignored.
