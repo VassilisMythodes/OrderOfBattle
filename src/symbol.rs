@@ -1571,16 +1571,16 @@ pub fn shift(hosts: &[Option<usize>], gone: std::ops::Range<usize>, new: usize) 
 }
 
 /// What the `attachedto` field of each unit says to name the one it has among `hosts`: what `calls` calls that one or, if
-/// that names another unit too, its designation with those of as many units above it as it takes. Blank if it has none,
-/// or if that one is now an individual, which has no name to be attached by.
+/// that names another unit too, its designation with those of as many units above it as it takes. Blank if it has none. One
+/// that is now an individual can't be attached to: it is named in full, so no other unit is taken for it, and `checks` lists it.
 pub fn addresses(units: &[Unit], hosts: &[Option<usize>]) -> Vec<String> {
     let (designations, calls) = (designations(units), calls(units));
     let address = |i: usize| {
-        let Some(host) = hosts.get(i).copied().flatten().filter(|&h| h < units.len() && !embedded(units, h)) else { return String::new() };
+        let Some(host) = hosts.get(i).copied().flatten().filter(|&h| h < units.len()) else { return String::new() };
         // shortcut: five designations at most, which the form's field has room for, until a chart needs more
         let above: Vec<String> = std::iter::successors(Some(host), |&p| over(units, p)).map(|p| units[p].1("name").trim().to_string()).take_while(|name| !name.is_empty()).take(5).collect();
         let longer = (1..=above.len()).map(|n| above[..n].join(", "));
-        std::iter::once(calls[host].clone()).chain(longer).find(|to| meant(units, &designations, i, to) == [host]).unwrap_or_else(|| calls[host].clone())
+        std::iter::once(calls[host].clone()).chain(longer).find(|to| meant(units, &designations, i, to) == [host]).unwrap_or_else(|| if embedded(units, host) { above.join(", ") } else { calls[host].clone() })
     };
     (0..units.len()).map(address).collect()
 }
@@ -4251,10 +4251,13 @@ mod tests {
         let throng = [(0, "name=Throng"), (1, "name=Karaz"), (2, "name=Miners&attachedto=Vanguard"), (1, "name=Kadrin"), (2, "name=Vanguard")];
         let (now, written) = after(&throng, 3..3, &[(2, "name=Vanguard"), (3, "name=Slayers&attachedto=Miners")]);
         assert_eq!((now, written[2].as_str()), (vec![None, None, Some(6), None, None, None, None], "Vanguard, Kadrin"));
-        // a unit that its last subordinate leaves an individual was not deleted, and what named it stays as it was typed
-        let kell = [(0, "name=Regt"), (1, "name=Sgt Kell&relation=embedded"), (2, "name=A Sqn"), (1, "name=Mortars&attachedto=Sgt Kell, Regt")];
-        let left = [kell[0], kell[1], kell[3]];
-        assert_eq!(list("", &left, |units| addresses(units, &shift(&list("", &kell, hosts), 2..3, 0))), ["", "", ""]);
+        // a unit that its last subordinate leaves an individual was not deleted: what names it now names no other unit
+        let kell = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=Kell&relation=embedded"), (3, "name=A Sqn"), (2, "name=Mortars&attachedto=Kell"), (1, "name=2nd Regt"), (2, "name=Kell")];
+        let mut left = [kell[0], kell[1], kell[2], kell[4], kell[5], kell[6]];
+        let written = list("", &left, |units| addresses(units, &shift(&list("", &kell, hosts), 3..4, 0)));
+        assert_eq!(written, ["", "", "", "Kell, 1st Regt, Div", "", ""]);
+        left[3].1 = "name=Mortars&attachedto=Kell, 1st Regt, Div";
+        assert_eq!(list("", &left, hosts), [None; 6]);
     }
 
     /// On the deployment chart a unit is attached to the unit it is dropped on, by a name that means no other, each of a
