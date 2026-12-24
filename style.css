@@ -102,7 +102,7 @@ a:hover { text-decoration-color: currentColor; }
 .icon { flex: none; width: var(--icon); height: var(--icon); }
 
 /* fields */
-select, input[type=text], input[type=number], input[type=color], textarea {
+select, input[type=text], input[type=search], input[type=number], input[type=color], textarea {
   width: 100%; height: var(--h); padding: 0 var(--s-2); background: var(--field); color: var(--ink);
   border: var(--line) solid var(--edge); border-radius: var(--r); font: inherit; font-size: var(--t-3);
   transition: border-color var(--ease);
@@ -154,10 +154,12 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 .tiles label:has(input:focus-visible) { outline: var(--ring) solid var(--signal); outline-offset: var(--ring); }
 @media (forced-colors: active) { .tiles label:has(input:checked) { outline: var(--ring) solid Highlight; outline-offset: calc(-1 * var(--ring)); } }
 .none { display: grid; place-items: center; width: var(--thumb-w); height: var(--thumb-h); color: var(--ink-3); font-size: var(--t-5); }
-.tiles details { grid-column: 1 / -1; }
-.tiles details > summary { color: var(--ink-2); }
-.tiles details[open] > summary { color: var(--ink); }
-.tiles details[open] > .tiles { padding: var(--s-2) 0 var(--s-3); }
+/* the unit types are many: their tiles lie in a box of their own that scrolls, under the two fields that choose which are shown */
+fieldset > .grid { grid-template-columns: repeat(auto-fit, minmax(var(--col), 1fr)); }
+#icon-found { min-height: calc(var(--t-1) * var(--lh-tight)); }
+#icon { max-height: min(32rem, 60vh); margin-top: var(--s-1); padding: var(--s-1); overflow: auto; border: var(--line) solid var(--rule); border-radius: var(--r); }
+#icon section { display: contents; }
+#icon h3 { grid-column: 1 / -1; margin: var(--s-2) var(--s-1) 0; color: var(--ink-2); font-size: var(--t-2); font-weight: var(--w-2); line-height: var(--lh-tight); }
 
 /* the library: each kept unit on a card, drawn on its own paper */
 .kept { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--s-2); }
@@ -395,6 +397,13 @@ a[download]:not([href]), :is(a, button)[aria-disabled=true] { color: var(--ink-3
 .tree svg { position: relative; display: block; width: 100%; height: auto; aspect-ratio: var(--ratio); pointer-events: none; }
 .tree label { position: absolute; cursor: pointer; }
 .tiles input, .tree input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+/* the unit types that are not to be shown. The chosen one always is, first after None, as the keyboard comes to the tiles by it. A heading goes with its last tile, and names its category only while all of them are shown */
+#icon > label { order: -2; }
+#icon label[hidden] { order: -1; }
+/* the rest start on a new row, under one that is as tall without the chosen one: no tile moves when that goes, and a double click chooses the tile clicked */
+#icon::before { content: ""; grid-column: 1 / -1; }
+#icon label[hidden] > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#icon label[hidden]:not(:has(:checked)), #icon section:not(:has(> label:not([hidden]))) > h3, fieldset:not(:has(#icon-category option[value=""]:checked)) .category { display: none; }
 /* Firefox starts no drag from an input, so the pointer finds the label round it */
 .tree input { pointer-events: none; }
 /* the picture that follows the pointer while a unit is dragged */

@@ -152,9 +152,7 @@ fn main() {
         }
         page.units.borrow_mut()[0].1 = own.to_string().into();
         let units = page.units.borrow().len();
-        for i in (0..units).rev() {
-            page.pick(i);
-        }
+        page.pass(0..units);
         page.fit(true);
         page.draw();
         page.keep();
@@ -175,6 +173,41 @@ fn main() {
         page.soon();
         page.later();
         page.take_up();
+    });
+    // which unit types the tiles show is no edit of the unit, and the form does not hear of it
+    for id in ["icon-category", "icon-find"] {
+        let field = PAGE.with(|page| page.doc.get_element_by_id(id).unwrap());
+        hear(&field, "input", move |page, event| {
+            event.stop_propagation();
+            // what is typed is looked for in every category, and a category chosen after that narrows what was found
+            if id == "icon-find" {
+                page.turn("");
+            }
+            page.sift();
+            page.doc.get_element_by_id("icon").unwrap().set_scroll_top(0);
+        });
+    }
+    // The arrow keys take the tiles in the document's order. A chosen one that is not among those shown stands after None,
+    // so from there they go to the first of those shown, or back to None.
+    let tiles = PAGE.with(|page| page.doc.get_element_by_id("icon").unwrap());
+    hear(&tiles, "keydown", |page, event| {
+        let Some(key) = event.dyn_ref::<web_sys::KeyboardEvent>() else { return };
+        let to = match key.key().as_str() {
+            "ArrowRight" | "ArrowDown" => "#icon section > label:not([hidden]) > input",
+            "ArrowLeft" | "ArrowUp" => "#icon > label > input",
+            _ => return,
+        };
+        // with these the arrows are the browser's, to go back a page
+        if key.alt_key() || key.ctrl_key() || key.meta_key() {
+            return;
+        }
+        let on = key.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.matches("label[hidden] > :checked").unwrap_or(false));
+        if let (true, Ok(Some(tile))) = (on, page.form.query_selector(to)) {
+            key.prevent_default();
+            let tile: HtmlElement = tile.unchecked_into();
+            let _ = tile.focus();
+            tile.click();
+        }
     });
     // A unit's new designation is carried to the units attached to it as it is typed, ahead of the form's own
     // handler. Who they are is settled at the first key: half a designation may be another unit's. A relationship
@@ -342,7 +375,7 @@ fn main() {
     hear(&doc, "keydown", |page, event| {
         let Some(key) = event.dyn_ref::<web_sys::KeyboardEvent>() else { return };
         // in a field of text or numbers the keys undo the typing, as they do anywhere
-        let typing = key.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.matches("input[type=text], input[type=number], textarea").unwrap_or(false));
+        let typing = key.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.matches("input:is([type=text], [type=search], [type=number]), textarea").unwrap_or(false));
         if typing || key.alt_key() || !(key.ctrl_key() || key.meta_key()) {
             return;
         }
@@ -611,9 +644,7 @@ fn ruling(pad: &[(Vec<[i32; 2]>, bool)], pen: bool) -> String {
 /// show it. A unit with neither is called by its whole description, as a screen reader hears it in the chart.
 fn called(get: &dyn Fn(&str) -> String) -> String {
     let name: String = get("name").trim().chars().take(symbol::MAX_TEXT).collect();
-    let icon = get("icon");
-    let kind = symbol::choices(&get("mode")).into_iter().find(|c| c.0 == "icon").and_then(|c| c.1.into_iter().find(|o| o.0 == icon)).map(|o| o.1);
-    match (name.is_empty(), kind) {
+    match (name.is_empty(), symbol::kind(get)) {
         // a name that is its type, or the type's first words, is said once: "Intelligence", not "Intelligence · Intelligence"
         (false, Some(kind)) if kind.to_lowercase().strip_prefix(&name.to_lowercase()).is_some_and(|rest| !rest.starts_with(char::is_alphanumeric)) => kind.into(),
         (false, Some(kind)) => format!("{name} · {kind}"),
@@ -871,19 +902,18 @@ fn query(form: &HtmlFormElement) -> String {
 fn fill(form: &HtmlFormElement, fields: &str) {
     form.reset();
     let Some(saved) = Some(fields).filter(|f| !f.is_empty()).and_then(|f| UrlSearchParams::new_with_str(f).ok()) else { return };
-    let controls = form.elements();
+    // a picker's tiles, which may be hundreds, are set as one, by the tile that is its default
+    let controls = form.query_selector_all(":is(input, select, textarea)[name]:not([type=radio]:not([checked]))").unwrap();
     for i in 0..controls.length() {
         let el = controls.item(i).unwrap();
         let prop = |k: &str| Reflect::get(&el, &k.into()).ok().and_then(|v| v.as_string()).unwrap_or_default();
         let (name, kind, old) = (prop("name"), prop("type"), prop("value"));
-        let named = saved.get_all(&name).includes(&old.as_str().into(), 0);
         if kind == "checkbox" {
+            let named = saved.get_all(&name).includes(&old.as_str().into(), 0);
             Reflect::set(&el, &"checked".into(), &named.into()).unwrap();
-        } else if kind == "radio" {
-            // only ever switched on, so a value no tile carries leaves the default standing
-            if named {
-                Reflect::set(&el, &"checked".into(), &true.into()).unwrap();
-            }
+        } else if let (Some(v), "radio") = (saved.get(&name), kind.as_str()) {
+            // only ever switches a tile on, so a value no tile carries leaves the default standing
+            Reflect::set(&form.elements().named_item(&name).unwrap(), &"value".into(), &v.into()).unwrap();
         } else if let Some(v) = saved.get(&name) {
             // a keyboard is held to a field's length, and a link or a file only here, where a stranger's
             // megabyte of notes would otherwise be kept fifty times over by Undo. Never shorter than any
@@ -904,6 +934,24 @@ fn fill(form: &HtmlFormElement, fields: &str) {
             }
         }
     }
+}
+
+/// Brings `el` into sight in the `pane` that it scrolls in. Only the pane is moved, never the page.
+fn reveal(el: &Element, pane: &Element) {
+    let (u, s) = (el.get_bounding_client_rect(), pane.get_bounding_client_rect());
+    if u.left() < s.left() || u.right() > s.right() {
+        pane.set_scroll_left(pane.scroll_left() + ((u.left() + u.right() - s.left() - s.right()) / 2.0) as i32);
+    }
+    if u.top() < s.top() || u.bottom() > s.bottom() {
+        pane.set_scroll_top(pane.scroll_top() + ((u.top() + u.bottom() - s.top() - s.bottom()) / 2.0) as i32);
+    }
+}
+
+/// Gives `el` the keyboard, and scrolls nothing.
+fn focus_on(el: Element) {
+    let still = FocusOptions::new();
+    still.set_prevent_scroll(true);
+    let _ = el.unchecked_into::<HtmlElement>().focus_with_options(&still);
 }
 
 impl Page {
@@ -943,28 +991,38 @@ impl Page {
             let select = doc.query_selector(&format!("select[name={name}]")).unwrap();
             let host = select.clone().or_else(|| doc.get_element_by_id(name)).unwrap();
             let groups = symbol::groups(mode, name);
-            let mut into = host.clone();
+            let (mut html, mut checked) = (String::new(), if host.child_element_count() == 0 { " checked" } else { "" });
             for (id, label) in items {
-                // a group of tiles opens under its heading, one group at a time, the first to start with
-                if let Some(g) = groups.iter().position(|g| g.0 == id) {
-                    let open = if g == 0 { " open" } else { "" };
-                    let heading = symbol::esc(groups[g].1);
-                    host.insert_adjacent_html("beforeend", &format!("<details name=\"{name}-group\"{open}><summary>{heading}</summary><div class=\"tiles\"></div></details>")).unwrap();
-                    into = host.last_element_child().unwrap().last_element_child().unwrap();
+                // a group of tiles is a section under its heading; the first end tag has none to end, and ends nothing
+                if let Some((.., category, heading)) = groups.iter().find(|g| g.0 == id) {
+                    let (category, heading) = (symbol::esc(category), symbol::esc(heading));
+                    let _ = write!(html, "</section><section data-category=\"{category}\">");
+                    html += &if heading.is_empty() { format!("<h3 class=\"category\">{category}</h3>") } else { format!("<h3><span class=\"category\">{category} · </span>{heading}</h3>") };
                 }
                 let label = symbol::esc(label);
-                let html = if select.is_some() {
+                html += &if select.is_some() {
                     format!("<option value=\"{id}\">{label}</option>")
                 } else {
                     // the picture only repeats the caption under it, so screen readers are told to skip it
                     let tile = |k: &str| if k == name { id.into() } else if k == "mode" { mode.into() } else { String::new() };
                     let svg = symbol::render(&tile).replacen("<svg ", "<svg aria-hidden=\"true\" ", 1);
-                    let checked = if host.child_element_count() == 0 { " checked" } else { "" };
-                    format!("<label><input type=\"radio\" name=\"{name}\" value=\"{id}\"{checked}>{svg}<span>{label}</span></label>")
+                    format!("<label><input type=\"radio\" name=\"{name}\" value=\"{id}\"{}>{svg}<span>{label}</span></label>", std::mem::take(&mut checked))
                 };
-                into.insert_adjacent_html("beforeend", &html).unwrap();
             }
+            host.insert_adjacent_html("beforeend", &html).unwrap();
         }
+        // the categories of the unit types, in their sections, the first to start with
+        let (mut html, mut last) = (String::new(), ("", ""));
+        for (_, section, category, _) in symbol::groups(mode, "icon") {
+            if *section != last.0 {
+                let _ = write!(html, "</optgroup><optgroup label=\"{}\">", symbol::esc(section));
+            }
+            if *category != last.1 {
+                let _ = write!(html, "<option{}>{}</option>", if last.1.is_empty() { " selected" } else { "" }, symbol::esc(category));
+            }
+            last = (section, category);
+        }
+        doc.get_element_by_id("icon-category").unwrap().insert_adjacent_html("beforeend", &html).unwrap();
 
         let kept = stored(&win);
         let marks = kept_marks(&win);
@@ -997,19 +1055,63 @@ impl Page {
 
     /// Puts unit `i` of the chart into the form, to be edited there.
     fn pick(&self, i: usize) {
-        self.at.set(i);
+        self.pass(i..i + 1);
+    }
+
+    /// Passes units of the chart through the form, the first of them last, which stays there to be edited: the form does
+    /// not take every field just as a link may have it, and its reading is the one that is drawn.
+    fn pass(&self, units: Range<usize>) {
+        self.at.set(units.start);
         self.hosts.borrow_mut().clear();
-        let mut units = self.units.borrow_mut();
-        fill(&self.form, &units[i].1);
-        // the group that holds the unit's own type opens, and the one open before closes; only the unit
-        // types' groups, as anything else that folds up holds ticks and chosen options of its own
-        if let Ok(Some(group)) = self.form.query_selector("#icon details:has(:checked)") {
-            group.set_attribute("open", "").unwrap();
+        for unit in self.units.borrow_mut()[units].iter_mut().rev() {
+            fill(&self.form, &unit.1);
+            unit.1 = query(&self.form);
         }
-        // the form does not take every field just as a link may have it, and its reading is the one that is drawn
-        units[i].1 = query(&self.form);
-        drop(units);
+        // the tiles show the category that the unit's own type is in, unless they show what was found, and that type in it
+        if let (Ok(Some(own)), true) = (self.form.query_selector("#icon section:has(:checked)"), self.held("icon-find").trim().is_empty()) {
+            self.turn(&own.get_attribute("data-category").unwrap_or_default());
+        }
+        // the keyboard's place among the tiles goes with its tile, if that is no longer shown
+        let keyed = self.doc.active_element().is_some_and(|e| matches!(e.closest("#icon label"), Ok(Some(_))));
+        self.sift();
+        if let (Ok(Some(chosen)), Some(tiles)) = (self.form.query_selector("#icon :checked"), self.doc.get_element_by_id("icon")) {
+            reveal(&chosen, &tiles);
+            if keyed {
+                focus_on(chosen);
+            }
+        }
         self.take_up();
+    }
+
+    /// Turns the list of the unit types' categories to `category`, or to all of them with none.
+    fn turn(&self, category: &str) {
+        Reflect::set(&self.doc.get_element_by_id("icon-category").unwrap(), &"value".into(), &category.into()).unwrap();
+    }
+
+    /// What the field `id` holds.
+    fn held(&self, id: &str) -> String {
+        self.doc.get_element_by_id(id).and_then(|e| Reflect::get(&e, &"value".into()).ok()?.as_string()).unwrap_or_default()
+    }
+
+    /// Shows the unit types of the category chosen that have the words typed: see `symbol::sift`.
+    fn sift(&self) {
+        let find = self.held("icon-find");
+        let shown = symbol::sift(if self.grim { "40k" } else { "" }, &self.held("icon-category"), &find);
+        let tiles = self.form.query_selector_all("#icon section > label").unwrap();
+        for (i, shown) in shown.iter().enumerate() {
+            tiles.item(i as u32).unwrap().unchecked_into::<Element>().toggle_attribute_with_force("hidden", !shown).unwrap();
+        }
+        let found = match shown.into_iter().filter(|shown| *shown).count() {
+            _ if find.trim().is_empty() => String::new(),
+            0 => "No unit types match.".into(),
+            1 => "1 unit type matches.".into(),
+            n => format!("{n} unit types match."),
+        };
+        // a screen reader reads it out each time it is written
+        let count = self.doc.get_element_by_id("icon-found").unwrap();
+        if count.text_content().as_deref() != Some(&*found) {
+            count.set_text_content(Some(&found));
+        }
     }
 
     fn draw(&self) {
@@ -1123,9 +1225,7 @@ impl Page {
             let panes = self.panes.borrow();
             let tree = &panes.iter().find(|pane| pane.tree == was).unwrap_or(&panes[0]).tree;
             if let Ok(Some(unit)) = tree.query_selector("input:checked, [data-holds] input") {
-                let still = FocusOptions::new();
-                still.set_prevent_scroll(true);
-                let _ = unit.unchecked_into::<HtmlElement>().focus_with_options(&still);
+                focus_on(unit);
             }
         }
     }
@@ -1380,24 +1480,17 @@ impl Page {
         };
         // each passes through the form, as a link's units do: else picking one later would write its fields
         // in the form's order, a change of nothing that Undo would take back first
-        for i in (at..end).rev() {
-            self.pick(i);
-        }
+        self.pass(at..end);
         self.draw();
         self.later();
     }
 
     /// Brings the picked unit into sight on every chart that is wider or taller than the sheet it lies on, but for the
-    /// one that it was picked on. Only the sheet is moved, never the page.
+    /// one that it was picked on.
     fn show(&self, but: Option<usize>) {
         for (_, pane) in self.panes.borrow().iter().enumerate().filter(|(i, _)| Some(*i) != but) {
-            let (Ok(Some(unit)), Some(sheet)) = (pane.tree.query_selector(":is(:checked, [data-holds])"), pane.tree.parent_element()) else { continue };
-            let (u, s) = (unit.get_bounding_client_rect(), sheet.get_bounding_client_rect());
-            if u.left() < s.left() || u.right() > s.right() {
-                sheet.set_scroll_left(sheet.scroll_left() + ((u.left() + u.right() - s.left() - s.right()) / 2.0) as i32);
-            }
-            if u.top() < s.top() || u.bottom() > s.bottom() {
-                sheet.set_scroll_top(sheet.scroll_top() + ((u.top() + u.bottom() - s.top() - s.bottom()) / 2.0) as i32);
+            if let (Ok(Some(unit)), Some(sheet)) = (pane.tree.query_selector(":is(:checked, [data-holds])"), pane.tree.parent_element()) {
+                reveal(&unit, &sheet);
             }
         }
     }
@@ -1801,9 +1894,7 @@ impl Page {
         }
         *self.hosts.borrow_mut() = symbol::shift(&hosts, stop..stop, more);
         self.carry();
-        for i in (stop..stop + more).rev() {
-            self.pick(i);
-        }
+        self.pass(stop..stop + more);
         self.draw();
         self.show(None);
         self.later();

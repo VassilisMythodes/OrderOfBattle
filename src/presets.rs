@@ -311,7 +311,7 @@ mod tests {
         let sheet = html.find("class=\"sheet").expect("no .sheet");
         let tree = html.find(" id=\"tree\"").expect("no #tree");
         assert!(sheet < tree && !html[sheet..tree].contains("</"), "#tree is not inside .sheet");
-        for id in ["sheets", "tree", "tree-2", "ghost", "preview", "checks", "hint-count", "mismatch", "examples", "colours", "units", "kept-units", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
+        for id in ["sheets", "tree", "tree-2", "ghost", "preview", "checks", "hint-count", "mismatch", "examples", "colours", "units", "kept-units", "icon-found", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
             tag(id);
         }
         // the page's messages: read out as they come, and shown over every panel, which a manual popover alone is
@@ -330,11 +330,12 @@ mod tests {
         for id in ["file", "own-pad-file"] {
             assert!(tag(id).starts_with("input ") && attr(tag(id), "type") == Some("file") && tag(id).contains(" hidden"), "#{id} is not a hidden file input");
         }
-        // the pad's controls belong to no form, so no chart, link or file carries them
-        for id in ["own-pad-to", "own-pad-paste", "own-pad-file", "own-pad-undo", "own-pad-clear", "own-pad-picture", "own-pad-trace", "own-pad-keep", "own-pad-import"] {
+        // the pad's controls, and those that choose which unit types are shown, belong to no form, so no chart, link or file carries them
+        for id in ["icon-category", "icon-find", "own-pad-to", "own-pad-paste", "own-pad-file", "own-pad-undo", "own-pad-clear", "own-pad-picture", "own-pad-trace", "own-pad-keep", "own-pad-import"] {
             assert_eq!(attr(tag(id), "form"), Some("own-pad"), "#{id} has no form=\"own-pad\"");
         }
         assert!(tag("own-pad-paste").starts_with("textarea "), "#own-pad-paste is not a <textarea>");
+        assert!(tag("icon-category").starts_with("select ") && tag("icon-find").starts_with("input "), "#icon-category is not a <select>, or #icon-find not an <input>");
         let to = html.split(" id=\"own-pad-to\"").nth(1).unwrap().split("</select>").next().unwrap();
         assert!(tag("own-pad-to").starts_with("select ") && ["emblem", "badge", "crestown"].iter().all(|v| to.contains(&format!("value=\"{v}\""))), "#own-pad-to is not a <select> of emblem, badge and crestown");
         // a button without type="button" would submit its form and reload the page

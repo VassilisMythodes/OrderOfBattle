@@ -7,14 +7,15 @@ Spatial Illusions, written in Rust and compiled to WebAssembly.
 It has two modes. The tabs at the top of the page switch between them, and each starts a new chart.
 
 - **Fantasy**: 26 factions (Dwarfs, Elves, Orcs, Goblins, Undead, Ogres, Lizardmen and more),
-  177 unit types and 7 chart themes, from plain white to a grudge ledger on vellum, a ranger's
+  927 unit types and 7 chart themes, from plain white to a grudge ledger on vellum, a ranger's
   pencilled map and a runestone.
-- **Warhammer 40,000**: the Imperial Guard and the Space Marines, with 66 unit types and 14 chart
-  themes. The seven Military themes use NATO APP-6 frames, shaped by affiliation, and include a
-  chinagraph overlay and a 1940s typescript. The seven Imperial themes use frames shaped by service,
-  and include Munitorum parchment and a green dataslate. Unit types cover NATO icons and Imperial ones:
-  Commissars, Enginseers, psykers, Ogryns, Titans, and the Space Marines' squads, Terminators,
-  Dreadnoughts, Librarians, Chaplains, Apothecaries, Techmarines, vehicles and drop pods.
+- **Warhammer 40,000**: the forces of the Imperium, Chaos and the xenos, with 816 unit types and
+  14 chart themes. The seven Military themes use NATO APP-6 frames, shaped by affiliation, and
+  include a chinagraph overlay and a 1940s typescript. The seven Imperial themes use frames shaped by
+  service, and include Munitorum parchment and a green dataslate. Unit types include NATO icons.
+
+Unit types are sorted into categories, such as Wood Elves or Adeptus Mechanicus. Choose a category in
+the form, or enter part of a name to find a unit type in any of them.
 
 ## Charts
 
@@ -321,10 +322,11 @@ checksum in the workflow too. Until then the build stops.
 ## Source files
 
 - `src/art.rs`: the fantasy mode's artwork (frames, icons and modifiers) and the plain lettering,
-  all as straight-line paths.
+  all as straight-line paths, and the categories of the unit types.
 - `src/typefaces.rs`: the carved capitals, blackletter and block capitals, generated from the fonts
   in `fonts/` by `examples/outline_fonts.rs`.
-- `src/imperial.rs`: the Warhammer 40,000 mode's frames, icons, modifiers, echelons and themes.
+- `src/imperial.rs`: the Warhammer 40,000 mode's frames, icons, categories, modifiers, echelons and
+  themes.
 - `src/symbol.rs`: the fantasy mode's affiliations, echelons and themes, and the renderer, which
   draws a unit symbol or a whole chart as SVG.
 - `src/own.rs`: custom drawings. It reads a drawing from its field, and converts pasted SVG path

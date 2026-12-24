@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order of Battle: fantasy army charts</title>
-<meta name="description" content="Draw order-of-battle charts for fantasy armies or for the Imperial Guard and the Space Marines of Warhammer 40,000, and export them as SVG or PNG.">
+<meta name="description" content="Draw order-of-battle charts for fantasy armies or for the forces of Warhammer 40,000, and export them as SVG or PNG.">
 <meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1f2023" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Order of Battle">
-<meta property="og:description" content="Draw order-of-battle charts for fantasy armies or the Imperial Guard and the Space Marines, and export them as SVG or PNG.">
+<meta property="og:description" content="Draw order-of-battle charts for fantasy armies or for the forces of Warhammer 40,000, and export them as SVG or PNG.">
 <meta property="og:url" content="https://vassilismythodes.github.io/OrderOfBattle/">
 <meta property="og:image" content="https://vassilismythodes.github.io/OrderOfBattle/og.png">
 <meta property="og:image:width" content="1200">
@@ -145,7 +145,7 @@
 <div id="help" class="panel help" popover>
   <button type="button" class="close" popovertarget="help" popovertargetaction="hide" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
   <h2>Help</h2>
-  <p data-g="Draw order-of-battle charts for the Imperial Guard and Space Marines, in military or Imperial themes.">Draw order-of-battle charts for Dwarfs, Elves, Orcs and more than twenty other fantasy factions.</p>
+  <p data-g="Draw order-of-battle charts for the forces of the Imperium, Chaos and the xenos, in military or Imperial themes.">Draw order-of-battle charts for Dwarfs, Elves, Orcs and more than twenty other fantasy factions.</p>
   <h3>Build a chart</h3>
   <ul>
     <li>Select a unit in the chart to edit it in the form below.</li>
@@ -176,6 +176,7 @@
   </ul>
   <h3>Edit a unit</h3>
   <ul>
+    <li>Unit types are sorted into categories. Choose a Category, or enter part of a name in Find a unit type.</li>
     <li>Command relationship can be organic, attached, in support or detached. Each is drawn with a different connecting line.</li>
     <li>A unit with attached subordinates is marked reinforced (+). A unit with detached subordinates is marked reduced (-).</li>
     <li>To show losses, set Status to Understrength.</li>
@@ -277,7 +278,12 @@
 
       <fieldset>
         <legend>Unit type</legend>
-        <div id="icon" class="tiles"><label><input type="radio" name="icon" value="" checked><span class="none" aria-hidden="true">&mdash;</span><span>None</span></label></div>
+        <!-- which of the tiles are shown: no fields of the unit, so in no form; filled by the script -->
+        <div class="grid">
+          <label>Category <select id="icon-category" form="own-pad" autocomplete="off"><option value="">All categories</option></select></label>
+          <label>Find a unit type <input type="search" id="icon-find" form="own-pad" autocomplete="off" placeholder="e.g. cavalry" data-g="e.g. Leman Russ" aria-label="Find a unit type"> <small class="hint" id="icon-found" role="status"></small></label>
+        </div>
+        <div id="icon" class="tiles" tabindex="-1"><label><input type="radio" name="icon" value="" checked><span class="none" aria-hidden="true">&mdash;</span><span>None</span></label></div>
       </fieldset>
 
       <label>Affiliation <select name="standing"></select></label>
