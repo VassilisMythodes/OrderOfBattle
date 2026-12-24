@@ -493,6 +493,26 @@ fn round(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+/// Writes `round(v)` just as `{}` would, but in whole numbers, which takes a third of the time: a large chart has a million.
+fn num(out: &mut String, v: f64) {
+    let h = (v * 100.0).round();
+    if h.is_nan() || h.abs() >= 1e15 {
+        let _ = write!(out, "{}", h / 100.0);
+        return;
+    }
+    if h.is_sign_negative() {
+        out.push('-');
+    }
+    let (int, frac) = (h.abs() as u64 / 100, h.abs() as u64 % 100);
+    let _ = write!(out, "{int}");
+    if frac != 0 {
+        out.extend(['.', (b'0' + (frac / 10) as u8) as char, (b'0' + (frac % 10) as u8) as char]);
+        if out.ends_with('0') {
+            out.pop();
+        }
+    }
+}
+
 /// Path `d` stretched `sx` times across and `sy` times down.
 fn stretch(d: &str, sx: f64, sy: f64) -> String {
     let at = |t: &str| t.split_once(',').map(|(x, y)| (x.parse().unwrap_or(0.0) * sx, y.parse().unwrap_or(0.0) * sy));
@@ -647,7 +667,11 @@ impl Canvas<'_> {
                     let y = y.parse::<f64>().unwrap_or(0.0) * s + ty;
                     self.bb = [self.bb[0].min(x - pad), self.bb[1].min(y - pad), self.bb[2].max(x + pad), self.bb[3].max(y + pad)];
                     if !self.dry {
-                        let _ = write!(out, "{}{},{} ", &tok[..1], round(x), round(y));
+                        out.push_str(&tok[..1]);
+                        num(&mut out, x);
+                        out.push(',');
+                        num(&mut out, y);
+                        out.push(' ');
                     }
                 }
                 None if tok == "Z" && !self.dry => out.push_str("Z "),
@@ -3733,6 +3757,20 @@ mod tests {
         }
     }
 
+
+    /// The fast writer of numbers writes what the plain one does, whatever the number.
+    #[test]
+    fn numbers_are_written_as_they_are_rounded() {
+        let odd = [0.0, -0.0, 0.004, -0.004, 0.005, -0.005, 99.995, -99.995, 0.1, 0.05, -7.5, 1e12, 9_999_999_999_999.99, 1e13, 1e14, 1e16, f64::MAX, f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
+        let mut throw = dice(5);
+        // of every size up to a thousand million, and either sign
+        let many: Vec<f64> = (0..300_000).map(|i| (throw(1 << 30) as f64 - (1 << 29) as f64) / 10f64.powi(i % 9)).collect();
+        for v in odd.into_iter().chain(many) {
+            let mut out = String::new();
+            num(&mut out, v);
+            assert_eq!(out, format!("{}", round(v)), "{v:?}");
+        }
+    }
 
     /// A chain of formations, each the next one's and each with twenty kinds of equipment of its own, keeps
     /// to the limit on kinds: its key lists no more in a row, and no total that the limit cut short is checked.
