@@ -38,7 +38,11 @@
             "location": "Trench 3", "sighted": "0545",
             "subordinates": [
               { "folk": "guard", "icon": "infantry", "mod1": "plasma", "size": "platoon",
-                "name": "1st Platoon", "commander": "Lt. Corin", "wargear": "Plasma guns", "notes": "Dug in", "location": "Trench 3", "sighted": "0545", "count": "52" },
+                "name": "1st Platoon", "commander": "Lt. Corin", "wargear": "Plasma guns", "notes": "Dug in", "location": "Trench 3", "sighted": "0545", "count": "52",
+                "subordinates": [
+                  { "folk": "guard", "icon": "hero", "relation": "embedded",
+                    "name": "Sgt Brand", "wargear": "Power axe", "notes": "Decorated" }
+                ] },
               { "folk": "guard", "icon": "infantry", "mod1": "flamer", "size": "platoon",
                 "name": "2nd Platoon", "commander": "Lt. Moss", "wargear": "Flamers", "notes": "Clearing", "location": "Trench 3", "sighted": "0545", "count": "48", "direction": 30 },
               { "folk": "guard", "icon": "infantry", "mod2": "whiteshield", "size": "platoon",

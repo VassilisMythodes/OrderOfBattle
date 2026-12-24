@@ -182,6 +182,12 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 #tree label:has(:checked), #tree:not(:has(:checked)) .holds { background: var(--pick-veil); outline: var(--ring) solid var(--pick); }
 /* how many units a stacked or collapsed symbol stands for, under it: on the page only */
 #tree label[data-units]::after { content: attr(data-units); position: absolute; z-index: 1; top: 100%; right: 0; padding: 0 var(--s-1); background: var(--surface); color: var(--ink-2); border: var(--line) solid var(--edge); border-radius: var(--r); font-size: var(--t-1); line-height: var(--lh-tight); white-space: nowrap; }
+/* where a dragged unit would go: under the unit that is lit, or beside it, on the side with the bar */
+#tree [data-drop=under] { background: var(--pick-veil); outline: var(--ring) dashed var(--pick); }
+#tree [data-drop=left] { box-shadow: calc(-2 * var(--ring)) 0 var(--pick); }
+#tree [data-drop=right] { box-shadow: calc(2 * var(--ring)) 0 var(--pick); }
+#tree [data-drop=top] { box-shadow: 0 calc(-2 * var(--ring)) var(--pick); }
+#tree [data-drop=bottom] { box-shadow: 0 calc(2 * var(--ring)) var(--pick); }
 #tree label:has(:focus-visible) { outline: var(--ring) solid var(--ring-1); box-shadow: 0 0 0 calc(var(--ring) * 2) var(--ring-2); }
 /* what does not add up in the chart: a warning, listed only when something does not */
 #checks { margin-top: var(--s-5); padding: var(--s-3) var(--s-4); background: var(--warn-bg); border-left: var(--stripe) solid var(--warn-ink); color: var(--ink); font-size: var(--t-3); }
@@ -231,7 +237,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 /* Delete ends its group, a step apart from the rest */
 #cut { margin-left: var(--s-2); }
 /* where the toolbar's words would not fit, a group shows its icons alone: the words stay in the page, as each button's name */
-@media (max-width: 1679px) { .toolbar .group:nth-child(-n+2) > button { width: var(--h); padding: 0; gap: 0; font-size: 0; } }
+@media (max-width: 1779px) { .toolbar .group:nth-child(-n+2) > button { width: var(--h); padding: 0; gap: 0; font-size: 0; } }
 @media (max-width: 1099px) { .toolbar .group:nth-child(3) > button { width: var(--h); padding: 0; gap: 0; font-size: 0; } }
 /* the two modes: a segmented control, the current one filled */
 .modes { display: flex; flex: none; }
@@ -375,6 +381,10 @@ a[download]:not([href]), :is(a, button)[aria-disabled=true] { color: var(--ink-3
 #tree svg { position: relative; display: block; width: 100%; height: auto; aspect-ratio: var(--ratio); pointer-events: none; }
 #tree label { position: absolute; cursor: pointer; }
 .tiles input, #tree input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+/* Firefox starts no drag from an input, so the pointer finds the label round it */
+#tree input { pointer-events: none; }
+/* the picture that follows the pointer while a unit is dragged */
+#ghost { position: fixed; left: -9999px; top: 0; width: max-content; margin: 0; }
 /* the colour well only matters, and only shows, while Colour is set to Custom colour */
 form:not(:has(select[name=fill] option[value=custom]:checked)) .custom { display: none; }
 /* so do the charge's colour while the icon has a colour of its own, and the second colour while a livery is picked */

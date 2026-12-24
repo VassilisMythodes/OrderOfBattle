@@ -13,6 +13,7 @@ pub const PRESETS: &[(&str, &str, &str)] = &[
     ("40k", "Task Force Sable", include_str!("../presets/task-force-sable.json")),
     ("40k", "Cinder Wardens Chapter", include_str!("../presets/cinder-wardens-chapter.json")),
     ("40k", "Halvardine 61st Rifles", include_str!("../presets/halvardine-61st-rifles.json")),
+    ("40k", "Relief of Corvane Hive", include_str!("../presets/relief-of-corvane-hive.json")),
 ];
 
 #[cfg(test)]
@@ -223,7 +224,11 @@ mod tests {
             Some(v) => panic!("{name}: a look the page does not read: {v:?}"),
         };
         let mut units = vec![];
-        flatten(get("unit").expect("a unit"), 0, &form("mark"), mode, &mut units);
+        // several top units are a list
+        match get("unit").expect("a unit") {
+            Json::Arr(tops) => tops.iter().for_each(|unit| flatten(unit, 0, &form("mark"), mode, &mut units)),
+            unit => flatten(unit, 0, &form("mark"), mode, &mut units),
+        }
         assert!(units.len() <= MAX_UNITS);
         let look = &look;
         let gets: Vec<_> = units.iter().map(|u| move |k: &str| u.1.get(k).or_else(|| look.get(k)).cloned().unwrap_or_else(|| if k == "mode" { mode.to_string() } else { String::new() })).collect();
@@ -307,7 +312,7 @@ mod tests {
         let sheet = html.find("class=\"sheet").expect("no .sheet");
         let tree = html.find(" id=\"tree\"").expect("no #tree");
         assert!(sheet < tree && !html[sheet..tree].contains("</"), "#tree is not inside .sheet");
-        for id in ["tree", "preview", "checks", "examples", "colours", "units", "kept-units", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
+        for id in ["tree", "ghost", "preview", "checks", "examples", "colours", "units", "kept-units", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
             tag(id);
         }
         // the page's messages: read out as they come, and shown over every panel, which a manual popover alone is
@@ -317,7 +322,7 @@ mod tests {
         }
         // no field of the unit's: a name would write it into links and files
         assert!(tag("parent").starts_with("select ") && attr(tag("parent"), "name").is_none(), "#parent is not a <select> without a name");
-        for id in ["add", "sibling", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "png", "chart-png"] {
+        for id in ["add", "sibling", "individual", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "png", "chart-png"] {
             assert!(tag(id).starts_with("button "), "#{id} is not a <button>");
         }
         for id in ["svg", "chart-svg", "chart-json", "unit-json", "kept-json", "reset"] {

@@ -17,6 +17,8 @@
       { "folk": "dwarf", "icon": "hero", "mod1": "shields", "mod2": "heavy", "size": "battle", "command": true,
         "name": "Shield Battle", "commander": "Thane Orsa", "wargear": "Shield wall", "notes": "Holds the centre", "location": "The Gate", "sighted": "Dawn", "hqcount": "30",
         "subordinates": [
+          { "folk": "dwarf", "icon": "hero", "mod1": "greatweapons", "mod2": "veteran", "relation": "embedded", "fill": "custom", "colour": "#c9a227",
+            "name": "Thane Hrolf", "wargear": "Rune maul", "notes": "Unbowed" },
           { "folk": "dwarf", "icon": "foot", "mod1": "shields", "mod2": "heavy", "size": "cohort", "stack": 3, "adjust": "reinforced",
             "name": "Ironwall", "commander": "Dain", "wargear": "Shields", "notes": "Front", "location": "Gate", "sighted": "Dawn", "count": "1,200" },
           { "folk": "dwarf", "icon": "foot", "mod1": "greatweapons", "mod2": "veteran", "size": "company", "stack": 2,
