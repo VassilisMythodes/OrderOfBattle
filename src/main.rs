@@ -343,12 +343,10 @@ fn main() {
         if typing || key.alt_key() || !(key.ctrl_key() || key.meta_key()) {
             return;
         }
-        // a Greek or a Cyrillic layout has a letter of another script on the key: there, its place on the keyboard counts
-        let back = match (key.key().to_lowercase().as_str(), key.code().as_str()) {
-            ("z", _) => !key.shift_key(),
-            ("y", _) => false,
-            (letter, "KeyZ") if !letter.is_ascii() => !key.shift_key(),
-            (letter, "KeyY") if !letter.is_ascii() => false,
+        // Z and Y by the code of the key, not by what it types: on a Greek or a Cyrillic layout that is no Latin letter
+        let back = match key.key_code() {
+            90 => !key.shift_key(),
+            89 => false,
             _ => return,
         };
         key.prevent_default();
