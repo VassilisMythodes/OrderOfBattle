@@ -509,6 +509,14 @@ fn main() {
             }
         }
     });
+    // an example, the other mode or a new chart opens at once: a change still waiting to be saved is saved first, for Back
+    hear(&doc, "click", |page, event| {
+        let link = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.closest("#examples a, .modes a, #reset").ok()?);
+        if link.is_some() {
+            page.win.clear_timeout_with_handle(page.timer.get());
+            page.save();
+        }
+    });
     // the last step: the deploy looks for this mark on the built page, as a panic anywhere above leaves a page that is
     // drawn and dead
     PAGE.with(|page| page.doc.body().unwrap().set_attribute("data-ready", "").unwrap());
