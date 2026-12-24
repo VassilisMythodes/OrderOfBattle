@@ -1573,8 +1573,7 @@ pub fn shift(hosts: &[Option<usize>], gone: std::ops::Range<usize>, new: usize) 
 /// What the `attachedto` field of each unit says to name the one it has among `hosts`: what `calls` calls that one or, if
 /// that names another unit too, its designation with those of as many units above it as it takes. Where a copy of the unit
 /// shares them all, the first of these that names it before any other, as `hosts` reads it. Blank if it has none. One that is
-/// now an individual can't be attached to: it is named in full, so that another unit is taken for it only where that names
-/// it as well, and `checks` lists it.
+/// now an individual can't be attached to: the first of these that names no unit is written, and `checks` lists it.
 pub fn addresses(units: &[Unit], hosts: &[Option<usize>]) -> Vec<String> {
     let (designations, calls) = (designations(units), calls(units));
     let address = |i: usize| {
@@ -1584,14 +1583,14 @@ pub fn addresses(units: &[Unit], hosts: &[Option<usize>]) -> Vec<String> {
         let mut first = None;
         for to in std::iter::once(calls[host].clone()).chain((1..=above.len()).map(|n| above[..n].join(", "))) {
             let all = meant(units, &designations, i, &to);
-            if all == [host] {
+            if all == [host] || all.is_empty() && embedded(units, host) {
                 return to;
             }
             if all.first() == Some(&host) {
                 first.get_or_insert(to);
             }
         }
-        first.unwrap_or_else(|| if embedded(units, host) { above.join(", ") } else { calls[host].clone() })
+        first.unwrap_or_else(|| calls[host].clone())
     };
     (0..units.len()).map(address).collect()
 }
@@ -4280,9 +4279,12 @@ mod tests {
         let kell = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=Kell&relation=embedded"), (3, "name=A Sqn"), (2, "name=Mortars&attachedto=Kell"), (1, "name=2nd Regt"), (2, "name=Kell")];
         let mut left = [kell[0], kell[1], kell[2], kell[4], kell[5], kell[6]];
         let written = list("", &left, |units| addresses(units, &shift(&list("", &kell, hosts), 3..4, 0)));
-        assert_eq!(written, ["", "", "", "Kell, 1st Regt, Div", "", ""]);
-        left[3].1 = "name=Mortars&attachedto=Kell, 1st Regt, Div";
+        assert_eq!(written, ["", "", "", "Kell, 1st Regt", "", ""]);
+        left[3].1 = "name=Mortars&attachedto=Kell, 1st Regt";
         assert_eq!(list("", &left, hosts), [None; 6]);
+        // and no unit above it where it needs none: they may be renamed before it is a unit again, and has its mortars back
+        left[5].1 = "name=Voss";
+        assert_eq!(list("", &left, |units| addresses(units, &[None, None, None, Some(2), None, None]))[3], "Kell");
     }
 
     /// On the deployment chart a unit is attached to the unit it is dropped on, by a name that means no other, each of a
