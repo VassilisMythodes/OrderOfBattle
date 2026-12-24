@@ -100,7 +100,7 @@ struct Page {
     units: RefCell<Vec<(usize, String)>>,
     /// Which unit the form is editing.
     at: Cell<usize>,
-    /// The chart as last drawn, in one view or in both: its downloads catch up with this. And the units of the symbol
+    /// The chart as last drawn, in one view or in both: its downloads are written from this. And the units of the symbol
     /// that is being dragged, if one is.
     panes: RefCell<Vec<Pane>>,
     dragged: RefCell<Vec<usize>>,
@@ -200,12 +200,16 @@ fn main() {
         *page.marks.borrow_mut() = kept_marks(&page.win);
         page.shelve(false);
     });
-    // the chart's downloads are written as it is saved: one clicked before that saves it first
+    // the chart's downloads are written as they are asked for, by a click or by the menu that saves a link, and the
+    // chart is saved first; ahead of the PNG's own handler, which paints what the SVG link holds
     for id in ["chart-json", "chart-svg", "chart-png"] {
-        on(id, "click", |page| {
-            page.win.clear_timeout_with_handle(page.timer.get());
-            page.save();
-        });
+        for event in ["click", "contextmenu"] {
+            on(id, event, |page| {
+                page.win.clear_timeout_with_handle(page.timer.get());
+                page.save();
+                page.keep();
+            });
+        }
     }
     for (which, link) in LINKS.iter().enumerate() {
         on(&format!("{link}png"), "click", move |page| page.paint(which));
@@ -346,7 +350,9 @@ fn main() {
         page.walk(back);
     });
     // Save unit JSON is pointed at the picked unit as it is clicked, before the browser follows it
-    on("unit-json", "click", |page| page.offer_unit());
+    for event in ["click", "contextmenu"] {
+        on("unit-json", event, |page| page.offer_unit());
+    }
     on("keep-unit", "click", |page| {
         if page.kept.borrow().length() >= KEEPS {
             page.say(&format!("The library is full ({KEEPS} units). Delete one to save another."));
@@ -1028,8 +1034,8 @@ impl Page {
 
     /// Lays out the symbols of one of the chart's views, the places given being those of the units each stands for in
     /// the chart as it is kept, with a target over each to pick the first of them by, and marks those that stand for a
-    /// unit that is `flagged`. The downloads follow a moment after the last change: a large chart's files are too much
-    /// to write afresh at every keystroke.
+    /// unit that is `flagged`. The downloads are written only when asked for: a large chart's files are too much to write
+    /// afresh at every change.
     fn lay(&self, list: &[symbol::Unit], places: &[Vec<usize>], flagged: &[usize]) {
         let (svg, [w, h], boxes) = symbol::chart(list);
         let mut panes = self.panes.borrow_mut();
@@ -1920,14 +1926,13 @@ impl Page {
         self.able();
     }
 
-    /// Writes the chart's link to the address bar, and points the chart's downloads at it. The address
-    /// holds no picture, only its reference: the picture is kept in the browser.
+    /// Writes the chart's link to the address bar. The address holds no picture, only its reference: the
+    /// picture is kept in the browser.
     fn address(&self, link: &str) {
         let url = self.packed(link);
         if url.is_none_or(|url| self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url)).is_err()) {
             self.say("This chart is too large for a link. Use Save chart to keep it.");
         }
-        self.keep();
     }
 }
 
