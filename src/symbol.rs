@@ -2949,14 +2949,23 @@ fn digest(picture: &str) -> String {
 /// picture, and where it kept it, the value becomes `picture:` and the digits. Where it could not
 /// (no storage, or none to spare), the picture stays, so a link is long sooner than broken.
 pub fn stow(link: &str, keep: &mut dyn FnMut(&str, &str) -> bool) -> String {
+    let mut put = |v: &str| {
+        let v = unescape(v);
+        let hex = digest(picture(&v)?);
+        keep(&hex, &v).then(|| format!("picture%3A{hex}"))
+    };
+    // one picture on many units is read, and looked up in the browser, once
+    let mut had: Vec<(String, Option<String>)> = vec![];
     swap(link, &mut |v| {
         // a picture is the only value that starts so: the rest are passed by unread
         if !v.starts_with("data") {
             return None;
         }
-        let v = unescape(v);
-        let hex = digest(picture(&v)?);
-        keep(&hex, &v).then(|| format!("picture%3A{hex}"))
+        if let Some(had) = had.iter().find(|had| had.0 == v) {
+            return had.1.clone();
+        }
+        had.push((v.into(), put(v)));
+        had.last()?.1.clone()
     })
 }
 
@@ -4573,7 +4582,13 @@ mod tests {
         assert_eq!(stowed, format!("mode=&title={enc}&name=A+b%26c&emblem=picture%3A{hex}&sub=1&badge=picture%3A{hex}&notes={enc}&crestown=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%"));
         assert_eq!(unstow(&stowed, &|h| store.borrow().get(h).cloned()), link, "found again, byte for byte");
         // nowhere to keep it: the picture stays in the link
-        assert_eq!(stow(&link, &mut |_, _| false), link);
+        let mut asked = 0;
+        let mut refuse = |_: &str, _: &str| {
+            asked += 1;
+            false
+        };
+        assert_eq!(stow(&link, &mut refuse), link);
+        assert_eq!(asked, 1, "one picture is looked up once, however many units wear it");
         // a link without pictures, or with nothing kept, passes untouched
         let plain = "mode=40k&style=night&title=%3Cscript%3E&sub=2&picture=1&=&&x&emblem=&badge&crestown=M0,0+L4,4";
         assert_eq!(stow(plain, &mut |_, _| panic!("no picture here")), plain);
