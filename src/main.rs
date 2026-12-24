@@ -1520,7 +1520,7 @@ impl Page {
         let marks = self.marks.borrow();
         if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
             let list: Array = marks.iter().map(|m| JsValue::from(m.as_str())).collect();
-            if storage.set_item(MARKS, &JSON::stringify(&list).map(String::from).unwrap_or_default()).is_err() {
+            if JSON::stringify(&list).and_then(|text| storage.set_item(MARKS, &String::from(text))).is_err() {
                 self.say("Browser storage is full. Your saved drawings will be lost when this page closes.");
             }
         }
@@ -1697,7 +1697,8 @@ impl Page {
         for file in files.iter() {
             let unit = Reflect::get(&file, &"unit".into()).unwrap_or_default();
             let text = pretty(&file);
-            if !unit.is_object() || Array::is_array(&unit) || have.contains(&text) {
+            // a unit nested too deeply to be written back as text could not be saved with the rest
+            if text.is_empty() || !unit.is_object() || Array::is_array(&unit) || have.contains(&text) {
                 continue;
             }
             // a unit of the other mode would be kept out of sight, where it could not be forgotten
@@ -1736,9 +1737,14 @@ impl Page {
     fn shelve(&self, store: bool) {
         let kept = self.kept.borrow();
         if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
-            // a browser without room for them keeps them only while the page is open, which is worth knowing
-            if storage.set_item(KEPT, &JSON::stringify(&kept).map(String::from).unwrap_or_default()).is_err() {
-                self.say("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
+            match JSON::stringify(&kept).map(String::from) {
+                // a browser without room for them keeps them only while the page is open, which is worth knowing
+                Ok(text) if storage.set_item(KEPT, &text).is_err() => {
+                    self.say("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
+                }
+                Ok(_) => {}
+                // units that cannot be written as text leave what the browser holds as it is
+                Err(_) => self.say("The library could not be saved. A unit in it is nested too deeply."),
             }
         }
         let look = self.settings();
