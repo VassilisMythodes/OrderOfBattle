@@ -3854,6 +3854,10 @@ mod tests {
         ] {
             assert_eq!(coy(fields), (pers.to_string(), kit.to_string()), "{fields}");
         }
+        // a unit is reinforced by one attached to it and reduced by one detached from it, and one in support is neither
+        let adjust = |subs: &[(usize, &str)]| list(look, &[&[(0, "name=Bn")], subs].concat(), |units| shown(units, &tallies(units), 0).1);
+        assert_eq!(["support", "detached", "attached"].map(|r| adjust(&[(1, &format!("name=Coy&relation={r}"))])), ["", "reduced", "reinforced"]);
+        assert_eq!(adjust(&[(1, "relation=support"), (1, "relation=detached"), (1, "relation=attached")]), "both");
         // solid lines to its own, dashed to the attached, dotted to the one in support, chain to the detached
         for dashes in ["14 8", "0.01 10", "16 5 3 5"] {
             assert_eq!(svg.matches(&format!("stroke-dasharray=\"{dashes}\"")).count(), 1, "{dashes}");
