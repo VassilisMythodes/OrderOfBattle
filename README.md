@@ -104,9 +104,11 @@ Under the chart, the page lists:
   designation to name another, such as "1st Platoon, B Company", and those of the units above it if
   needed, such as "1st Platoon, B Company, 2nd Battalion".
 - A unit stays attached to the same unit when units are renamed, moved, added or deleted. If the unit
-  it is attached to is deleted, the attachment ends and a message says so.
+  it is attached to is deleted, the attachment ends and a message says so. If two units have the same
+  designation, give the units above them different designations. Otherwise, an attachment to one of
+  them can move to the other.
 - Nothing is moved, and a message explains why, if the move would attach a unit to a different unit
-  with the same designation, or would turn a unit that another is attached to into an individual.
+  with the same designation, or would make an individual of a unit that has units attached to it.
 - If a unit's assigned formation isn't on the chart, set the command relationship to Attached and
   enter that formation as the higher formation. If the unit it is attached to isn't on the chart, set
   the command relationship to Detached.
