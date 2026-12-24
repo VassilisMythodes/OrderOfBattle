@@ -155,6 +155,7 @@
     <li>To move a unit without dragging it, change its Parent unit in the Organisation section, or use Move left and Move right.</li>
     <li>A chart can have several top units, for example formations with different commanders. To add one, select a top unit and choose Add sibling, or set a unit's Parent unit to None.</li>
     <li>Delete removes a unit and its subordinates. If the chart has only one top unit, that unit can't be moved or deleted.</li>
+    <li>A chart can hold 500 units.</li>
   </ul>
   <h3>Individuals</h3>
   <ul>
@@ -171,7 +172,7 @@
     <li>Units are identical when their symbols and their displayed equipment and subordinates are the same. Designations, strengths, commanders and other labels can differ.</li>
     <li>Collapse hides the subordinates of one unit. Levels shown, above the chart, sets how many levels of the whole chart are drawn.</li>
     <li>Stacked and hidden units are still saved with the chart and count towards every total. The number of units under such a symbol, such as "9 units", appears on the page but not in exports.</li>
-    <li>Selecting a stack selects its first unit. To edit the others, clear Stack identical subordinates.</li>
+    <li>Selecting a stack selects its first unit. Move left and Move right move the whole stack. To edit the other units, clear Stack identical subordinates.</li>
   </ul>
   <h3>Edit a unit</h3>
   <ul>
@@ -186,6 +187,7 @@
     <li>View, above the chart, switches between two charts. The administrative chart draws every unit under the unit it is assigned to. The deployment chart draws attached units under the unit they are attached to.</li>
     <li>View can also show both charts side by side. A unit you select on one chart is highlighted on the other. Drop a unit on the administrative chart to change its parent unit, or on the deployment chart to attach it, whichever chart you drag it from.</li>
     <li>On the deployment chart, drag a unit onto another unit to attach it. To end the attachment, drag it onto its parent unit.</li>
+    <li>A unit stays attached to the same unit when you rename, move, add or delete units. If you delete the unit it is attached to, the attachment ends.</li>
     <li>On the deployment chart, an attached unit shows the unit it is assigned to as its Higher formation, unless you entered one. It counts towards the strength and equipment of the unit it is attached to.</li>
     <li>If two units have the same designation, add the parent unit's designation, such as "1st Platoon, B Company". If that isn't enough, add the units above it as well, such as "1st Platoon, B Company, 2nd Battalion".</li>
     <li>The toolbar buttons follow the administrative chart, whichever chart is shown.</li>
@@ -221,12 +223,12 @@
   <ul>
     <li>Copy style and Paste style copy colours, outline, hatching, lettering and badge to another unit.</li>
     <li>Apply to subordinates applies the selected unit's style to all its subordinates.</li>
-    <li>Save to library stores a unit and its subordinates in this browser, to add to any chart.</li>
+    <li>Save to library stores a unit and its subordinates in this browser, to add to any chart. The library holds 100 units, Fantasy and Warhammer 40,000 together.</li>
     <li>Export library and Import library… move your library to another browser.</li>
   </ul>
   <h3>Save, share and export</h3>
   <ul>
-    <li>Your chart is saved in the page address as you work. Bookmark or share the link to keep it.</li>
+    <li>Your chart is saved in the page address as you work. Bookmark or share the link to keep it. If a chart is too large for a link, a message says so. Save chart then keeps it in a file.</li>
     <li>Save chart downloads a chart file to edit or share. Open… replaces the current chart with a chart file.</li>
     <li>Your browser's Back button returns to the previous chart.</li>
     <li>Export SVG and Export PNG export the whole chart. Symbol SVG and Symbol PNG export the selected unit.</li>

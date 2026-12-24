@@ -30,7 +30,7 @@ It has two modes. The tabs at the top of the page switch between them, and each 
   column on a line down its left side, so a chart grows downward instead of wider. A very tall
   column is wrapped into several columns. This is the automatic layout, and it can be changed (see
   [Layout, stacks and hidden levels](#layout-stacks-and-hidden-levels)).
-- The page address holds the whole chart, so its link reopens the chart.
+- The page address holds the whole chart, so its link reopens the chart. A chart can hold 500 units.
 - A theme sets the background, colours, frames and connecting lines. Chart settings add a title, a
   crest, a classification marking, a motto, a border and a seal.
 - Lettering: the fantasy mode uses carved capitals (Dwarven Stonecraft), and the Warhammer 40,000
@@ -50,6 +50,8 @@ It has two modes. The tabs at the top of the page switch between them, and each 
   affiliation. Units in support, detached units and units of a different affiliation are not counted.
   The form shows the total on the administrative chart under the Strength field.
 - Equipment entered with a quantity, such as "3 Leman Russ", is totalled the same way.
+- A unit with no subordinates to count adds its strength and equipment to the totals above it. Its HQ
+  personnel and HQ equipment count only where the strength or the equipment is blank.
 - Identical units, in the form, draws one symbol with 2 to 4 stacked frames. Strength, equipment and
   the headquarters element are entered for one unit, and the chart multiplies them. A unit with a
   strength of 100 and 3 identical units is drawn with 300 PERS and counts as 300 in every total above
@@ -101,9 +103,11 @@ Under the chart, the page lists:
 - If two units have the same designation, the nearest one on the chart is used. Add the parent unit's
   designation to name another, such as "1st Platoon, B Company", and those of the units above it if
   needed, such as "1st Platoon, B Company, 2nd Battalion".
-- Renaming or moving a unit also updates the units attached to it. If a move would leave it unclear
-  which of two units with the same designation a unit is attached to, nothing is moved and a message
-  explains why.
+- A unit stays attached to the same unit when units are renamed, moved, added or deleted. If the unit
+  it is attached to is deleted, the attachment ends and a message says so.
+- Nothing is moved, and a message explains why, if the move would leave it unclear which of two units
+  with the same designation a unit is attached to, or would turn a unit that another is attached to
+  into an individual.
 - If a unit's assigned formation isn't on the chart, set the command relationship to Attached and
   enter that formation as the higher formation. If the unit it is attached to isn't on the chart, set
   the command relationship to Detached.
@@ -120,7 +124,9 @@ Under the chart, the page lists:
 - Units are identical when their symbols and their displayed equipment and subordinates are the
   same. Designations, strengths, commanders and other labels can differ. If the strengths differ,
   the symbol shows the number of units and their total. Any other label is shown only if it is the
-  same for all of them. A unit with an individual in it is not stacked with others.
+  same for all of them. A unit with an individual in it is not stacked with others, and a collapsed
+  formation is not stacked with a unit that has no subordinates.
+- Move left and Move right move a stack as one.
 - Collapse hides the subordinates of the selected unit. Levels shown, in the chart settings, sets how
   many levels of the whole chart are drawn. Individuals stay visible with their unit.
 - Stacked and hidden units stay in the chart's link and file, and count towards every total. A
@@ -135,6 +141,8 @@ Under the chart, the page lists:
 - The key is on by default. It shows every symbol the chart uses, in a grid read down each column
   with the largest echelon first, and the strength of every formation. It is placed in free space
   at the bottom of the chart, where it adds the least height.
+- The key lists up to 40 kinds of equipment for each formation, and fewer on a chart with more than 50
+  formations. A list that is cut short ends in "and more".
 - Echelon names, written as `company=Clan, regiment=Great clan`, renames echelons in the key and in
   the names of saved units. A pair that can't be read is ignored.
 - Wrap long labels draws every label smaller and breaks a label that is too wide into two lines,
@@ -220,6 +228,9 @@ The Customise section of the form changes the selected unit only.
   An image is too large for a link. It is stored in the chart file and in the browser, and the link
   holds only a reference to it. The same link opened in another browser shows the unit type's icon
   instead, and no badge or crest.
+- If the browser can't store an image, for example because its storage is full, the link holds the
+  image itself. A chart with images on many units can then be too large for a link, and a message says
+  so. Save chart keeps the chart in a file, which opens in a browser that has room for the images.
 - Honours are a row of up to ten stars, runes, skulls or notches above the echelon marks.
 - Mirror the icon flips the icon, for two wings that face each other.
 
@@ -235,7 +246,8 @@ The Customise section of the form changes the selected unit only.
 - Save unit as file downloads the selected unit and its subordinates in the chart file format.
   Insert unit file… adds a file's unit under the selected unit, if it is from the same mode.
 - Save to library stores a unit and its subordinates in the browser, as a tile that can be added
-  under any unit. Save to library on the drawing pad stores a drawing or an image.
+  under any unit. Save to library on the drawing pad stores a drawing or an image. The library holds
+  100 units, Fantasy and Warhammer 40,000 together.
 - Export library and Import library… move the saved units to another browser.
 - Undo and Redo, or Ctrl+Z and Ctrl+Y outside a text field, step through the last 50 changes.
 
@@ -299,6 +311,10 @@ cargo run --example outline_fonts  # outlines the fonts in fonts/ into src/typef
 
 Push to `main`. The workflow in `.github/workflows/pages.yml` builds the site with Trunk and
 deploys it to GitHub Pages (repository Settings, Pages, Source: GitHub Actions).
+
+The workflow installs fixed versions of Trunk and wasm-bindgen and checks each download against a
+SHA-256 checksum. If `Cargo.lock` moves to another version of wasm-bindgen, change its version and
+checksum in the workflow too. Until then the build stops.
 
 ## Source files
 
