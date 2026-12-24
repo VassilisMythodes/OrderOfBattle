@@ -237,10 +237,7 @@ fn main() {
                     units[from].1 = without(&units[from].1, &["collapsed"]);
                 }
             }
-            page.pick(at);
-            page.draw();
-            page.show(None);
-            page.later();
+            page.changed(at);
         });
     }
     on("parent", "change", |page| {
@@ -292,10 +289,7 @@ fn main() {
         let Some(i) = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.get_attribute("data-override")?.parse::<usize>().ok()) else { return };
         let fields = set(&page.units.borrow()[i].1, "override", "1");
         page.units.borrow_mut()[i].1 = fields;
-        page.pick(i);
-        page.draw();
-        page.show(None);
-        page.later();
+        page.changed(i);
     });
     on("copy-look", "click", |page| {
         *page.copied.borrow_mut() = Some(symbol::wear("", &page.units.borrow()[page.at.get()].1));
@@ -964,6 +958,14 @@ impl Page {
         self.chart();
     }
 
+    /// Shows a change to the chart's units, with unit `at` picked, and saves it.
+    fn changed(&self, at: usize) {
+        self.pick(at);
+        self.draw();
+        self.show(None);
+        self.later();
+    }
+
     /// Draws the mark at once and the chart a moment after the last key, as `later` saves it: on a large
     /// chart or a slow device, keys come faster than the chart can be drawn.
     fn soon(&self) {
@@ -1170,10 +1172,7 @@ impl Page {
                 }
             }
         }
-        self.pick(moved[0]);
-        self.draw();
-        self.show(None);
-        self.later();
+        self.changed(moved[0]);
     }
 
     /// The picked unit, or the unit a picked individual is in: what is added goes under it.
@@ -1255,10 +1254,7 @@ impl Page {
         let fields = |i: usize| self.units.borrow()[i].1.clone();
         let units = order.into_iter().map(|(depth, i, to)| (depth, if to.is_empty() { fields(i) } else { attached(&fields(i), &to) })).collect();
         *self.units.borrow_mut() = units;
-        self.pick(at);
-        self.draw();
-        self.show(None);
-        self.later();
+        self.changed(at);
     }
 
     /// Dresses the picked unit in a look, as a unit's fields hold it, and draws it so. The form is set by
