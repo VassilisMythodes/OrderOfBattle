@@ -17,27 +17,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install the wasm target and Trunk
+      - name: Install the wasm target, Trunk and wasm-bindgen
         run: |
           rustup target add wasm32-unknown-unknown
           curl -sSfL -o trunk.tar.gz https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-unknown-linux-gnu.tar.gz
           echo "26fca8a9952e46cd7d8b8b9a2e2c1786c090fc14b8e10b6678ab4d0f9f1a385f  trunk.tar.gz" | sha256sum -c -
           tar -xzf trunk.tar.gz -C "$HOME/.cargo/bin"
+          # Trunk would download this one by itself, unchecked. It is the version that Cargo.lock names: when that
+          # changes, change the version and the checksum here with it
+          curl -sSfL -o wasm-bindgen.tar.gz https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
+          echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  wasm-bindgen.tar.gz" | sha256sum -c -
+          tar -xzf wasm-bindgen.tar.gz -C "$HOME/.cargo/bin" --strip-components=1 wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen
       - run: cargo test
-      # a relative public URL, so the site works under any repository name
-      - run: trunk build --release --public-url ./
-      # a dead page still builds: open it, and check that the Rust code drew the chart's units
+      # a relative public URL, so the site works under any repository name; offline, so that Trunk stops where it would
+      # download a tool (cargo test has fetched the crates)
+      - run: trunk build --release --offline --public-url ./
+      # a dead page still builds: open it, and check that the Rust code ran to the end of its start-up, where it marks
+      # the page. The first drawing is no proof: the code after it can still panic
       - name: Open the built page
         run: |
           python3 -m http.server 8000 -d dist &
           sleep 1
           google-chrome --headless=new --no-sandbox --virtual-time-budget=10000 --dump-dom http://localhost:8000/ > page.html
-          grep -q 'name="unit"' page.html
+          grep -q 'data-ready' page.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
-  # a job of its own: deploying in the job that uploads asked for the site before GitHub listed it,
+  # a separate job: deploying in the job that uploads asked for the site before GitHub listed it,
   # and failed on three pushes in five
   deploy:
     needs: build

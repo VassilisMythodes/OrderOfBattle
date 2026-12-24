@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order of Battle: fantasy army charts</title>
-<meta name="description" content="Draw order-of-battle charts for fantasy armies or for the Imperial Guard of Warhammer 40,000, and export them as SVG or PNG.">
+<meta name="description" content="Draw order-of-battle charts for fantasy armies or for the Imperial Guard and the Space Marines of Warhammer 40,000, and export them as SVG or PNG.">
 <meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1f2023" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Order of Battle">
-<meta property="og:description" content="Draw order-of-battle charts for fantasy armies or the Imperial Guard, and export them as SVG or PNG.">
+<meta property="og:description" content="Draw order-of-battle charts for fantasy armies or the Imperial Guard and the Space Marines, and export them as SVG or PNG.">
 <meta property="og:url" content="https://vassilismythodes.github.io/OrderOfBattle/">
 <meta property="og:image" content="https://vassilismythodes.github.io/OrderOfBattle/og.png">
 <meta property="og:image:width" content="1200">
@@ -155,6 +155,7 @@
     <li>To move a unit without dragging it, change its Parent unit in the Organisation section, or use Move left and Move right.</li>
     <li>A chart can have several top units, for example formations with different commanders. To add one, select a top unit and choose Add sibling, or set a unit's Parent unit to None.</li>
     <li>Delete removes a unit and its subordinates. If the chart has only one top unit, that unit can't be moved or deleted.</li>
+    <li>A chart can hold 500 units.</li>
   </ul>
   <h3>Individuals</h3>
   <ul>
@@ -171,7 +172,7 @@
     <li>Units are identical when their symbols and their displayed equipment and subordinates are the same. Designations, strengths, commanders and other labels can differ.</li>
     <li>Collapse hides the subordinates of one unit. Levels shown, above the chart, sets how many levels of the whole chart are drawn.</li>
     <li>Stacked and hidden units are still saved with the chart and count towards every total. The number of units under such a symbol, such as "9 units", appears on the page but not in exports.</li>
-    <li>Selecting a stack selects its first unit. To edit the others, clear Stack identical subordinates.</li>
+    <li>Selecting a stack selects its first unit. Move left and Move right move the whole stack, except while only the deployment chart is shown. To edit the other units, clear Stack identical subordinates.</li>
   </ul>
   <h3>Edit a unit</h3>
   <ul>
@@ -186,6 +187,7 @@
     <li>View, above the chart, switches between two charts. The administrative chart draws every unit under the unit it is assigned to. The deployment chart draws attached units under the unit they are attached to.</li>
     <li>View can also show both charts side by side. A unit you select on one chart is highlighted on the other. Drop a unit on the administrative chart to change its parent unit, or on the deployment chart to attach it, whichever chart you drag it from.</li>
     <li>On the deployment chart, drag a unit onto another unit to attach it. To end the attachment, drag it onto its parent unit.</li>
+    <li>A unit stays attached to the same unit when you rename, move, add or delete units. If you delete the unit it is attached to, the attachment ends. If two units have the same designation, give the units above them different designations. Otherwise, an attachment to one of them can move to the other.</li>
     <li>On the deployment chart, an attached unit shows the unit it is assigned to as its Higher formation, unless you entered one. It counts towards the strength and equipment of the unit it is attached to.</li>
     <li>If two units have the same designation, add the parent unit's designation, such as "1st Platoon, B Company". If that isn't enough, add the units above it as well, such as "1st Platoon, B Company, 2nd Battalion".</li>
     <li>The toolbar buttons follow the administrative chart, whichever chart is shown.</li>
@@ -221,12 +223,12 @@
   <ul>
     <li>Copy style and Paste style copy colours, outline, hatching, lettering and badge to another unit.</li>
     <li>Apply to subordinates applies the selected unit's style to all its subordinates.</li>
-    <li>Save to library stores a unit and its subordinates in this browser, to add to any chart.</li>
+    <li>Save to library stores a unit and its subordinates in this browser, to add to any chart. The library holds 100 units, Fantasy and Warhammer 40,000 together.</li>
     <li>Export library and Import library… move your library to another browser.</li>
   </ul>
   <h3>Save, share and export</h3>
   <ul>
-    <li>Your chart is saved in the page address as you work. Bookmark or share the link to keep it.</li>
+    <li>Your chart is saved in the page address as you work. Bookmark or share the link to keep it. If a chart is too large for a link, a message says so. Save chart then keeps it in a file.</li>
     <li>Save chart downloads a chart file to edit or share. Open… replaces the current chart with a chart file.</li>
     <li>Your browser's Back button returns to the previous chart.</li>
     <li>Export SVG and Export PNG export the whole chart. Symbol SVG and Symbol PNG export the selected unit.</li>
@@ -301,7 +303,7 @@
       <!-- no name attribute: the chart's structure holds the parent unit, not a field of the unit; filled by the script -->
       <label>Parent unit <select id="parent" aria-describedby="hint-parent"></select> <small class="hint" id="hint-parent" aria-hidden="true">Moves this unit and its subordinates under another unit. None makes it a top unit.</small></label>
       <label>Command relationship <select name="relation" aria-describedby="hint-relation"><option value="">Organic</option></select> <small class="hint" id="hint-relation" aria-hidden="true">Relationship to the parent unit. Organic and attached units count towards its strength.</small></label>
-      <label>Attached to <input type="text" name="attachedto" maxlength="248" list="units" placeholder="e.g. Ironguard" data-g="e.g. 2nd Company" aria-describedby="hint-attachedto"> <small class="hint" id="hint-attachedto" aria-hidden="true">The deployment chart draws this unit under the unit named here. Leave blank to keep it under its parent unit.</small></label>
+      <label>Attached to <input type="text" name="attachedto" maxlength="498" list="units" placeholder="e.g. Ironguard" data-g="e.g. 2nd Company" aria-describedby="hint-attachedto"> <small class="hint" id="hint-attachedto" aria-hidden="true">The deployment chart draws this unit under the unit named here. Leave blank to keep it under its parent unit.</small></label>
       <label>Reinforced or reduced <select name="adjust" aria-describedby="hint-adjust"><option value="">Automatic</option></select> <small class="hint" id="hint-adjust" aria-hidden="true">Automatic adds (+) for attached and (-) for detached subordinates.</small></label>
       <label>Subordinate layout <select name="layout" aria-describedby="hint-layout"><option value="">Same as the chart</option></select> <small class="hint" id="hint-layout" aria-hidden="true">Side by side (horizontal) or in a column (vertical), for the units directly under this one.</small></label>
       <div class="wide checks">

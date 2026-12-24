@@ -22,12 +22,14 @@ const HONOURS: f64 = 18.0;
 pub const MAX_TEXT: usize = 48;
 /// Drawn for a character the lettering has no glyph for.
 const UNKNOWN: &str = "M1,1.5 L3,1.5 L3,4.5 L1,4.5 Z";
-/// ponytail: accented Latin letters are written without their accents, and letters of other scripts
-/// as the box above. Add glyphs to the fonts when a label needs them.
+/// ponytail: the accented Latin letters of European languages are written without their accents, and letters of other
+/// scripts as the box above. Add glyphs to the fonts when a label needs them.
 #[rustfmt::skip]
 const PLAIN: &[(&str, char)] = &[
-    ("ÀÁÂÃÄÅĀ", 'A'), ("Ç", 'C'), ("ÈÉÊËĒ", 'E'), ("ÌÍÎÏĪ", 'I'), ("Ñ", 'N'), ("ÒÓÔÕÖØŌ", 'O'), ("ÙÚÛÜŪ", 'U'), ("ÝŸ", 'Y'),
-    ("àáâãäåā", 'a'), ("ç", 'c'), ("èéêëē", 'e'), ("ìíîïī", 'i'), ("ñ", 'n'), ("òóôõöøō", 'o'), ("ùúûüū", 'u'), ("ýÿ", 'y'),
+    ("ÀÁÂÃÄÅĀĂĄ", 'A'), ("ÇĆĈĊČ", 'C'), ("ĎĐ", 'D'), ("ÈÉÊËĒĔĖĘĚ", 'E'), ("ĜĞĠĢ", 'G'), ("ĤĦ", 'H'), ("ÌÍÎÏĪĨĬĮİ", 'I'), ("Ĵ", 'J'), ("Ķ", 'K'), ("ĹĻĽŁ", 'L'),
+    ("ÑŃŅŇ", 'N'), ("ÒÓÔÕÖØŌŎŐ", 'O'), ("ŔŖŘ", 'R'), ("ŚŜŞŠȘ", 'S'), ("ŢŤŦȚ", 'T'), ("ÙÚÛÜŪŨŬŮŰŲ", 'U'), ("Ŵ", 'W'), ("ÝŸŶ", 'Y'), ("ŹŻŽ", 'Z'),
+    ("àáâãäåāăą", 'a'), ("çćĉċč", 'c'), ("ďđ", 'd'), ("èéêëēĕėęě", 'e'), ("ĝğġģ", 'g'), ("ĥħ", 'h'), ("ìíîïīĩĭįı", 'i'), ("ĵ", 'j'), ("ķ", 'k'), ("ĺļľł", 'l'),
+    ("ñńņň", 'n'), ("òóôõöøōŏő", 'o'), ("ŕŗř", 'r'), ("śŝşšș", 's'), ("ţťŧț", 't'), ("ùúûüūũŭůűų", 'u'), ("ŵ", 'w'), ("ýÿŷ", 'y'), ("źżž", 'z'),
 ];
 
 /// (id, label) of the affiliations. Every theme has a colour set for each, in this order.
@@ -78,9 +80,9 @@ const EMBEDDED: usize = 4;
 /// two hide more of the labels.
 pub const DISPLAYS: &[(&str, &str)] = &[("org", "Organisation chart"), ("names", "Designation and strength only"), ("nonotes", "All labels except notes")];
 
-/// The labels each display leaves out, by its id.
 /// The displays that leave out each unit's direction of movement, and with it the key's arrow.
 const STILL: &[&str] = &["org", "names"];
+/// The labels each display leaves out, by its id.
 const HIDDEN: &[(&str, &[&str])] =&[("org", &["sighted", "location"]), ("names", &["sighted", "location", "wargear", "commander", "notes", "throng", "motto", "deeds"]), ("nonotes", &["notes"])];
 
 /// (id, label) of the chart's views. The page lists the default, the administrative chart, first, with no
@@ -426,17 +428,20 @@ fn sizename(get: &dyn Fn(&str) -> String, id: &str) -> Option<String> {
 }
 
 /// The characters a label is drawn with: in capitals if `caps`, the curly quotes and long dashes that
-/// phones type as their plain forms, and never more than `MAX_TEXT` of them.
+/// phones type as their plain forms, and never more than `MAX_TEXT` of them. An accent typed after its
+/// letter, a soft hyphen and a character of no width are left out.
 fn letters(t: &str, caps: bool) -> Vec<char> {
     let t = if caps { t.trim().to_uppercase() } else { t.trim().to_string() };
     t.chars()
+        .filter(|c| !matches!(c, '\u{300}'..='\u{36f}' | '\u{ad}' | '\u{200b}'..='\u{200d}'))
         .map(|c| match c {
             '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{2032}' | '`' | '\u{b4}' => '\'',
             '\u{201c}' | '\u{201d}' | '\u{201e}' | '\u{2033}' => '"',
             '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
-            c => c,
+            // almost every letter is a plain one, and a large chart measures its labels many times
+            c if c.is_ascii() => c,
+            c => PLAIN.iter().find(|p| p.0.contains(c)).map_or(c, |p| p.1),
         })
-        .map(|c| PLAIN.iter().find(|p| p.0.contains(c)).map_or(c, |p| p.1))
         .take(MAX_TEXT)
         .collect()
 }
@@ -487,6 +492,26 @@ pub fn slug(s: &str) -> String {
 
 fn round(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
+}
+
+/// Writes `round(v)` just as `{}` would, but in whole numbers, which takes a third of the time: a large chart has a million.
+fn num(out: &mut String, v: f64) {
+    let h = (v * 100.0).round();
+    if h.is_nan() || h.abs() >= 1e15 {
+        let _ = write!(out, "{}", h / 100.0);
+        return;
+    }
+    if h.is_sign_negative() {
+        out.push('-');
+    }
+    let (int, frac) = (h.abs() as u64 / 100, h.abs() as u64 % 100);
+    let _ = write!(out, "{int}");
+    if frac != 0 {
+        out.extend(['.', (b'0' + (frac / 10) as u8) as char, (b'0' + (frac % 10) as u8) as char]);
+        if out.ends_with('0') {
+            out.pop();
+        }
+    }
 }
 
 /// Path `d` stretched `sx` times across and `sy` times down.
@@ -643,7 +668,11 @@ impl Canvas<'_> {
                     let y = y.parse::<f64>().unwrap_or(0.0) * s + ty;
                     self.bb = [self.bb[0].min(x - pad), self.bb[1].min(y - pad), self.bb[2].max(x + pad), self.bb[3].max(y + pad)];
                     if !self.dry {
-                        let _ = write!(out, "{}{},{} ", &tok[..1], round(x), round(y));
+                        out.push_str(&tok[..1]);
+                        num(&mut out, x);
+                        out.push(',');
+                        num(&mut out, y);
+                        out.push(' ');
                     }
                 }
                 None if tok == "Z" && !self.dry => out.push_str("Z "),
@@ -1489,9 +1518,10 @@ fn leads(units: &[Unit], i: usize) -> bool {
 /// after it where two units share one, "1st Platoon, B Company".
 pub fn calls(units: &[Unit]) -> Vec<String> {
     let names: Vec<String> = units.iter().map(|u| u.1("name").trim().to_string()).collect();
-    let shared = |name: &str| names.iter().filter(|n| n.eq_ignore_ascii_case(name)).count() > 1;
+    let lower = designations(units);
+    let shared = |name: &str| lower.iter().filter(|n| *n == name).count() > 1;
     let call = |i: usize| match over(units, i).map(|p| &names[p]) {
-        Some(parent) if !names[i].is_empty() && !parent.is_empty() && shared(&names[i]) => format!("{}, {parent}", names[i]),
+        Some(parent) if !lower[i].is_empty() && !parent.is_empty() && shared(&lower[i]) => format!("{}, {parent}", names[i]),
         _ => names[i].clone(),
     };
     (0..units.len()).map(call).collect()
@@ -1531,16 +1561,37 @@ pub fn hosts(units: &[Unit]) -> Vec<Option<usize>> {
     (0..units.len()).map(|i| meant(units, &designations, i, &units[i].1("attachedto")).first().copied()).collect()
 }
 
+/// The `hosts` of a chart as they stand once `new` units have taken the place of its units `gone`: none for a unit whose
+/// host is gone, and none for a new one, whose field still says what it said.
+pub fn shift(hosts: &[Option<usize>], gone: std::ops::Range<usize>, new: usize) -> Vec<Option<usize>> {
+    let place = |host: usize| if host < gone.start { Some(host) } else { (host >= gone.end).then(|| host - gone.len() + new) };
+    let mut hosts: Vec<Option<usize>> = hosts.iter().map(|host| host.and_then(place)).collect();
+    hosts.splice(gone, vec![None; new]);
+    hosts
+}
+
 /// What the `attachedto` field of each unit says to name the one it has among `hosts`: what `calls` calls that one or, if
-/// that names another unit too, its designation with those of as many units above it as it takes. Blank if it has none.
+/// that names another unit too, its designation with those of as many units above it as it takes. Where a copy of the unit
+/// shares them all, the first of these that names it before any other, as `hosts` reads it. Blank if it has none. One that is
+/// now an individual can't be attached to: the first of these that names no unit is written, and `checks` lists it. Where each
+/// names another unit, it is the longest, which the fewest share.
 pub fn addresses(units: &[Unit], hosts: &[Option<usize>]) -> Vec<String> {
     let (designations, calls) = (designations(units), calls(units));
     let address = |i: usize| {
         let Some(host) = hosts.get(i).copied().flatten().filter(|&h| h < units.len()) else { return String::new() };
-        // shortcut: five designations at most, which the form's field has room for, until a chart needs more
-        let above: Vec<String> = std::iter::successors(Some(host), |&p| over(units, p)).map(|p| units[p].1("name").trim().to_string()).take_while(|name| !name.is_empty()).take(5).collect();
-        let longer = (1..=above.len()).map(|n| above[..n].join(", "));
-        std::iter::once(calls[host].clone()).chain(longer).find(|to| meant(units, &designations, i, to) == [host]).unwrap_or_else(|| calls[host].clone())
+        // shortcut: ten designations at most, which the form's field has room for, until a chart needs more
+        let above: Vec<String> = std::iter::successors(Some(host), |&p| over(units, p)).map(|p| units[p].1("name").trim().to_string()).take_while(|name| !name.is_empty()).take(10).collect();
+        let mut first = None;
+        for to in std::iter::once(calls[host].clone()).chain((1..=above.len()).map(|n| above[..n].join(", "))) {
+            let all = meant(units, &designations, i, &to);
+            if all == [host] || all.is_empty() && embedded(units, host) {
+                return to;
+            }
+            if all.first() == Some(&host) {
+                first.get_or_insert(to);
+            }
+        }
+        first.unwrap_or_else(|| if embedded(units, host) { above.join(", ") } else { calls[host].clone() })
     };
     (0..units.len()).map(address).collect()
 }
@@ -1590,7 +1641,8 @@ fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<us
             _ => get(k),
         });
         let as_what = if embedded(units, i) { EMBEDDED + i } else { relation(units, i) };
-        let this = (as_what, frame_of(get).1, bare, open(i).map(|j| kind[j]).collect::<Vec<_>>());
+        // a formation is no unit without subordinates, though it is drawn like one where its own are left out
+        let this = (as_what, frame_of(get).1, leads(units, i), bare, open(i).map(|j| kind[j]).collect::<Vec<_>>());
         kind[i] = kinds.iter().position(|k| *k == this).unwrap_or_else(|| {
             kinds.push(this);
             kinds.len() - 1
@@ -1782,7 +1834,7 @@ fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
         let [sum, sumkit] = now.told();
         held[n] = all;
         // the HQ element of a unit that has none under it but those attached to it is what it holds itself
-        let hq = |held: &str, own: &str| if get(held).trim().is_empty() && leads(&list, n) && !leads(units, i) { get(own) } else { get(held) };
+        let hq = |held: &str, own: &str| if !get(own).trim().is_empty() && leads(&list, n) && !leads(units, i) { get(own) } else { get(held) };
         told[n] = vec![("count", count), ("wargear", wargear), ("hqcount", hq("hqcount", "count")), ("hqkit", hq("hqkit", "wargear")), ("total", sum), ("totalkit", sumkit)];
         if drawn > 1 {
             told[n].push(("stack", drawn.min(4).to_string()));
@@ -1845,10 +1897,11 @@ fn add(kit: &mut Vec<(String, String, u64)>, more: &[(String, String, u64)]) {
     }
 }
 
-/// Equipment in words again: "15 Leman Russ, 3 Vanquisher", ended with "and more" past `MAX_KINDS` kinds.
-fn listed(kit: &[(String, String, u64)]) -> String {
-    let more = (kit.len() > MAX_KINDS).then(|| "and more".to_string());
-    kit.iter().take(MAX_KINDS).map(|k| format!("{} {}", thousands(k.2), k.1)).chain(more).collect::<Vec<_>>().join(", ")
+/// Equipment in words again: "15 Leman Russ, 3 Vanquisher", ended with "and more" past `most` kinds, `MAX_KINDS` at the most.
+fn listed(kit: &[(String, String, u64)], most: usize) -> String {
+    let most = most.min(MAX_KINDS);
+    let more = (kit.len() > most).then(|| "and more".to_string());
+    kit.iter().take(most).map(|k| format!("{} {}", thousands(k.2), k.1)).chain(more).collect::<Vec<_>>().join(", ")
 }
 
 /// What a unit holds with all under its command: its personnel, whether that is only a floor (a unit
@@ -1912,10 +1965,10 @@ impl Tally {
 }
 
 /// What a unit holds itself. A formation holds what its HQ holds, as the fields for that say. A unit that
-/// commands none holds what its strength and its wargear say, unless those same fields say otherwise.
+/// commands none holds what its strength and its wargear say, each by itself, and what those same fields say where one is blank.
 fn holds(units: &[Unit], i: usize) -> Tally {
     let (get, led) = (units[i].1, under(units, i).any(|j| commands(units, i, j)));
-    let own = |hq: &str, stated: &str| if led || !get(hq).trim().is_empty() { get(hq) } else { get(stated) };
+    let own = |hq: &str, stated: &str| if led || get(stated).trim().is_empty() { get(hq) } else { get(stated) };
     let count = own("hqcount", "count");
     let mut t = Tally::of(&count, &own("hqkit", "wargear"));
     // a formation's HQ that gives no count has nobody but whom its units count
@@ -1966,7 +2019,7 @@ fn shown(units: &[Unit], tallies: &[Tally], i: usize) -> (String, &'static str) 
 }
 
 /// What a message calls a unit: its designation, or what it is if it has none.
-fn who(get: &dyn Fn(&str) -> String) -> String {
+pub fn who(get: &dyn Fn(&str) -> String) -> String {
     let name = get("name");
     if name.trim().is_empty() { describe(get) } else { name.trim().to_string() }
 }
@@ -2433,13 +2486,15 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
     // the strength of every formation, those under it indented under it
     let rows: Vec<usize> = (0..units.len()).filter(|&i| leads(units, i)).collect();
     if let Some(shallow) = rows.iter().map(|&i| units[i].0).min() {
+        // the rows share a limit on kinds: 40 in each of 500 rows took a browser 16 seconds
+        let most = (2000 / rows.len()).max(1);
         let mut cells: Vec<[Vec<String>; 4]> = rows
             .iter()
             .map(|&i| {
                 let get = units[i].1;
                 let name = get("name").trim().to_string();
                 let staff = count_of(&get("hqcount")).map(|_| strength(&get("hqcount")));
-                let hq: Vec<String> = staff.into_iter().chain([listed(&kit_of(&get("hqkit")))]).filter(|t| !t.is_empty()).collect();
+                let hq: Vec<String> = staff.into_iter().chain([listed(&kit_of(&get("hqkit")), most)]).filter(|t| !t.is_empty()).collect();
                 [vec![if name.is_empty() { describe(get) } else { name }], vec![tallies[i].pers()], wrap(&hq.join(", "), &width, 600.0), vec![]]
             })
             .collect();
@@ -2455,7 +2510,7 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
         let at = [0.0, cols[0] + 48.0, cols[0] + cols[1] + 96.0, cols[0] + cols[1] + cols[2] + 144.0];
         // the equipment takes the rest of the key's width, or 900 at the least
         for (cell, &i) in cells.iter_mut().zip(&rows) {
-            cell[3] = wrap(&listed(&tallies[i].kit), &width, (wide - at[3]).max(900.0));
+            cell[3] = wrap(&listed(&tallies[i].kit, most), &width, (wide - at[3]).max(900.0));
             cols[3] = cell[3].iter().map(|l| width(l)).fold(cols[3], f64::max);
         }
         let end = at[3] + cols[3];
@@ -2673,10 +2728,11 @@ pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usi
 }
 
 /// The unit that unit `at` changes places with to move `left`, or else right: the nearest on that side under the
-/// same unit, and for an individual the nearest individual, as it has no place among the units.
-pub fn neighbour(units: &[Unit], at: usize, left: bool) -> Option<usize> {
+/// same unit, and for an individual the nearest individual, as it has no place among the units. The same goes for the
+/// symbols of a chart.
+pub fn neighbour<T>(units: &[(usize, T)], at: usize, left: bool, individual: impl Fn(usize) -> bool) -> Option<usize> {
     let depth = units[at].0;
-    let beside = |&j: &usize| units[j].0 == depth && embedded(units, j) == embedded(units, at);
+    let beside = |&j: &usize| units[j].0 == depth && individual(j) == individual(at);
     if left {
         (0..at).rev().take_while(|&j| units[j].0 >= depth).find(beside)
     } else {
@@ -2759,13 +2815,18 @@ fn reorder<T>(units: &[(usize, T)], moved: &[(usize, Spot)]) -> Vec<(usize, usiz
 
 /// Moves units to their spots, every unit still attached to the unit it was attached to. Returns the chart's new order: the
 /// depth of each unit, the place it had, and what its `attachedto` field now says, blank if that names no unit. Or says why
-/// they stay: another unit would have the name of one that a unit is attached to, and be taken for it.
+/// they stay: another unit would have the name of one that a unit is attached to, and be taken for it, or that one would be
+/// an individual, which no unit is attached to.
 pub fn reassign(units: &[Unit], moved: &[(usize, Spot)]) -> Result<Vec<(usize, usize, String)>, String> {
     let (was, order) = (hosts(units), reorder(units, moved));
     let list: Vec<Unit> = order.iter().map(|&(depth, i)| (depth, units[i].1)).collect();
     let hosts: Vec<Option<usize>> = order.iter().map(|o| was[o.1].and_then(|host| order.iter().position(|o| o.1 == host))).collect();
     let (designations, addresses) = (designations(&list), addresses(&list, &hosts));
     for (i, host) in hosts.iter().enumerate().filter_map(|(i, host)| Some((i, (*host)?))) {
+        if embedded(&list, host) {
+            let name = who(list[host].1);
+            return Err(format!("Not moved. {} is attached to {name}, which would become an embedded individual. Change the command relationship of {name} first.", who(list[i].1)));
+        }
         // one that is now under the unit attached to it is named by nothing, which `checks` lists
         if meant(&list, &designations, i, &addresses[i]).first().is_some_and(|&now| now != host) {
             return Err(format!("Not moved. Two units there would have the designation \"{}\", and {} is attached to one of them. Rename one of them first.", who(list[host].1), who(list[i].1)));
@@ -2900,14 +2961,23 @@ fn digest(picture: &str) -> String {
 /// picture, and where it kept it, the value becomes `picture:` and the digits. Where it could not
 /// (no storage, or none to spare), the picture stays, so a link is long sooner than broken.
 pub fn stow(link: &str, keep: &mut dyn FnMut(&str, &str) -> bool) -> String {
+    let mut put = |v: &str| {
+        let v = unescape(v);
+        let hex = digest(picture(&v)?);
+        keep(&hex, &v).then(|| format!("picture%3A{hex}"))
+    };
+    // one picture on many units is read, and looked up in the browser, once
+    let mut had: Vec<(String, Option<String>)> = vec![];
     swap(link, &mut |v| {
         // a picture is the only value that starts so: the rest are passed by unread
         if !v.starts_with("data") {
             return None;
         }
-        let v = unescape(v);
-        let hex = digest(picture(&v)?);
-        keep(&hex, &v).then(|| format!("picture%3A{hex}"))
+        if let Some(had) = had.iter().find(|had| had.0 == v) {
+            return had.1.clone();
+        }
+        had.push((v.into(), put(v)));
+        had.last()?.1.clone()
     })
 }
 
@@ -2931,9 +3001,10 @@ pub fn unstow(link: &str, find: &dyn Fn(&str) -> Option<String>) -> String {
 /// were packed, which starts with a field, is read as it stands.
 const PACKED: &str = "chart=";
 
-/// The most a packed link may unpack to: far more than a chart of 500 units holds, and far short of
-/// what a link that unpacked without end would take of a browser's memory.
-const MAX_UNPACKED: usize = 1 << 22;
+/// The most a packed link may unpack to: far more than a chart of 500 units holds without its pictures,
+/// and far short of what a link that unpacked without end would take of a browser's memory. The page
+/// writes no link that is longer.
+pub const MAX_UNPACKED: usize = 1 << 22;
 
 /// URL-safe base64, which nothing between one browser and another changes in a link.
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -3277,6 +3348,26 @@ mod tests {
         let drawn = |name| mark(&[("labels", "1"), ("name", name)]).split("</title>").nth(1).unwrap().to_string();
         assert_eq!(drawn("Thorek\u{2019}s \u{2013} Own"), drawn("Thorek's - Own"));
         assert_eq!(drawn("Khaz\u{e2}d-d\u{fb}m"), drawn("KHAZAD-DUM"));
+        // in every lettering an accented letter, or one that an accent is typed after, is drawn as the plain one, and nothing
+        // is drawn for a mark that shows nothing
+        let accented = [
+            ("ĂĄ", "ăą", "A"), ("ĆĈĊČ", "ćĉċč", "C"), ("ĎĐ", "ďđ", "D"), ("ĔĖĘĚ", "ĕėęě", "E"), ("ĜĞĠĢ", "ĝğġģ", "G"), ("ĤĦ", "ĥħ", "H"),
+            ("ĨĬĮİ", "ĩĭįı", "I"), ("Ĵ", "ĵ", "J"), ("Ķ", "ķ", "K"), ("ĹĻĽŁ", "ĺļľł", "L"), ("ŃŅŇ", "ńņň", "N"), ("ŎŐ", "ŏő", "O"), ("ŔŖŘ", "ŕŗř", "R"),
+            ("ŚŜŞŠȘ", "śŝşšș", "S"), ("ŢŤŦȚ", "ţťŧț", "T"), ("ŨŬŮŰŲ", "ũŭůűų", "U"), ("Ŵ", "ŵ", "W"), ("Ŷ", "ŷ", "Y"), ("ŹŻŽ", "źżž", "Z"),
+        ];
+        for hand in [Hand::Pen, Hand::Type(STONECRAFT, true), Hand::Type(VELTHOVEN, false), Hand::Type(BLOCKLETTER, true)] {
+            for (large, small, plain) in accented {
+                let letters = large.chars().map(|c| (c, plain.to_string())).chain(small.chars().map(|c| (c, plain.to_lowercase())));
+                for (c, plain) in letters {
+                    assert_eq!(set(&c.to_string(), hand), set(&plain, hand), "{c}");
+                }
+            }
+            for (name, plain) in [("Dvořák", "Dvorak"), ("Škoda", "Skoda"), ("Łódź", "Lodz"), ("Erdős", "Erdos"), ("İstanbul", "Istanbul"), ("Cafe\u{301}", "Cafe"), ("Iron\u{ad}\u{200b}\u{200c}\u{200d}guard", "Ironguard")] {
+                assert_eq!(set(name, hand), set(plain, hand), "{name}");
+                assert!(set(name, hand).0.iter().all(|g| g.0 != UNKNOWN), "{name} has a box");
+            }
+        }
+        check(&mark(&[("labels", "1"), ("name", "\u{200b}"), ("inscription", "\u{ad}"), ("tag1", "\u{301}")]));
         // the marks the renderer writes itself, and the plain forms it turns typed characters into, all have glyphs,
         // and every typeface has a glyph for every letter of the pen, the blackletter for every small letter too,
         // so no label can be written in one lettering only
@@ -3567,7 +3658,7 @@ mod tests {
         // a unit changes places only with one under the same unit, a top unit with another, and an individual with another
         let hero = "relation=embedded";
         let tree = [(0, ""), (1, ""), (2, ""), (1, hero), (1, ""), (1, hero), (2, ""), (1, hero), (0, ""), (0, hero)];
-        let beside = |left: bool| list("", &tree, |units| (0..units.len()).map(|i| neighbour(units, i, left)).collect::<Vec<_>>());
+        let beside = |left: bool| list("", &tree, |units| (0..units.len()).map(|i| neighbour(units, i, left, |j| embedded(units, j))).collect::<Vec<_>>());
         assert_eq!(beside(true), [None, None, None, None, Some(1), Some(4), None, Some(3), Some(0), Some(8)]);
         assert_eq!(beside(false), [Some(8), Some(4), None, Some(7), Some(5), None, None, None, Some(9), None]);
         // a unit is cut with all that is under it, leaving the unit above to edit; the last top unit stays
@@ -3707,20 +3798,39 @@ mod tests {
     }
 
 
-    /// A chain of fifty formations, each the next one's and each with nine kinds of equipment of its own, keeps
+    /// The fast writer of numbers writes what the plain one does, whatever the number.
+    #[test]
+    fn numbers_are_written_as_they_are_rounded() {
+        let odd = [0.0, -0.0, 0.004, -0.004, 0.005, -0.005, 99.995, -99.995, 0.1, 0.05, -7.5, 1e12, 9_999_999_999_999.99, 1e13, 1e14, 1e16, f64::MAX, f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
+        let mut throw = dice(5);
+        // of every size up to a thousand million, and either sign
+        let many: Vec<f64> = (0..300_000).map(|i| (throw(1 << 30) as f64 - (1 << 29) as f64) / 10f64.powi(i % 9)).collect();
+        for v in odd.into_iter().chain(many) {
+            let mut out = String::new();
+            num(&mut out, v);
+            assert_eq!(out, format!("{}", round(v)), "{v:?}");
+        }
+    }
+
+    /// A chain of formations, each the next one's and each with twenty kinds of equipment of its own, keeps
     /// to the limit on kinds: its key lists no more in a row, and no total that the limit cut short is checked.
+    /// The rows of a long chain share a limit between them, for the HQ elements as for the totals.
     #[test]
     fn kinds_keep_to_their_limit() {
-        let tree: Vec<String> = (0..50).map(|i| format!("folk=guard&icon=armour&name=F{i}&hqkit={}", (0..9).map(|k| format!("1 k{i}x{k}")).collect::<Vec<_>>().join(","))).collect();
+        let tree: Vec<String> = (0..200).map(|i| format!("folk=guard&icon=armour&name=F{i}&hqkit={}", (0..20).map(|k| format!("1 k{i}x{k}")).collect::<Vec<_>>().join(","))).collect();
         let mut maps: Vec<HashMap<&str, &str>> = tree.iter().map(|u| "mode=40k&style=app6&legend=1".split('&').chain(u.split('&')).filter_map(|p| p.split_once('=')).collect()).collect();
         // the top states one kind that it holds, wrongly, and one that its full list had no room for
         maps[0].insert("wargear", "2 k0x0,1 k49x0");
         let gets: Vec<_> = maps.iter().map(|m| move |k: &str| m.get(k).copied().unwrap_or("").to_string()).collect();
         let units: Vec<Unit> = gets.iter().enumerate().map(|(i, get)| (i, get as _)).collect();
         assert_eq!(tallies(&units)[0].kit.len(), MAX_KINDS + 1);
-        assert_eq!(checks(&units), [("F0: equipment lists 2 k0x0, but the HQ element and subordinate units total 1.".to_string(), Some(0))]);
-        let (svg, ..) = chart(&units);
-        // 15 MB without the limit
+        // 17 MB with 40 kinds in every row, and 9 MB with them for the HQ elements alone
+        let long = chart(&units).0.len();
+        assert!(long < 7_000_000, "{long}");
+        let units = &units[..50];
+        assert_eq!(checks(units), [("F0: equipment lists 2 k0x0, but the HQ element and subordinate units total 1.".to_string(), Some(0))]);
+        let (svg, ..) = chart(units);
+        // more than 15 MB without the limit
         assert!(svg.len() < 4_000_000, "{}", svg.len());
     }
 
@@ -3750,8 +3860,8 @@ mod tests {
         let t = tallies(&units);
         // 5 at the battalion's HQ, 20 in each company, whatever B Coy states, and 6 attached; Lost gave no count
         assert_eq!((t[0].pers, t[0].pers()), (51, "51+".to_string()));
-        assert_eq!(listed(&t[0].kit), "9 Leman Russ, 2 Servitors");
-        assert_eq!((t[3].pers, listed(&t[3].kit)), (20, "4 Leman Russ".to_string()));
+        assert_eq!(listed(&t[0].kit, MAX_KINDS), "9 Leman Russ, 2 Servitors");
+        assert_eq!((t[3].pers, listed(&t[3].kit, MAX_KINDS)), (20, "4 Leman Russ".to_string()));
         assert_eq!(checks(&units), [
             ("B Coy: strength is 21, but the HQ element and subordinate units total 20.".to_string(), Some(3)),
             ("1 Sqn and 2 Sqn have the same unit type and equipment but different modifiers.".to_string(), None),
@@ -3769,6 +3879,25 @@ mod tests {
             _ => gets[0](k),
         });
         assert!(svg.contains(&alone[alone.find('>').unwrap() + 1..alone.len() - 6]), "the battalion is not drawn with its strength and (+-)");
+        // a unit that commands none holds the strength and the equipment it states, whatever its HQ fields say, and what those
+        // say only where it states nothing; a strength in words is not known, though its HQ personnel are a number: both are meant
+        let coy = |fields: &str| list(look, &[(0, "name=1st Bn"), (1, fields), (1, "name=B Coy&count=120&wargear=3 Leman Russ")], |units| {
+            let t = tallies(units);
+            assert!(checks(units).is_empty());
+            (t[0].pers(), listed(&t[0].kit, MAX_KINDS))
+        });
+        for (fields, pers, kit) in [
+            ("count=120&hqcount=10&wargear=3 Leman Russ&hqkit=1 Chimera", "240", "6 Leman Russ"),
+            ("hqcount=10&wargear=3 Leman Russ&hqkit=1 Chimera", "130", "6 Leman Russ"),
+            ("count=4 tanks&hqcount=10", "120+", "3 Leman Russ"),
+            ("hqcount=10&hqkit=1 Chimera", "130", "1 Chimera, 3 Leman Russ"),
+        ] {
+            assert_eq!(coy(fields), (pers.to_string(), kit.to_string()), "{fields}");
+        }
+        // a unit is reinforced by one attached to it and reduced by one detached from it, and one in support is neither
+        let adjust = |subs: &[(usize, &str)]| list(look, &[&[(0, "name=Bn")], subs].concat(), |units| shown(units, &tallies(units), 0).1);
+        assert_eq!(["support", "detached", "attached"].map(|r| adjust(&[(1, &format!("name=Coy&relation={r}"))])), ["", "reduced", "reinforced"]);
+        assert_eq!(adjust(&[(1, "relation=support"), (1, "relation=detached"), (1, "relation=attached")]), "both");
         // solid lines to its own, dashed to the attached, dotted to the one in support, chain to the detached
         for dashes in ["14 8", "0.01 10", "16 5 3 5"] {
             assert_eq!(svg.matches(&format!("stroke-dasharray=\"{dashes}\"")).count(), 1, "{dashes}");
@@ -3778,11 +3907,11 @@ mod tests {
         assert_eq!(misplaced, ["A", "B"].map(|name| format!("{name}: an embedded individual needs a parent unit and can't have subordinates. It is drawn as a unit.")));
         // the figures a field may hold: a count, an estimate, at least so many; words are no count
         assert_eq!([count_of("1,250"), count_of("40?"), count_of("8+"), count_of("4 tanks"), count_of("")], [Some((1250, None)), Some((40, Some('?'))), Some((8, Some('+'))), None, None]);
-        assert_eq!(listed(&kit_of("1 Rogal Dorn, Plasma pistol, 3 Rogal Dorns, 2 Leman Russ, 3 Atlas")), "4 Rogal Dorns, 2 Leman Russ, 3 Atlas");
+        assert_eq!(listed(&kit_of("1 Rogal Dorn, Plasma pistol, 3 Rogal Dorns, 2 Leman Russ, 3 Atlas"), MAX_KINDS), "4 Rogal Dorns, 2 Leman Russ, 3 Atlas");
         // a list names MAX_KINDS kinds at the most, and says that there were more
         let kinds = |n: usize| (0..n).map(|k| format!("1 k{k}")).collect::<Vec<_>>().join(",");
-        assert!(!listed(&kit_of(&kinds(MAX_KINDS))).contains("more"));
-        assert!([MAX_KINDS + 1, 1000].iter().all(|&n| listed(&kit_of(&kinds(n))).ends_with("1 k39, and more")));
+        assert!(!listed(&kit_of(&kinds(MAX_KINDS)), MAX_KINDS).contains("more"));
+        assert!([MAX_KINDS + 1, 1000].iter().all(|&n| listed(&kit_of(&kinds(n)), n).ends_with("1 k39, and more")));
         assert_eq!(thousands(1234567), "1,234,567");
         // the patterns of the relations never meet the look's own
         for own in ["solid", "dashed", "dotted", "chain", "double", "barbed"] {
@@ -4045,6 +4174,30 @@ mod tests {
         }
     }
 
+    /// A stack goes past the whole of the symbol beside it, and a unit past a whole stack, each within its formation.
+    #[test]
+    fn a_stack_changes_places_as_one() {
+        let moved = |tree: &[(usize, &str)], at: usize, side: &str| {
+            let beside = |units: &[Unit]| {
+                arrange(units, |shown, places| {
+                    let mut symbols: Vec<(usize, Vec<usize>)> = shown.iter().zip(places).map(|(u, p)| (u.0, p[..u.1("alike").parse().unwrap_or(1)].to_vec())).collect();
+                    symbols.iter_mut().for_each(|s| s.1.sort());
+                    let i = symbols.iter().position(|s| s.1.contains(&at)).unwrap();
+                    let j = neighbour(&symbols, i, side == "left", |j| embedded(shown, j))?;
+                    Some(reassign(units, &spots(units, &symbols[i].1, &symbols[j].1, side)).unwrap())
+                })
+            };
+            list("", tree, beside).map(|order| order.iter().map(|o| tree[o.1].1.split('&').next().unwrap()[5..].to_string()).collect::<Vec<_>>().join(" "))
+        };
+        let regiment = [(0, "name=R&stacksubs=1"), (1, "name=1"), (1, "name=2"), (1, "name=3"), (1, "name=G&icon=cavalry")];
+        assert_eq!((moved(&regiment, 1, "right"), moved(&regiment, 1, "left")), (Some("R G 1 2 3".into()), None));
+        assert_eq!((moved(&regiment, 4, "left"), moved(&regiment, 4, "right")), (Some("R G 1 2 3".into()), None));
+        // two battalions alike, each with two companies and guns
+        let (guns, gunners) = ("name=1G&icon=cavalry", "name=2G&icon=cavalry");
+        let brigade = [(0, "name=B&stacksubs=1"), (1, "name=1"), (2, "name=1a"), (2, "name=1b"), (2, guns), (1, "name=2"), (2, "name=2a"), (2, "name=2b"), (2, gunners)];
+        assert_eq!(moved(&brigade, 2, "right"), Some("B 1 1G 1a 1b 2 2G 2a 2b".into()));
+    }
+
     /// Units that move, and those attached to them, stay attached to the same units, by a longer name where the one there was
     /// would mean another unit. Where no name tells the two apart nothing moves, and the message says why.
     #[test]
@@ -4069,6 +4222,75 @@ mod tests {
         assert_eq!((moved("name=Mortars", 3, Spot::Under(4)), moved("name=Mortars&attachedto=C Coy", 3, Spot::Under(4))), (Ok("".into()), Ok("".into())));
         // a unit moved under the one that is attached to it is left for `checks` to list
         assert_eq!(moved("name=Mortars&attachedto=B Coy", 4, Spot::Under(9)), Ok("B Coy".into()));
+        // nor does a move leave a unit attached to an individual, which one so marked becomes once it has a parent unit and no
+        // subordinates: where its last one leaves it, or it leaves the top of the chart
+        let hero = "name=Sgt Kell&relation=embedded";
+        let marked = |to: &str, moved: usize, spot: Spot| list("", &[(0, "name=Regt"), (1, hero), (2, "name=A Sqn"), (1, to), (0, "name=Capt Voss&relation=embedded")], |units| reassign(units, &[(moved, spot)]));
+        let why = |name: &str| Err(format!("Not moved. Mortars is attached to {name}, which would become an embedded individual. Change the command relationship of {name} first."));
+        assert_eq!(marked("name=Mortars&attachedto=Sgt Kell", 2, Spot::Under(0)), why("Sgt Kell"));
+        assert_eq!(marked("name=Mortars&attachedto=Capt Voss", 4, Spot::Under(0)), why("Capt Voss"));
+        assert!(marked("name=Mortars", 2, Spot::Under(0)).is_ok() && marked("name=Mortars&attachedto=Sgt Kell", 2, Spot::Under(1)).is_ok());
+        // two designations that differ only in the case of their letters are one, in any alphabet, and both are offered with
+        // their parent units; an individual's is no unit's
+        let greek = [(0, "name=Regt"), (1, "name=1st Bn"), (2, "name=Λόχος"), (2, "name=B Coy"), (1, "name=2nd Bn"), (2, "name=ΛΌΧΟΣ"), (3, "name=B Coy&relation=embedded")];
+        assert_eq!(list("", &greek, calls)[2..], ["Λόχος, 1st Bn", "B Coy", "2nd Bn", "ΛΌΧΟΣ, 2nd Bn", "B Coy"]);
+    }
+
+    /// Units stay attached to the same units when others are deleted or added, and are attached to none once theirs is deleted.
+    #[test]
+    fn attachments_outlast_units_deleted_and_added() {
+        // the chart after an edit that puts `new` units in the place of `gone`, as "depth name>attached to", its hosts checked
+        let after = |tree: &[(usize, &str)], gone: std::ops::Range<usize>, new: &[(usize, &str)]| {
+            let was = list("", tree, hosts);
+            let mut units = tree.to_vec();
+            units.splice(gone.clone(), new.to_vec());
+            let now = shift(&was, gone, new.len());
+            let written = list("", &units, |units| addresses(units, &now));
+            // as the page writes them: a unit that has none keeps its text
+            let units: Vec<(usize, String)> = units.iter().zip(&written).map(|(u, to)| (u.0, if to.is_empty() { u.1.into() } else { format!("{}&attachedto={to}", u.1) })).collect();
+            let hosts = list("", &units, hosts);
+            for (i, host) in now.iter().enumerate().filter(|(_, host)| host.is_some()) {
+                assert_eq!(hosts[i], *host, "{units:?}");
+            }
+            (now, written)
+        };
+        // the company that the mortars are attached to is deleted, and another regiment has one of the same name
+        let division = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=A Coy"), (2, "name=Mortars&attachedto=A Coy"), (1, "name=2nd Regt"), (2, "name=A Coy"), (2, "name=Guns&attachedto=A Coy")];
+        let (now, written) = after(&division, 2..3, &[]);
+        assert_eq!((now, written.concat().as_str()), (vec![None, None, None, None, None, Some(4)], "A Coy"));
+        // and one ahead of the attached unit and its host
+        assert_eq!(after(&division, 1..4, &[]).0, [None, None, None, Some(2)]);
+        // a copy of the vanguard is added nearer to the miners than their own
+        let throng = [(0, "name=Throng"), (1, "name=Karaz"), (2, "name=Miners&attachedto=Vanguard"), (1, "name=Kadrin"), (2, "name=Vanguard")];
+        let (now, written) = after(&throng, 3..3, &[(2, "name=Vanguard"), (3, "name=Slayers&attachedto=Miners")]);
+        assert_eq!((now, written[2].as_str()), (vec![None, None, Some(6), None, None, None, None], "Vanguard, Kadrin"));
+        // beside a copy of its regiment no text names the company alone: one that names it first is written, not a shorter one
+        // that would name the 1st Regiment's
+        let twins = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=1st Bn"), (3, "name=A Coy"), (1, "name=2nd Regt"), (2, "name=1st Bn"), (3, "name=A Coy"), (1, "name=Guns&attachedto=A Coy, 1st Bn, 2nd Regt")];
+        let (now, written) = after(&twins, 7..7, &[(1, "name=2nd Regt"), (2, "name=1st Bn"), (3, "name=A Coy")]);
+        assert_eq!((now[10], written[10].as_str()), (Some(6), "A Coy, 1st Bn, 2nd Regt"));
+        // where two brigades are alike down to their sections, it takes the designation of every unit up to the brigade
+        let brigade = |name| [(1, name), (2, "name=1st Regt"), (3, "name=1st Bn"), (4, "name=A Coy"), (5, "name=1st Plt"), (6, "name=1st Sect")];
+        let (one, two, section) = (brigade("name=1st Bde"), brigade("name=2nd Bde"), "1st Sect, 1st Plt, A Coy, 1st Bn, 1st Regt, 2nd Bde");
+        let guns = format!("name=Guns&attachedto={section}");
+        let alike = [&[(0, "name=Div")][..], &one, &two, &[(1, guns.as_str())]].concat();
+        let (now, written) = after(&alike, 14..14, &[(1, "name=HQ")]);
+        assert_eq!((now[13], written[13].as_str()), (Some(12), section));
+        // a unit that its last subordinate leaves an individual was not deleted: what names it now names no other unit
+        let kell = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=Kell&relation=embedded"), (3, "name=A Sqn"), (2, "name=Mortars&attachedto=Kell"), (1, "name=2nd Regt"), (2, "name=Kell")];
+        let mut left = [kell[0], kell[1], kell[2], kell[4], kell[5], kell[6]];
+        let written = list("", &left, |units| addresses(units, &shift(&list("", &kell, hosts), 3..4, 0)));
+        assert_eq!(written, ["", "", "", "Kell, 1st Regt", "", ""]);
+        left[3].1 = "name=Mortars&attachedto=Kell, 1st Regt";
+        assert_eq!(list("", &left, hosts), [None; 6]);
+        // where another division has a unit of the same name in a regiment of the same name, each text names one or the other:
+        // the longest is written
+        let copied = [&left[..], &[kell[0], kell[1], kell[6]]].concat();
+        let to = |tree: &[(usize, &str)]| list("", tree, |units| addresses(units, &[None, None, None, Some(2)])).swap_remove(3);
+        assert_eq!(to(&copied), "Kell, 1st Regt, Div");
+        // and no unit above it where it needs none: they may be renamed before it is a unit again, and has its mortars back
+        left[5].1 = "name=Voss";
+        assert_eq!(to(&left), "Kell");
     }
 
     /// On the deployment chart a unit is attached to the unit it is dropped on, by a name that means no other, each of a
@@ -4168,22 +4390,26 @@ mod tests {
         assert_eq!(columns.len(), 3, "twelve staff cells against a stack of two stand in three columns: {columns:?}");
         // the key keeps every mark where it was, inside the chart's width, and none of its words or rules lies on a mark
         let (keyed, size_k, boxes_k, _) = grim_chart(&format!("{look}&legend=1"), &tree);
-        let vb_k = viewbox(&keyed);
         assert!(size_k[0] == size[0] && size_k[1] > size[1], "{size:?} {size_k:?}");
         assert!(boxes.iter().zip(&boxes_k).all(|(a, b)| (0..4).all(|k| (a[k] - b[k]).abs() < 0.02)));
-        let at = keyed.match_indices("<g transform=\"translate(").nth(boxes.len()).unwrap().0;
-        let (kx, ky) = keyed[at + 24..].split(')').next().unwrap().split_once(',').map(|(x, y)| (x.parse::<f64>().unwrap(), y.parse::<f64>().unwrap())).unwrap();
-        let mut words = keyed[at..].to_string();
-        while let Some(start) = words[1..].find("<g ").map(|s| s + 1) {
-            let stop = words[start..].find("</g>").unwrap() + start + 4;
-            words.replace_range(start..stop, "");
-        }
-        let marks: Vec<[f64; 4]> = boxes_k.iter().map(|b| [b[0] + vb_k[0], b[1] + vb_k[1], b[0] + b[2] + vb_k[0], b[1] + b[3] + vb_k[1]]).collect();
-        let drawn: Vec<(f64, f64)> = paths(&words).into_iter().flat_map(|p| p.1).flat_map(|s| s.0).collect();
-        assert!(drawn.len() > 100, "the key has words and rules");
-        for (x, y) in drawn.into_iter().map(|(x, y)| (x + kx, y + ky)) {
-            assert!(x > vb_k[0] && y > vb_k[1] && x < vb_k[0] + vb_k[2] && y < vb_k[1] + vb_k[3], "({x}, {y}) is outside the picture");
-            assert!(!marks.iter().any(|m| x > m[0] && x < m[2] && y > m[1] && y < m[3]), "({x}, {y}) of the key lies on a mark");
+        // and so it is with the key of a single unit, which is wider than the unit
+        let alone = grim_chart(&format!("{look}&legend=1"), &tree[..1]);
+        for (keyed, boxes) in [(&keyed, &boxes_k), (&alone.0, &alone.2)] {
+            let vb = viewbox(keyed);
+            let at = keyed.match_indices("<g transform=\"translate(").nth(boxes.len()).unwrap().0;
+            let (kx, ky) = keyed[at + 24..].split(')').next().unwrap().split_once(',').map(|(x, y)| (x.parse::<f64>().unwrap(), y.parse::<f64>().unwrap())).unwrap();
+            let mut words = keyed[at..].to_string();
+            while let Some(start) = words[1..].find("<g ").map(|s| s + 1) {
+                let stop = words[start..].find("</g>").unwrap() + start + 4;
+                words.replace_range(start..stop, "");
+            }
+            let marks: Vec<[f64; 4]> = boxes.iter().map(|b| [b[0] + vb[0], b[1] + vb[1], b[0] + b[2] + vb[0], b[1] + b[3] + vb[1]]).collect();
+            let drawn: Vec<(f64, f64)> = paths(&words).into_iter().flat_map(|p| p.1).flat_map(|s| s.0).collect();
+            assert!(drawn.len() > 100, "the key has words and rules");
+            for (x, y) in drawn.into_iter().map(|(x, y)| (x + kx, y + ky)) {
+                assert!(x > vb[0] && y > vb[1] && x < vb[0] + vb[2] && y < vb[1] + vb[3], "({x}, {y}) is outside the picture");
+                assert!(!marks.iter().any(|m| x > m[0] && x < m[2] && y > m[1] && y < m[3]), "({x}, {y}) of the key lies on a mark");
+            }
         }
         // it stands where it leaves the chart least tall: under the right, the short side, or wider than all, under the middle
         let taken = [[0.0, 0.0, 100.0, 1000.0], [400.0, 0.0, 100.0, 200.0]];
@@ -4392,7 +4618,13 @@ mod tests {
         assert_eq!(stowed, format!("mode=&title={enc}&name=A+b%26c&emblem=picture%3A{hex}&sub=1&badge=picture%3A{hex}&notes={enc}&crestown=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%"));
         assert_eq!(unstow(&stowed, &|h| store.borrow().get(h).cloned()), link, "found again, byte for byte");
         // nowhere to keep it: the picture stays in the link
-        assert_eq!(stow(&link, &mut |_, _| false), link);
+        let mut asked = 0;
+        let mut refuse = |_: &str, _: &str| {
+            asked += 1;
+            false
+        };
+        assert_eq!(stow(&link, &mut refuse), link);
+        assert_eq!(asked, 1, "one picture is looked up once, however many units wear it");
         // a link without pictures, or with nothing kept, passes untouched
         let plain = "mode=40k&style=night&title=%3Cscript%3E&sub=2&picture=1&=&&x&emblem=&badge&crestown=M0,0+L4,4";
         assert_eq!(stow(plain, &mut |_, _| panic!("no picture here")), plain);
@@ -4768,7 +5000,7 @@ mod tests {
                     let n = (0..units.len()).filter(|&i| !embedded(units, i)).count();
                     assert!(describe_chart(list).ends_with(&format!(" {n} {}", if n == 1 { "unit" } else { "units" })), "{n}: {}", describe_chart(list));
                     let rows: Vec<String> = (0..list.len()).map(|i| format!("{} {}: {} [{}] {}", list[i].0, list[i].1("name"), shown(list, &t, i).0, list[i].1("stack"), places[i].len())).collect();
-                    (rows, format!("{}, {}", t[0].pers(), listed(&t[0].kit)))
+                    (rows, format!("{}, {}", t[0].pers(), listed(&t[0].kit, MAX_KINDS)))
                 })
             })
         };
@@ -4798,6 +5030,10 @@ mod tests {
             let staff = list(&format!("view=deployment{look}"), &guard, |units| arrange(units, |list, _| ["hqcount", "hqkit"].map(|k| list[0].1(k))));
             assert_eq!(staff, ["50", "3 Chimeras"], "{look}");
         }
+        // that is its strength and its equipment, which count ahead of what its HQ fields say
+        let guard = [(0, "name=Guard&count=50&hqcount=5&wargear=3 Chimeras&hqkit=1 Leman Russ"), guard[1], guard[2]];
+        let row = list("view=deployment", &guard, |units| arrange(units, |list, _| ["hqcount", "hqkit", "total", "totalkit"].map(|k| list[0].1(k))));
+        assert_eq!(row, ["50", "3 Chimeras", "80", "3 Chimeras"]);
         // strengths may differ, and are added up
         let mut other = regiment.clone();
         other[1].1 = other[1].1.replace("hqcount=20", "hqcount=21");
@@ -4840,6 +5076,13 @@ mod tests {
         let (rows, all) = drawn("levels=3", &regiment);
         assert_eq!((rows.len(), rows[1].as_str(), rows[3].as_str(), &all), (14, "1 1st Battalion: 520 [1] 66", "2 1st Company: 100 [1] 13", &total));
         list("levels=2", &regiment, |units| arrange(units, |list, _| assert!(list.len() == 4 && (0..4).all(|i| leads(list, i)))));
+        // a formation with its subordinates left out is not stacked with a unit that has none, or it would drop out of that table
+        let coys = |two: &str| [(0, "name=Bn&stacksubs=1"), (1, "name=1st Coy&count=40"), (1, two), (2, "name=P&count=30"), (1, "name=3rd Coy&hqcount=10&collapsed=1"), (2, "name=P&count=30")].map(|(depth, unit)| (depth, unit.to_string()));
+        for (look, two) in [("", "name=2nd Coy&hqcount=10&collapsed=1"), ("levels=2", "name=2nd Coy&hqcount=10")] {
+            let tree = coys(two);
+            assert_eq!(drawn(look, &tree).0, ["0 Bn: 120 [] 1", "1 1st Coy: 40 [] 1", "1 2nd–3rd Coy: 2 × 40 PERS [2] 4"], "{look}");
+            list(look, &tree, |units| arrange(units, |list, _| assert_eq!([0, 1, 2].map(|i| leads(list, i)), [true, false, true], "{look}")));
+        }
         // nor does any other chart, in either view, lose a unit or a figure, whatever it stacks and collapses
         let mut throw = dice(11);
         for round in 0..300 {
@@ -4989,6 +5232,9 @@ mod tests {
         let floor = |count: &str| list("", &[(0, format!("name=A&count={count}")), (1, "count=40".into()), (1, "name=B".into())], checks);
         assert_eq!(floor("30"), [("A: strength is 30, but the HQ element and subordinate units total at least 40.".to_string(), Some(0))]);
         assert_eq!((floor("40"), floor("41"), floor("30?")), (vec![], vec![], vec![]));
+        // an override with the strength left blank keeps the equipment alone, and the strength is still added up
+        let blank = [(0, "name=Regiment"), (1, "name=Battalion&override=1&wargear=9 Leman Russ&hqcount=20"), (2, "name=Rifles&count=100&wargear=3 Leman Russ")];
+        assert_eq!(list("", &blank, |units| tallies(units)[0].told()), ["120", "9 Leman Russ"]);
         // the form's words for a unit and all under it, whether or not it is overridden
         let form = |at: usize, tree: &[(usize, String)]| list("", &tree[at..branch(tree, at)], figures);
         assert_eq!(form(0, &told), ("Calculated total: 1,050 PERS.".to_string(), vec![]));

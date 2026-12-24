@@ -1,5 +1,5 @@
-//! The example charts: each one a chart saved as JSON, just as Save chart JSON writes one and Open
-//! chart JSON reads it. The page offers those of its own mode.
+//! The example charts: each one a chart saved as JSON, just as Save chart writes one and Open… reads
+//! it. The page offers those of its own mode.
 
 /// (mode, as `symbol::choices` names it; the chart's name; the chart as a JSON file)
 pub const PRESETS: &[(&str, &str, &str)] = &[
@@ -178,11 +178,14 @@ mod tests {
             };
             kept.insert(key.clone(), text);
         }
-        // a box the form ticks at first stays ticked unless the file clears it
-        for (name, tag) in form {
-            if attr(tag, "type") == Some("checkbox") && tag.contains(" checked") && !object.iter().any(|(k, _)| k == name) {
-                kept.insert(name.to_string(), "1".into());
-            }
+        // what the file leaves out is as the form has it at first: a box ticked, a colour or a number set
+        for (name, tag) in form.iter().filter(|(name, _)| !object.iter().any(|(k, _)| k == name)) {
+            let first = match attr(tag, "type") {
+                Some("checkbox") if tag.contains(" checked") => Some("1"),
+                Some("color" | "number") => attr(tag, "value"),
+                _ => None,
+            };
+            kept.extend(first.map(|v| (name.to_string(), v.to_string())));
         }
         kept.retain(|_, v| !v.is_empty());
         kept
@@ -254,10 +257,11 @@ mod tests {
                 if w / 4.0 > ROOM {
                     wide.push(format!("{name} is {w:.0} wide"));
                 }
-                // every formation's figures add up, and units alike wear alike
-                wrong.extend(checks(list).into_iter().map(|c| format!("{name}: {}", c.0)));
             };
             open(mode, name, text, |list| {
+                // every formation's figures add up, and units alike wear alike, in the whole chart, as the page checks it:
+                // a view leaves out the units that are collapsed or hidden
+                wrong.extend(checks(list).into_iter().map(|c| format!("{name}: {}", c.0)));
                 arrange(list, &mut look);
                 let gets: Vec<_> = list.iter().map(|u| move |k: &str| if k == "view" { VIEWS[0].0.to_string() } else { u.1(k) }).collect();
                 arrange(&list.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<Unit>>(), &mut look);
@@ -343,7 +347,7 @@ mod tests {
         }
     }
 
-    /// `cargo test gallery -- --ignored` also writes every example, as Save chart SVG would, to
+    /// `cargo test gallery -- --ignored` also writes every example, as Export SVG would, to
     /// target/examples/, to look over after changing the layout, the key or an example.
     #[test]
     #[ignore]

@@ -12,9 +12,10 @@ mod typefaces;
 use js_sys::{Array, Object, Reflect, JSON};
 use std::cell::{Cell, LazyCell, RefCell};
 use std::fmt::Write;
+use std::ops::Range;
 use symbol::{branch, Laid, Spot};
 use wasm_bindgen::prelude::*;
-use web_sys::{CanvasRenderingContext2d, Document, DragEvent, Element, FormData, HtmlCanvasElement, HtmlElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
+use web_sys::{CanvasRenderingContext2d, Document, DragEvent, Element, FocusOptions, FormData, HtmlCanvasElement, HtmlElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
 
 /// The pad's grid: the icon's box, 72 by 48.
 const PAD: [i32; 2] = [72, 48];
@@ -53,6 +54,12 @@ const KEEPS: u32 = 100;
 
 /// How many changes Undo can take back: the states it keeps are these and the chart as it stands.
 const UNDOS: usize = 50;
+
+/// The longest packed link the page writes: past 2 MB of address, Chrome opens a blank page in its place.
+const LONGEST: usize = 2_000_000;
+
+/// What the page says of a chart file whose link it, or the browser, would not open.
+const TOO_LARGE: &str = "This chart file is too large to open.";
 
 /// What a unit of a chart saved as JSON lists the units under it as.
 const UNDER: &str = "subordinates";
@@ -94,7 +101,7 @@ struct Page {
     units: RefCell<Vec<(usize, String)>>,
     /// Which unit the form is editing.
     at: Cell<usize>,
-    /// The chart as last drawn, in one view or in both: its downloads catch up with this. And the units of the symbol
+    /// The chart as last drawn, in one view or in both: its downloads are written from this. And the units of the symbol
     /// that is being dragged, if one is.
     panes: RefCell<Vec<Pane>>,
     dragged: RefCell<Vec<usize>>,
@@ -108,14 +115,15 @@ struct Page {
     /// Which button the file picker is open for: "chart", "branch" or "kept", or the pad's picture
     /// picker's, "picture" or "trace".
     asked: Cell<&'static str>,
-    /// The unit each unit is attached to, settled at the first key typed into the designation field and empty until then:
-    /// see `carry`.
+    /// The unit each unit is attached to, settled at the first key typed into the designation field, at the first change of
+    /// the relationship, or ahead of a unit that is added or deleted, and empty until then: see `carry`.
     hosts: RefCell<Vec<Option<usize>>>,
-    /// The units kept for reuse, each a file as Save unit JSON writes it. The browser keeps them where it
+    /// The units kept for reuse, each a file as Save unit as file writes it. The browser keeps them where it
     /// will; where it will not, they last as long as the page.
     kept: RefCell<Array>,
-    /// The chart as it stood after each of its last changes, as links, and which of them it stands at now.
-    past: RefCell<(Vec<String>, usize)>,
+    /// The chart as it stood after each of its last changes, as links, each with the unit last picked while it stood so,
+    /// and which of them it stands at now.
+    past: RefCell<(Vec<(String, usize)>, usize)>,
     /// What is drawn on the pad: each shape's points on its grid, and whether it closes. While `pen` is
     /// down, the last shape takes the next point.
     pad: RefCell<Vec<(Vec<[i32; 2]>, bool)>>,
@@ -169,24 +177,27 @@ fn main() {
         page.take_up();
     });
     // A unit's new designation is carried to the units attached to it as it is typed, ahead of the form's own
-    // handler. Who they are is settled at the first key: half a designation may be another unit's.
-    let name = PAGE.with(|page| page.form.elements().named_item("name").unwrap());
-    hear(&name, "focus", |page, _| page.hosts.borrow_mut().clear());
-    hear(&name, "input", |page, _| {
-        if page.hosts.borrow().is_empty() {
-            let hosts = read(&page.units.borrow(), symbol::hosts);
-            *page.hosts.borrow_mut() = hosts;
-        }
-        page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
-        page.carry();
-    });
+    // handler. Who they are is settled at the first key: half a designation may be another unit's. A relationship
+    // that makes it an individual, or a unit again, attaches them to no other unit either.
+    for field in ["name", "relation"] {
+        let field = PAGE.with(|page| page.form.elements().named_item(field).unwrap());
+        hear(&field, "focus", |page, _| page.hosts.borrow_mut().clear());
+        hear(&field, "input", |page, _| {
+            if page.hosts.borrow().is_empty() {
+                let hosts = read(&page.units.borrow(), symbol::hosts);
+                *page.hosts.borrow_mut() = hosts;
+            }
+            page.units.borrow_mut()[page.at.get()].1 = query(&page.form);
+            page.carry();
+        });
+    }
     on("look", "input", |page| {
         page.take_up();
         page.soon();
-        // the kept units are drawn as they would join the chart, in its look
-        page.shelve(false);
         page.later();
     });
+    // the kept units are drawn as they would join the chart, in its look: once a setting is whole, not at every key of it
+    on("look", "change", |page| page.shelve(false));
     // another tab of this page has kept or forgotten a unit or a mark: this one takes it up, or would write over it
     let win = PAGE.with(|page| page.win.clone());
     hear(&win, "storage", |page, _| {
@@ -194,12 +205,17 @@ fn main() {
         *page.marks.borrow_mut() = kept_marks(&page.win);
         page.shelve(false);
     });
-    // the chart's downloads are written as it is saved: one clicked before that saves it first
+    // the chart's downloads are written as they are asked for, by a click or by the menu that saves a link, and the
+    // chart is saved first; ahead of the PNG's own handler, which paints what the SVG link holds. A middle click or
+    // a drag takes the link with no click event, so the press of the button writes them too
     for id in ["chart-json", "chart-svg", "chart-png"] {
-        on(id, "click", |page| {
-            page.win.clear_timeout_with_handle(page.timer.get());
-            page.save();
-        });
+        for event in ["click", "contextmenu", "mousedown"] {
+            on(id, event, |page| {
+                page.win.clear_timeout_with_handle(page.timer.get());
+                page.save();
+                page.keep();
+            });
+        }
     }
     for (which, link) in LINKS.iter().enumerate() {
         on(&format!("{link}png"), "click", move |page| page.paint(which));
@@ -210,39 +226,35 @@ fn main() {
     }
     for what in BUTTONS {
         on(what, "click", move |page| {
+            // the symbols say which units move together, so a redraw still waiting comes first
+            if page.waiting.get() != 0 {
+                page.chart();
+            }
             // a dimmed button does nothing at all: the address is not so much as written again
             if page.idle(what) {
                 return;
             }
-            if let Some(to) = page.beside(what) {
-                return page.assign(&[(page.at.get(), to)]);
+            if let Some(moved) = page.beside(what) {
+                return page.assign(&moved);
             }
             let (from, asked) = page.asks(what);
+            let hosts = read(&page.units.borrow(), symbol::hosts);
+            let stop = branch(&page.units.borrow(), from);
+            let gone = if what == "cut" { from..stop } else { stop..stop };
+            page.part(&hosts, &gone);
             let at = symbol::edit(&mut page.units.borrow_mut(), from, asked);
-            // figures are overridden for one unit, not for a new one that starts as a copy of it
-            if ["add", "sibling"].contains(&what) {
-                let unit = &mut page.units.borrow_mut()[at].1;
-                *unit = without(unit, &["override"]);
-            }
-            // a new subordinate goes where its parent unit goes, and is not itself attached; nor does it lay out
-            // units under it as its parent unit does, or stand for several units; and it is drawn, so its parent
-            // unit is collapsed no more
-            if what == "add" {
+            let new = page.units.borrow().len() + gone.len() - hosts.len();
+            {
                 let mut units = page.units.borrow_mut();
-                // under what is an individual in name only, as it is a top unit, it is a unit
-                units[at].1 = without(&units[at].1.replace("relation=embedded", "relation="), &["attachedto", "layout", "stacksubs", "collapsed", "stack"]);
-                units[from].1 = without(&units[from].1, &["collapsed"]);
+                units[at].1 = fresh(&units[at].1, what);
+                // a new subordinate is drawn, so its parent unit is collapsed no more
+                if what == "add" {
+                    units[from].1 = without(&units[from].1, &["collapsed"]);
+                }
             }
-            // an individual starts as a hero in its unit's look, with no name yet
-            if what == "individual" {
-                let unit = &mut page.units.borrow_mut()[at].1;
-                let own = unit.split('&').filter(|f| f.starts_with("folk=") || f.starts_with("standing=")).collect::<Vec<_>>().join("&");
-                *unit = format!("{}&{own}&icon=hero&relation=embedded&labels=1", symbol::wear("", unit));
-            }
-            page.pick(at);
-            page.draw();
-            page.show(None);
-            page.later();
+            *page.hosts.borrow_mut() = symbol::shift(&hosts, gone, new);
+            page.carry();
+            page.changed(at);
         });
     }
     on("parent", "change", |page| {
@@ -255,7 +267,13 @@ fn main() {
         hear(&tree, "change", move |page, event| {
             let picked: Option<usize> = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.get_attribute("value")?.parse().ok());
             if let Some(i) = picked {
+                // a change still waiting to be noted is noted with the unit it was made to
+                page.record(&page.now());
                 page.pick(i);
+                let mut past = page.past.borrow_mut();
+                let now = past.1;
+                past.0[now].1 = i;
+                drop(past);
                 page.mark();
                 page.able();
                 page.light();
@@ -294,10 +312,7 @@ fn main() {
         let Some(i) = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.get_attribute("data-override")?.parse::<usize>().ok()) else { return };
         let fields = set(&page.units.borrow()[i].1, "override", "1");
         page.units.borrow_mut()[i].1 = fields;
-        page.pick(i);
-        page.draw();
-        page.show(None);
-        page.later();
+        page.changed(i);
     });
     on("copy-look", "click", |page| {
         *page.copied.borrow_mut() = Some(symbol::wear("", &page.units.borrow()[page.at.get()].1));
@@ -331,19 +346,22 @@ fn main() {
         if typing || key.alt_key() || !(key.ctrl_key() || key.meta_key()) {
             return;
         }
-        let back = match key.key().to_lowercase().as_str() {
-            "z" => !key.shift_key(),
-            "y" => false,
+        // Z and Y by the code of the key, not by what it types: on a Greek or a Cyrillic layout that is no Latin letter
+        let back = match key.key_code() {
+            90 => !key.shift_key(),
+            89 => false,
             _ => return,
         };
         key.prevent_default();
         page.walk(back);
     });
-    // Save unit JSON is pointed at the picked unit as it is clicked, before the browser follows it
-    on("unit-json", "click", |page| page.offer_unit());
+    // Save unit as file is pointed at the picked unit as it is pressed or clicked, before the browser follows it
+    for event in ["click", "contextmenu", "mousedown"] {
+        on("unit-json", event, |page| page.offer_unit());
+    }
     on("keep-unit", "click", |page| {
         if page.kept.borrow().length() >= KEEPS {
-            page.say(&format!("The library is full ({KEEPS} units). Delete one to save another."));
+            page.say(&format!("The library is full. It holds {KEEPS} units, Fantasy and Warhammer 40,000 together. Delete a unit in either mode to save another."));
             return;
         }
         let file = {
@@ -361,7 +379,7 @@ fn main() {
             let (file, depth) = (page.kept.borrow().get(i), page.units.borrow()[page.unit()].0 + 1);
             page.add(page.units_of(&file, depth));
         } else if let Some(i) = number("data-forget") {
-            // nothing brings a forgotten unit back, and Forget stands beside Add
+            // nothing brings a deleted unit back, and Delete stands beside Add
             if !page.win.confirm_with_message("Delete this unit from the library? This can't be undone.").unwrap_or(false) {
                 return;
             }
@@ -459,7 +477,7 @@ fn main() {
         let _ = web_sys::Url::revoke_object_url(&page.picture.src());
         page.say("This image couldn't be read. Try another file.");
     });
-    // Your marks: what the pad's choice holds now is kept, to be worn again on any unit
+    // Save to library, on the pad: what the pad's choice holds now is kept, to be worn again on any unit
     on("own-pad-keep", "click", |page| {
         let mark = page.aim().and_then(|(field, _)| Reflect::get(&field, &"value".into()).ok()?.as_string()).unwrap_or_default();
         let why = if !wearable(&mark) {
@@ -485,13 +503,24 @@ fn main() {
                 page.put(&mark);
             }
         } else if let Some(i) = number("data-forget").filter(|&i| i < page.marks.borrow().len()) {
-            // nothing brings a forgotten mark back, and Forget stands beside Add
+            // nothing brings a deleted drawing back, and Delete stands beside Use
             if page.win.confirm_with_message("Delete this drawing from the library? Units that already use it are not affected.").unwrap_or(false) {
                 page.marks.borrow_mut().remove(i);
                 page.rack(true);
             }
         }
     });
+    // an example, the other mode or a new chart opens at once: a change still waiting to be saved is saved first, for Back
+    hear(&doc, "click", |page, event| {
+        let link = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.closest("#examples a, .modes a, #reset").ok()?);
+        if link.is_some() {
+            page.win.clear_timeout_with_handle(page.timer.get());
+            page.save();
+        }
+    });
+    // the last step: the deploy looks for this mark on the built page, as a panic anywhere above leaves a page that is
+    // drawn and dead
+    PAGE.with(|page| page.doc.body().unwrap().set_attribute("data-ready", "").unwrap());
 }
 
 /// The marks kept in this browser, as it holds them now: a stranger's to the page as much as any file,
@@ -660,14 +689,33 @@ fn without(fields: &str, names: &[&str]) -> String {
     fields.split('&').filter(|f| !names.contains(&f.split('=').next().unwrap_or_default())).collect::<Vec<_>>().join("&")
 }
 
+/// The fields that a unit starts with once the button `what` has put it on the chart as a copy of another, whose `fields`
+/// these are.
+fn fresh(fields: &str, what: &str) -> String {
+    match what {
+        // a new subordinate goes where its parent unit goes, and is not itself attached; nor does it lay out units under it
+        // as its parent unit does, or stand for several units; and under what is an individual in name only, as it is a top
+        // unit, it is a unit
+        "add" => without(&fields.replace("relation=embedded", "relation="), &["override", "attachedto", "layout", "stacksubs", "collapsed", "stack"]),
+        // figures are overridden for one unit, not for a new one that starts as a copy of it
+        "sibling" => without(fields, &["override"]),
+        // an individual starts as a hero in its unit's look, with no name yet
+        "individual" => {
+            let own = fields.split('&').filter(|f| f.starts_with("folk=") || f.starts_with("standing=")).collect::<Vec<_>>().join("&");
+            format!("{}&{own}&icon=hero&relation=embedded&labels=1", symbol::wear("", fields))
+        }
+        _ => fields.into(),
+    }
+}
+
 /// Lists a unit of a JSON file, or each of a list of them, and all under it, the way a chart keeps them, up to
-/// as many as a chart holds.
+/// one more than a chart holds: that one tells a file with too many units.
 fn flatten(unit: &JsValue, form: &HtmlFormElement, depth: usize, units: &mut Vec<(usize, String)>) {
     if Array::is_array(unit) {
         for unit in unit.unchecked_ref::<Array>().iter().filter(|u| !Array::is_array(u)) {
             flatten(&unit, form, depth, units);
         }
-    } else if unit.is_object() && units.len() < symbol::MAX_UNITS {
+    } else if unit.is_object() && units.len() <= symbol::MAX_UNITS {
         units.push((depth, fields(unit, form)));
         flatten(&Reflect::get(unit, &UNDER.into()).unwrap_or_default(), form, depth + 1, units);
     }
@@ -757,9 +805,33 @@ fn set(fields: &str, field: &str, value: &str) -> String {
     fields.to_string().into()
 }
 
+/// Notes a chart's link for Undo to come back to, with the unit that is picked, unless that is how the chart stood last. A
+/// change made after an undo leaves nothing to redo.
+fn note((links, at): &mut (Vec<(String, usize)>, usize), link: &str, picked: usize) {
+    if links.get(*at).is_none_or(|now| now.0 != link) {
+        links.truncate(*at + 1);
+        links.push((link.into(), picked));
+        if links.len() > UNDOS + 1 {
+            links.remove(0);
+        }
+        *at = links.len() - 1;
+    }
+}
+
 /// A unit's fields once it is attached to the unit named `to`, or to none.
 fn attached(fields: &str, to: &str) -> String {
     set(fields, "attachedto", to)
+}
+
+/// Says that the units with these names, one or more, are attached no longer, as the units they were attached to, `hosts` of
+/// them, were deleted.
+fn parted(names: &[String], hosts: usize) -> String {
+    let n = names.len();
+    let (rest, last) = if n > 3 { (&names[..3], format!("{} more", n - 3)) } else { (&names[..n - 1], names[n - 1].clone()) };
+    let all = if rest.is_empty() { last } else { format!("{} and {last}", rest.join(", ")) };
+    let (are, they) = if n == 1 { ("is", "it was") } else { ("are", "they were") };
+    let (unit, was) = if hosts == 1 { ("unit", "was") } else { ("units", "were") };
+    format!("{all} {are} no longer attached: the {unit} {they} attached to {was} deleted.")
 }
 
 /// A unit's fields read as `render` reads them: its own, else the look's. They are parsed when the first is asked for,
@@ -849,11 +921,11 @@ impl Page {
         let mode = if grim { "40k" } else { "" };
         doc.query_selector(&format!(".modes [data-mode='{mode}']")).unwrap().unwrap().set_attribute("aria-current", "page").unwrap();
         if grim {
-            // the mode survives every reset of the look, and the page speaks of the Imperial Guard
+            // the mode survives every reset of the look, and the page speaks of Warhammer 40,000
             look.query_selector("[name=mode]").unwrap().unwrap().set_attribute("value", mode).unwrap();
             doc.document_element().unwrap().set_attribute("class", "grim").unwrap();
             doc.get_element_by_id("reset").unwrap().set_attribute("href", "#mode=40k").unwrap();
-            doc.set_title("Order of Battle: Imperial Guard charts");
+            doc.set_title("Order of Battle: Warhammer 40,000 charts");
             let swaps = doc.query_selector_all("[data-g]").unwrap();
             for i in 0..swaps.length() {
                 let el: Element = swaps.item(i).unwrap().unchecked_into();
@@ -945,6 +1017,14 @@ impl Page {
         self.chart();
     }
 
+    /// Shows a change to the chart's units, with unit `at` picked, and saves it.
+    fn changed(&self, at: usize) {
+        self.pick(at);
+        self.draw();
+        self.show(None);
+        self.later();
+    }
+
     /// Draws the mark at once and the chart a moment after the last key, as `later` saves it: on a large
     /// chart or a slow device, keys come faster than the chart can be drawn.
     fn soon(&self) {
@@ -967,7 +1047,7 @@ impl Page {
         self.export(0, &symbol::dress(&svg, &get), &symbol::slug(&symbol::describe(&get)));
     }
 
-    /// Writes each unit's designation, as it now is, into the units attached to it. One that is cleared to be
+    /// Writes each unit's designation, as it now is, into the units attached to it, among `hosts`. One that is cleared to be
     /// typed again leaves the last there was.
     fn carry(&self) {
         let hosts = self.hosts.borrow();
@@ -980,6 +1060,25 @@ impl Page {
         }
     }
 
+    /// Ends the attachment of each unit that is attached to one of the units `gone`, which are about to be deleted, and says
+    /// which these are. `hosts` are the units that each unit is attached to.
+    fn part(&self, hosts: &[Option<usize>], gone: &Range<usize>) {
+        let look = self.settings();
+        let (mut names, mut to) = (vec![], vec![]);
+        for (i, unit) in self.units.borrow_mut().iter_mut().enumerate().filter(|(i, _)| !gone.contains(i)) {
+            if let Some(host) = hosts[i].filter(|host| gone.contains(host)) {
+                names.push(symbol::who(&reader(&unit.1, &look)));
+                unit.1 = attached(&unit.1, "");
+                if !to.contains(&host) {
+                    to.push(host);
+                }
+            }
+        }
+        if !names.is_empty() {
+            self.say(&parted(&names, to.len()));
+        }
+    }
+
     /// The chart settings as `reader` takes them.
     fn settings(&self) -> Vec<(String, String)> {
         symbol::fields(&query(&self.look))
@@ -988,6 +1087,8 @@ impl Page {
     /// Draws the chart in its view, and offers its units and its colours in the fields that take one.
     fn chart(&self) {
         self.win.clear_timeout_with_handle(self.waiting.replace(0));
+        // the keyboard's place in a chart, or in the list of issues, goes with the elements drawn before
+        let focus = self.doc.active_element().and_then(|e| e.closest("#tree, #tree-2, #checks").ok()?);
         let units = self.units.borrow();
         let look = self.settings();
         let gets: Vec<_> = units.iter().map(|u| reader(&u.1, &look)).collect();
@@ -1018,12 +1119,21 @@ impl Page {
         let problems: String = problems.iter().map(|p| format!("<li>{}{}</li>", symbol::esc(&p.0), p.1.map(button).unwrap_or_default())).collect();
         self.doc.get_element_by_id("checks").unwrap().set_inner_html(&if problems.is_empty() { String::new() } else { format!("{heading}<ul>{problems}</ul>") });
         self.able();
+        if let Some(was) = focus {
+            let panes = self.panes.borrow();
+            let tree = &panes.iter().find(|pane| pane.tree == was).unwrap_or(&panes[0]).tree;
+            if let Ok(Some(unit)) = tree.query_selector("input:checked, [data-holds] input") {
+                let still = FocusOptions::new();
+                still.set_prevent_scroll(true);
+                let _ = unit.unchecked_into::<HtmlElement>().focus_with_options(&still);
+            }
+        }
     }
 
     /// Lays out the symbols of one of the chart's views, the places given being those of the units each stands for in
     /// the chart as it is kept, with a target over each to pick the first of them by, and marks those that stand for a
-    /// unit that is `flagged`. The downloads follow a moment after the last change: a large chart's files are too much
-    /// to write afresh at every keystroke.
+    /// unit that is `flagged`. The downloads are written only when asked for: a large chart's files are too much to write
+    /// afresh at every change.
     fn lay(&self, list: &[symbol::Unit], places: &[Vec<usize>], flagged: &[usize]) {
         let (svg, [w, h], boxes) = symbol::chart(list);
         let mut panes = self.panes.borrow_mut();
@@ -1151,10 +1261,7 @@ impl Page {
                 }
             }
         }
-        self.pick(moved[0]);
-        self.draw();
-        self.show(None);
-        self.later();
+        self.changed(moved[0]);
     }
 
     /// The picked unit, or the unit a picked individual is in: what is added goes under it.
@@ -1168,14 +1275,24 @@ impl Page {
         if ["add", "individual"].contains(&what) { (self.unit(), "add") } else { (self.at.get(), what) }
     }
 
-    /// Where Move left and Move right take the picked unit, if they can.
-    fn beside(&self, what: &str) -> Option<Spot> {
+    /// What Move left and Move right move, and where to, if they can: the units of the picked unit's symbol, past those of
+    /// the symbol beside it, as if it were dragged there. An individual, or a unit whose symbol is not on the administrative
+    /// chart, goes past the next one of the chart as it is kept.
+    fn beside(&self, what: &str) -> Option<Vec<(usize, Spot)>> {
         let to = match what {
             "left" => Spot::Before,
             "right" => Spot::After,
             _ => return None,
         };
-        read(&self.units.borrow(), |list| symbol::neighbour(list, self.at.get(), what == "left")).map(to)
+        let (at, left, units, panes) = (self.at.get(), what == "left", self.units.borrow(), self.panes.borrow());
+        if let Some(symbols) = panes.iter().find(|pane| !pane.deployed).map(|pane| &pane.symbols) {
+            if let Some(i) = symbols.iter().position(|(_, symbol)| !symbol.individual && symbol.units.contains(&at)) {
+                let beside = symbol::neighbour(symbols, i, left, |j| symbols[j].1.individual)?;
+                return Some(symbol::spots(&units, &symbols[i].1.units, &symbols[beside].1.units, what));
+            }
+        }
+        let beside = read(&units, |list| symbol::neighbour(list, at, left, |j| symbol::embedded(list, j)));
+        beside.map(|beside| vec![(at, to(beside))])
     }
 
     /// Whether one of the chart's buttons would do nothing for the picked unit: found by trying it on
@@ -1220,8 +1337,8 @@ impl Page {
         Reflect::set(&parent, &"disabled".into(), &(own.len() == units.len()).into()).unwrap();
     }
 
-    /// Moves units, each with all under it, to their spots, and picks the first. Every unit stays attached to the unit it
-    /// was attached to, and none is moved where that can't be: see `symbol::reassign`.
+    /// Moves units, each with all under it, to their spots. The picked unit stays picked, and every unit stays attached to
+    /// the unit it was attached to: none is moved where that can't be, see `symbol::reassign`.
     fn assign(&self, moved: &[(usize, Spot)]) {
         let order = read(&self.units.borrow(), |list| symbol::reassign(list, moved));
         let order = match order {
@@ -1232,14 +1349,11 @@ impl Page {
                 return self.say(&why);
             }
         };
-        let at = order.iter().position(|o| o.1 == moved[0].0).unwrap();
+        let at = order.iter().position(|o| o.1 == self.at.get()).unwrap();
         let fields = |i: usize| self.units.borrow()[i].1.clone();
         let units = order.into_iter().map(|(depth, i, to)| (depth, if to.is_empty() { fields(i) } else { attached(&fields(i), &to) })).collect();
         *self.units.borrow_mut() = units;
-        self.pick(at);
-        self.draw();
-        self.show(None);
-        self.later();
+        self.changed(at);
     }
 
     /// Dresses the picked unit in a look, as a unit's fields hold it, and draws it so. The form is set by
@@ -1411,7 +1525,10 @@ impl Page {
         let Some(region) = self.doc.get_element_by_id("message") else { return };
         let had = region.text_content().unwrap_or_default();
         self.raise();
-        region.set_text_content(Some(&if had.is_empty() { text.into() } else { format!("{had} {text}") }));
+        // a drag clears no message, so the save after it may find the same one still there
+        if !had.ends_with(text) {
+            region.set_text_content(Some(&if had.is_empty() { text.into() } else { format!("{had} {text}") }));
+        }
     }
 
     /// Clears the message. The region stays open and empty, so a screen reader hears the next one.
@@ -1520,7 +1637,7 @@ impl Page {
         let marks = self.marks.borrow();
         if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
             let list: Array = marks.iter().map(|m| JsValue::from(m.as_str())).collect();
-            if storage.set_item(MARKS, &JSON::stringify(&list).map(String::from).unwrap_or_default()).is_err() {
+            if JSON::stringify(&list).and_then(|text| storage.set_item(MARKS, &String::from(text))).is_err() {
                 self.say("Browser storage is full. Your saved drawings will be lost when this page closes.");
             }
         }
@@ -1556,6 +1673,14 @@ impl Page {
         })
     }
 
+    /// A chart's link as the address holds it, its pictures put away and the rest packed, or none where the
+    /// link is too long to open again.
+    fn packed(&self, link: &str) -> Option<String> {
+        let link = self.stow(link);
+        let packed = symbol::pack(&link);
+        (link.len() <= symbol::MAX_UNPACKED && packed.len() <= LONGEST).then(|| format!("#{packed}"))
+    }
+
     /// Points a download link at a JSON file.
     fn offer(&self, id: &str, file: &JsValue, name: &str) {
         let link = self.doc.get_element_by_id(id).unwrap();
@@ -1563,7 +1688,7 @@ impl Page {
         link.set_attribute("download", &format!("{name}.json")).unwrap();
     }
 
-    /// Points Save unit JSON at the picked unit and all under it, a chart's file of its own.
+    /// Points Save unit as file at the picked unit and all under it, a chart's file of its own.
     fn offer_unit(&self) {
         let (units, at) = (self.units.borrow(), self.at.get());
         let name = symbol::slug(&symbol::describe(&reader(&units[at].1, &self.settings())));
@@ -1603,9 +1728,12 @@ impl Page {
         if units.is_empty() {
             return Err("This isn't a chart file. It has no \"unit\" object.".into());
         }
+        if units.len() > symbol::MAX_UNITS {
+            return Err(format!("This chart has more than {0} units. A chart can hold {0}.", symbol::MAX_UNITS));
+        }
         let mode = if get("mode") == "40k" { "mode=40k&" } else { "" };
         // the page opens a file through its link, and the link holds no picture: they are put away first
-        Ok(format!("#{}", symbol::pack(&self.stow(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units))))))
+        self.packed(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units))).ok_or_else(|| TOO_LARGE.into())
     }
 
     /// Opens a chart saved as JSON in place of this one: the page goes to the link of the chart and draws
@@ -1618,10 +1746,13 @@ impl Page {
                 return;
             }
         };
-        // a change still waiting to be written to the address would write over the chart opened
-        self.win.clear_timeout_with_handle(self.timer.get());
         if self.win.history().unwrap().push_state_with_url(&JsValue::NULL, "", Some(&url)).is_ok() {
+            // a change still waiting to be written to the address would write over the chart opened
+            self.win.clear_timeout_with_handle(self.timer.get());
             let _ = self.win.location().reload();
+        } else {
+            // Firefox takes an address of 1 MB at most
+            self.say(TOO_LARGE);
         }
     }
 
@@ -1649,7 +1780,9 @@ impl Page {
             if new.len() <= room {
                 return Ok(new);
             }
-            Err(format!("A chart can hold {} units. There's room for {room} more, and this would add {}.", symbol::MAX_UNITS, new.len()))
+            let most = symbol::MAX_UNITS;
+            let adds = if new.len() > most { format!("more than {most}") } else { new.len().to_string() };
+            Err(format!("A chart can hold {most} units. There's room for {room} more, and this would add {adds}."))
         });
         let new = match new {
             Ok(new) => new,
@@ -1658,7 +1791,7 @@ impl Page {
                 return;
             }
         };
-        let (at, more) = (self.unit(), new.len());
+        let (at, more, hosts) = (self.unit(), new.len(), read(&self.units.borrow(), symbol::hosts));
         let stop = branch(&self.units.borrow(), at);
         {
             // the unit they join is collapsed no more, so that they are drawn
@@ -1666,6 +1799,8 @@ impl Page {
             units[at].1 = without(&units[at].1, &["collapsed"]);
             units.splice(stop..stop, new);
         }
+        *self.hosts.borrow_mut() = symbol::shift(&hosts, stop..stop, more);
+        self.carry();
         for i in (stop..stop + more).rev() {
             self.pick(i);
         }
@@ -1680,7 +1815,7 @@ impl Page {
         self.add(parse(text, "a unit").and_then(|file| self.units_of(&file, depth)));
     }
 
-    /// Keeps the units of a file: one that Save kept units wrote, or one unit's file. What is kept
+    /// Keeps the units of a file: one that Export library wrote, or one unit's file. What is kept
     /// already is not kept twice.
     fn take(&self, text: &str) {
         let file = match parse(text, "a unit") {
@@ -1697,7 +1832,8 @@ impl Page {
         for file in files.iter() {
             let unit = Reflect::get(&file, &"unit".into()).unwrap_or_default();
             let text = pretty(&file);
-            if !unit.is_object() || Array::is_array(&unit) || have.contains(&text) {
+            // a unit nested too deeply to be written back as text could not be saved with the rest
+            if text.is_empty() || !unit.is_object() || Array::is_array(&unit) || have.contains(&text) {
                 continue;
             }
             // a unit of the other mode would be kept out of sight, where it could not be forgotten
@@ -1721,7 +1857,7 @@ impl Page {
             why.push(format!("Some units in this file belong to {there} ({other}). Switch modes to import them."));
         }
         if over > 0 {
-            why.push(format!("Some units in this file weren't added ({over}). The library is full ({KEEPS} units)."));
+            why.push(format!("Some units in this file weren't added ({over}). The library is full. It holds {KEEPS} units, Fantasy and Warhammer 40,000 together."));
         }
         if !taken && why.is_empty() {
             why.push("This file has no new units for the library.".into());
@@ -1736,9 +1872,14 @@ impl Page {
     fn shelve(&self, store: bool) {
         let kept = self.kept.borrow();
         if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
-            // a browser without room for them keeps them only while the page is open, which is worth knowing
-            if storage.set_item(KEPT, &JSON::stringify(&kept).map(String::from).unwrap_or_default()).is_err() {
-                self.say("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
+            match JSON::stringify(&kept).map(String::from) {
+                // a browser without room for them keeps them only while the page is open, which is worth knowing
+                Ok(text) if storage.set_item(KEPT, &text).is_err() => {
+                    self.say("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
+                }
+                Ok(_) => {}
+                // units that cannot be written as text leave what the browser holds as it is
+                Err(_) => self.say("The library could not be saved. A unit in it is nested too deeply."),
             }
         }
         let look = self.settings();
@@ -1770,33 +1911,27 @@ impl Page {
         format!("{}&{}", query(&self.look), symbol::to_link(&self.units.borrow()))
     }
 
-    /// Notes the chart as it stands, for Undo to come back to, unless that is how it stood last. A change
-    /// made after an undo leaves nothing to redo.
+    /// Notes the chart as it stands, for Undo to come back to: see `note`.
     fn record(&self, link: &str) {
-        let mut past = self.past.borrow_mut();
-        let (links, at) = &mut *past;
-        if links.get(*at).map(String::as_str) != Some(link) {
-            links.truncate(*at + 1);
-            links.push(link.into());
-            if links.len() > UNDOS + 1 {
-                links.remove(0);
-            }
-            *at = links.len() - 1;
-        }
+        note(&mut self.past.borrow_mut(), link, self.at.get());
     }
 
     /// Undo, or Redo: brings the chart back as it stood before its last change, or after it.
     fn walk(&self, back: bool) {
         // a change still waiting to be noted is noted first, so that it is the one taken back
         self.win.clear_timeout_with_handle(self.timer.get());
-        self.save();
+        self.record(&self.now());
         let link = {
             let mut past = self.past.borrow_mut();
             let (links, at) = &mut *past;
-            let Some(to) = (if back { at.checked_sub(1) } else { Some(*at + 1).filter(|&to| to < links.len()) }) else { return };
-            *at = to;
-            links[to].clone()
+            let to = if back { at.checked_sub(1) } else { Some(*at + 1).filter(|&to| to < links.len()) };
+            to.map(|to| {
+                *at = to;
+                links[to].clone()
+            })
         };
+        // the address is written once, for the chart as it then stands
+        let Some((link, at)) = link else { return self.save() };
         // as a link opens: the head is the look's fields and the first unit's
         let mut units = symbol::from_link(&link);
         // the limits on the chart's size share the look's form but belong to the screen, and stay as they are
@@ -1812,7 +1947,7 @@ impl Page {
             }
             units[0].1 = own.to_string().into();
         }
-        let at = self.at.get().min(units.len() - 1);
+        let at = at.min(units.len() - 1);
         *self.units.borrow_mut() = units;
         self.pick(at);
         self.draw();
@@ -1885,12 +2020,13 @@ impl Page {
         self.able();
     }
 
-    /// Writes the chart's link to the address bar, and points the chart's downloads at it. The address
-    /// holds no picture, only its reference: the picture is kept in the browser.
+    /// Writes the chart's link to the address bar. The address holds no picture, only its reference: the
+    /// picture is kept in the browser.
     fn address(&self, link: &str) {
-        let url = format!("#{}", symbol::pack(&self.stow(link)));
-        let _ = self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
-        self.keep();
+        let url = self.packed(link);
+        if url.is_none_or(|url| self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url)).is_err()) {
+            self.say("This chart is too large for a link. Use Save chart to keep it.");
+        }
     }
 }
 
@@ -1909,5 +2045,51 @@ mod tests {
             assert_eq!(drawn(d), None, "{d}");
         }
         assert_eq!(drawn(&"M0,0 ".repeat(own::MAX_SUBPATHS + 1).trim_end().to_string()), None, "more shapes than a mark holds");
+    }
+
+    /// Undo goes back over the last fifty changes, each with the unit that was picked, and a change after an undo ends what
+    /// there was to redo.
+    #[test]
+    fn a_change_is_noted_for_undo() {
+        let mut past = (vec![], 0);
+        for (link, picked) in [("a", 1), ("b", 2), ("b", 7), ("c", 3)] {
+            note(&mut past, link, picked);
+        }
+        let entry = |link: &str, picked: usize| (link.to_string(), picked);
+        assert_eq!(past, (vec![entry("a", 1), entry("b", 2), entry("c", 3)], 2), "a chart that has not changed is noted once");
+        past.1 = 1;
+        assert_eq!(past.0[past.1], entry("b", 2));
+        note(&mut past, "d", 4);
+        assert_eq!(past, (vec![entry("a", 1), entry("b", 2), entry("d", 4)], 2));
+        for i in 0..60 {
+            note(&mut past, &i.to_string(), i);
+        }
+        assert_eq!((past.0.len(), past.1, &past.0[0], &past.0[50]), (51, 50, &entry("9", 9), &entry("59", 59)));
+    }
+
+    /// The units whose attachment ended are named, three at the most.
+    #[test]
+    fn a_message_names_the_units_no_longer_attached() {
+        let said = |n: usize, hosts: usize| parted(&["A", "B", "C", "D", "E"][..n].iter().map(|s| s.to_string()).collect::<Vec<_>>(), hosts);
+        assert_eq!(said(1, 1), "A is no longer attached: the unit it was attached to was deleted.");
+        assert_eq!(said(2, 1), "A and B are no longer attached: the unit they were attached to was deleted.");
+        assert_eq!(said(3, 2), "A, B and C are no longer attached: the units they were attached to were deleted.");
+        assert_eq!(said(5, 1), "A, B, C and 2 more are no longer attached: the unit they were attached to was deleted.");
+    }
+
+    /// A unit that is added is a copy of the selected one but for what belongs to that one alone. A new subordinate that stood
+    /// for three units, as its parent unit does, would count nine times in the totals above it.
+    #[test]
+    fn a_new_unit_takes_over_what_it_should() {
+        let unit = "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=embedded&attachedto=B&layout=column&stacksubs=1&collapsed=1&stack=3&override=1";
+        assert_eq!(fresh(unit, "add"), "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=");
+        assert_eq!(fresh(unit, "sibling"), unit.replace("&override=1", ""));
+        assert_eq!(fresh(unit, "twin"), unit);
+        let hero = fresh(unit, "individual");
+        let has = |field: &str| hero.split('&').any(|f| f == field);
+        assert!(["folk=guard", "standing=foe", "icon=hero", "relation=embedded", "labels=1", "fill=custom", "colour=%23a9b98a"].iter().all(|f| has(f)), "{hero}");
+        assert!(["name=", "count=", "attachedto=", "layout=", "stacksubs=", "collapsed=", "stack=", "override="].iter().all(|f| !hero.contains(f)), "{hero}");
+        // a field is left out by its whole name
+        assert_eq!(without("name=A&stack=3&stacksubs=1&override=1", &["stack", "override"]), "name=A&stacksubs=1");
     }
 }
