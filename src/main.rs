@@ -54,6 +54,12 @@ const KEEPS: u32 = 100;
 /// How many changes Undo can take back: the states it keeps are these and the chart as it stands.
 const UNDOS: usize = 50;
 
+/// The longest packed link the page writes: past 2 MB of address, Chrome opens a blank page in its place.
+const LONGEST: usize = 2_000_000;
+
+/// What the page says of a chart file whose link it, or the browser, would not open.
+const TOO_LARGE: &str = "This chart file is too large to open.";
+
 /// What a unit of a chart saved as JSON lists the units under it as.
 const UNDER: &str = "subordinates";
 
@@ -1411,7 +1417,10 @@ impl Page {
         let Some(region) = self.doc.get_element_by_id("message") else { return };
         let had = region.text_content().unwrap_or_default();
         self.raise();
-        region.set_text_content(Some(&if had.is_empty() { text.into() } else { format!("{had} {text}") }));
+        // a drag clears no message, so the save after it may find the same one still there
+        if !had.ends_with(text) {
+            region.set_text_content(Some(&if had.is_empty() { text.into() } else { format!("{had} {text}") }));
+        }
     }
 
     /// Clears the message. The region stays open and empty, so a screen reader hears the next one.
@@ -1556,6 +1565,14 @@ impl Page {
         })
     }
 
+    /// A chart's link as the address holds it, its pictures put away and the rest packed, or none where the
+    /// link is too long to open again.
+    fn packed(&self, link: &str) -> Option<String> {
+        let link = self.stow(link);
+        let packed = symbol::pack(&link);
+        (link.len() <= symbol::MAX_UNPACKED && packed.len() <= LONGEST).then(|| format!("#{packed}"))
+    }
+
     /// Points a download link at a JSON file.
     fn offer(&self, id: &str, file: &JsValue, name: &str) {
         let link = self.doc.get_element_by_id(id).unwrap();
@@ -1605,7 +1622,7 @@ impl Page {
         }
         let mode = if get("mode") == "40k" { "mode=40k&" } else { "" };
         // the page opens a file through its link, and the link holds no picture: they are put away first
-        Ok(format!("#{}", symbol::pack(&self.stow(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units))))))
+        self.packed(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units))).ok_or_else(|| TOO_LARGE.into())
     }
 
     /// Opens a chart saved as JSON in place of this one: the page goes to the link of the chart and draws
@@ -1622,6 +1639,9 @@ impl Page {
         self.win.clear_timeout_with_handle(self.timer.get());
         if self.win.history().unwrap().push_state_with_url(&JsValue::NULL, "", Some(&url)).is_ok() {
             let _ = self.win.location().reload();
+        } else {
+            // Firefox takes an address of 1 MB at most
+            self.say(TOO_LARGE);
         }
     }
 
@@ -1795,14 +1815,18 @@ impl Page {
     fn walk(&self, back: bool) {
         // a change still waiting to be noted is noted first, so that it is the one taken back
         self.win.clear_timeout_with_handle(self.timer.get());
-        self.save();
+        self.record(&self.now());
         let link = {
             let mut past = self.past.borrow_mut();
             let (links, at) = &mut *past;
-            let Some(to) = (if back { at.checked_sub(1) } else { Some(*at + 1).filter(|&to| to < links.len()) }) else { return };
-            *at = to;
-            links[to].clone()
+            let to = if back { at.checked_sub(1) } else { Some(*at + 1).filter(|&to| to < links.len()) };
+            to.map(|to| {
+                *at = to;
+                links[to].clone()
+            })
         };
+        // the address is written once, for the chart as it then stands
+        let Some(link) = link else { return self.save() };
         // as a link opens: the head is the look's fields and the first unit's
         let mut units = symbol::from_link(&link);
         // the limits on the chart's size share the look's form but belong to the screen, and stay as they are
@@ -1894,8 +1918,10 @@ impl Page {
     /// Writes the chart's link to the address bar, and points the chart's downloads at it. The address
     /// holds no picture, only its reference: the picture is kept in the browser.
     fn address(&self, link: &str) {
-        let url = format!("#{}", symbol::pack(&self.stow(link)));
-        let _ = self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url));
+        let url = self.packed(link);
+        if url.is_none_or(|url| self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url)).is_err()) {
+            self.say("This chart is too large for a link. Use Save chart to keep it.");
+        }
         self.keep();
     }
 }
