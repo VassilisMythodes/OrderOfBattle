@@ -119,7 +119,11 @@
       </div>
     </details>
   </form>
-  <div class="sheet"><div id="tree" role="radiogroup" aria-label="Unit to edit"></div></div>
+  <!-- the second sheet shows the deployment chart beside the administrative one, where View asks for both -->
+  <div id="sheets">
+    <div class="sheet"><div id="tree" class="tree" role="radiogroup" aria-label="Unit to edit"></div></div>
+    <div class="sheet"><div id="tree-2" class="tree" role="radiogroup" aria-label="Unit to edit on the deployment chart"></div></div>
+  </div>
   <div id="ghost" aria-hidden="true"></div>
   <div id="checks"></div>
   <!-- status and error messages, shown above every panel until the next click or edit; filled by the script -->
@@ -155,7 +159,7 @@
   <h3>Individuals</h3>
   <ul>
     <li>Add individual adds a named individual to the selected unit, such as <span data-g="a heroic sergeant to a platoon">a Thane to a regiment</span>. Enter the name as the Designation.</li>
-    <li>An individual is drawn as a small symbol next to the unit's symbol. An individual's strength and equipment aren't added to the unit's totals.</li>
+    <li>An individual is drawn as a small symbol next to the unit's symbol, connected to it by a dashed line. An individual's strength and equipment aren't added to the unit's totals.</li>
     <li>To move an individual, drag it onto another unit.</li>
     <li>To turn a unit into an individual, set its Command relationship to Embedded individual. It needs a parent unit and can't have subordinates.</li>
   </ul>
@@ -180,6 +184,7 @@
     <li>A unit is assigned to its parent unit, the unit above it on the administrative chart.</li>
     <li>To attach it to another unit on the chart, enter that unit's designation in Attached to. For example, attach <span data-g="the 3rd Mortar Platoon to the 2nd Infantry Company">the 1st Catapult Crew to the Ironguard</span>.</li>
     <li>View, above the chart, switches between two charts. The administrative chart draws every unit under the unit it is assigned to. The deployment chart draws attached units under the unit they are attached to.</li>
+    <li>View can also show both charts side by side. A unit you select on one chart is highlighted on the other. Drop a unit on the administrative chart to change its parent unit, or on the deployment chart to attach it, whichever chart you drag it from.</li>
     <li>On the deployment chart, drag a unit onto another unit to attach it. To end the attachment, drag it onto its parent unit.</li>
     <li>On the deployment chart, an attached unit shows the unit it is assigned to as its Higher formation, unless you entered one. It counts towards the strength and equipment of the unit it is attached to.</li>
     <li>If two units have the same designation, add the parent unit's designation, such as "1st Platoon, B Company". If that isn't enough, add the units above it as well, such as "1st Platoon, B Company, 2nd Battalion".</li>
@@ -192,7 +197,8 @@
     <li>The total is the headquarters element plus the subordinate units. Attached units are counted. Units in support, detached units and units of a different affiliation are not.</li>
     <li>Strength is drawn as a number followed by PERS, such as <span data-g="531 PERS">1,250 PERS</span>.</li>
     <li>Equipment entered with a quantity, such as "<span data-g="3 Leman Russ">3 war engines</span>", is totalled the same way.</li>
-    <li>A figure you entered that doesn't match the total is listed under the chart.</li>
+    <li>To draw several identical units as one symbol, set Identical units to 2, 3 or 4. Enter the strength, equipment and headquarters element of one unit. The chart multiplies them: 3 units of 100 are drawn as 300 PERS and count as 300 in the totals above them.</li>
+    <li>A strength or a quantity of equipment that doesn't match the calculated total is marked "Check total" on the chart and listed under it. Correct it, or select Override to keep the figures you entered for that unit. The totals above the unit then use them.</li>
     <li>Units of the same type and equipment with different modifiers are listed too.</li>
     <li>Colours with too little contrast to read are listed too.</li>
   </ul>
@@ -279,7 +285,7 @@
       <label>Icon text <input type="text" name="inscription" maxlength="8" placeholder="e.g. IRON" data-g="e.g. HQ" aria-describedby="hint-inscription"> <small class="hint" id="hint-inscription" aria-hidden="true">Up to 8 characters, shown instead of the icon.</small></label>
       <label>Identical units
         <select name="stack" aria-describedby="hint-stack"><option>1</option><option>2</option><option>3</option><option>4</option></select>
-        <small class="hint" id="hint-stack" aria-hidden="true">2 to 4 are drawn as stacked frames.</small>
+        <small class="hint" id="hint-stack" aria-hidden="true">2 to 4 are drawn as stacked frames. Enter the strength and equipment of one unit. The chart multiplies them.</small>
       </label>
       <label>Status <select name="status"></select></label>
 
@@ -317,6 +323,11 @@
       <label>Date-time group <input type="text" name="sighted" maxlength="48" placeholder="e.g. 0600"></label>
       <label>Strength (personnel) <input type="text" name="count" maxlength="12" inputmode="numeric" placeholder="e.g. 250" data-g="e.g. 3,000" aria-describedby="hint-count"> <small class="hint" id="hint-count" aria-hidden="true">Leave blank on a formation to total its subordinate units.</small></label>
       <label>Direction of movement (°) <input type="number" name="direction" min="0" max="359" step="5" placeholder="0 = north"></label>
+      <!-- what this unit states that does not match its total; filled by the script, and seen only while there is something to override -->
+      <div class="wide override">
+        <div id="mismatch"></div>
+        <div class="checks"><label><input type="checkbox" name="override" value="1" aria-describedby="mismatch"> Override (keep these figures)</label></div>
+      </div>
       <div class="wide checks">
         <label><input type="checkbox" name="labels" value="1" checked> Show labels</label>
       </div>

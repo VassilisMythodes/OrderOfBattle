@@ -21,7 +21,7 @@
           { "folk": "dwarf", "icon": "longbeards", "mod1": "greatweapons", "mod2": "veteran", "size": "company", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
             "name": "Longbeards", "commander": "Magnir Yorrisson", "wargear": "Great axes", "count": "160" },
           { "folk": "dwarf", "icon": "clanwarriors", "mod1": "shields", "size": "regiment", "stack": 3, "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
-            "name": "Clan Warriors", "commander": "Thane Storri Ketilsson", "wargear": "Axes, shields", "count": "600" },
+            "name": "Clan Warriors", "commander": "Thane Storri Ketilsson", "wargear": "Axes, shields", "count": "200" },
           { "folk": "dwarf", "icon": "handguns", "mod1": "blackpowder", "size": "company", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
             "name": "Thunderers", "commander": "Bodri Garilsson", "wargear": "Handguns", "count": "120" },
           { "folk": "dwarf", "icon": "anvilofdoom", "mod1": "runic", "size": "band", "fill": "custom", "colour": "#6b93bf", "colourname": "Karaz-a-Karak",
@@ -39,7 +39,7 @@
                 "name": "Skag Borrisson", "notes": "Dragon Slayer" }
             ] },
           { "folk": "dwarf", "icon": "clanwarriors", "mod1": "shields", "size": "regiment", "stack": 2, "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
-            "name": "Clan Warriors", "commander": "Thane Garil Hakonsson", "wargear": "Axes, shields", "count": "400" },
+            "name": "Clan Warriors", "commander": "Thane Garil Hakonsson", "wargear": "Axes, shields", "count": "200" },
           { "folk": "dwarf", "icon": "crossbows", "mod1": "crossbow", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",
             "name": "Quarrellers", "commander": "Mundri Thorisson", "wargear": "Crossbows", "count": "140" },
           { "folk": "dwarf", "icon": "irondrakes", "mod1": "drakefire", "size": "company", "fill": "custom", "colour": "#efa95f", "colourname": "Karak Kadrin",

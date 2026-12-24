@@ -255,7 +255,7 @@ mod tests {
                     wide.push(format!("{name} is {w:.0} wide"));
                 }
                 // every formation's figures add up, and units alike wear alike
-                wrong.extend(checks(list).into_iter().map(|c| format!("{name}: {c}")));
+                wrong.extend(checks(list).into_iter().map(|c| format!("{name}: {}", c.0)));
             };
             open(mode, name, text, |list| {
                 arrange(list, &mut look);
@@ -307,7 +307,7 @@ mod tests {
         let sheet = html.find("class=\"sheet").expect("no .sheet");
         let tree = html.find(" id=\"tree\"").expect("no #tree");
         assert!(sheet < tree && !html[sheet..tree].contains("</"), "#tree is not inside .sheet");
-        for id in ["tree", "ghost", "preview", "checks", "examples", "colours", "units", "kept-units", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
+        for id in ["sheets", "tree", "tree-2", "ghost", "preview", "checks", "hint-count", "mismatch", "examples", "colours", "units", "kept-units", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
             tag(id);
         }
         // the page's messages: read out as they come, and shown over every panel, which a manual popover alone is
@@ -350,7 +350,7 @@ mod tests {
     fn examples_gallery() {
         std::fs::create_dir_all("target/examples").unwrap();
         for (mode, name, text) in PRESETS {
-            let svg = open(mode, name, text, |list| dress(&chart(list).0, list[0].1));
+            let svg = open(mode, name, text, |list| arrange(list, |list, _| dress(&chart(list).0, list[0].1)));
             std::fs::write(format!("target/examples/{}.svg", slug(name)), svg).unwrap();
         }
     }
