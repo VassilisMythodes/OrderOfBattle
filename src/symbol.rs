@@ -186,7 +186,7 @@ pub struct Kit {
     frames: &'static [Frame],
     icons: &'static [Art],
     /// The headings the page sorts the icons under: see `art::ICON_GROUPS`.
-    icon_groups: &'static [(&'static str, &'static str)],
+    icon_groups: &'static [(&'static str, &'static str, &'static str, &'static str)],
     mod1: &'static [Art],
     mod2: &'static [Art],
     /// The kinds of honours, drawn in a row over the size marks.
@@ -212,7 +212,7 @@ const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, icon_groups: ICON_GROUP
 const GRIM: Kit = Kit {
     frames: imperial::SERVICES,
     icons: imperial::ICONS,
-    icon_groups: &[],
+    icon_groups: imperial::ICON_GROUPS,
     mod1: imperial::MOD1,
     mod2: imperial::MOD2,
     pips: imperial::PIPS,
@@ -225,7 +225,7 @@ const GRIM: Kit = Kit {
     lettering: "imperial",
 };
 
-/// The tables of a mode: "40k" is the Imperial Guard, anything else the fantasy folk.
+/// The tables of a mode: "40k" is Warhammer 40,000, anything else the fantasy folk.
 fn kit(mode: &str) -> &'static Kit {
     if mode == "40k" {
         &GRIM
@@ -329,14 +329,40 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
     all
 }
 
-/// The headings a picker of a mode sorts its choices under, each as (the first choice under it, heading):
-/// only the fantasy folk's unit types have them.
-pub fn groups(mode: &str, name: &str) -> &'static [(&'static str, &'static str)] {
+/// The headings a picker of a mode sorts its choices under, as `art::ICON_GROUPS` has them: only the unit types have any.
+pub fn groups(mode: &str, name: &str) -> &'static [(&'static str, &'static str, &'static str, &'static str)] {
     if name == "icon" {
         kit(mode).icon_groups
     } else {
         &[]
     }
+}
+
+/// `t` in small letters without accents or apostrophes, with a space before each word: "T'au Empire" is " tau empire".
+fn plain(t: &str) -> String {
+    let words = t.split_whitespace().flat_map(|w| std::iter::once(' ').chain(letters(w, false)));
+    words.filter(|c| *c != '\'').map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect::<String>().to_lowercase()
+}
+
+/// Whether the page shows each unit type of a mode, in the table's order: those of `category`, or of all with none, that have
+/// every word to `find`, each somewhere in the name or at the start of a word of the headings.
+pub fn sift(mode: &str, category: &str, find: &str) -> Vec<bool> {
+    let (kit, find) = (kit(mode), plain(find));
+    let (mut listed, mut headings) = (false, String::new());
+    let shown = kit.icons.iter().map(|icon| {
+        if let Some(g) = kit.icon_groups.iter().find(|g| g.0 == icon.id) {
+            (listed, headings) = (category.is_empty() || g.2 == category, plain(&format!("{} {}", g.2, g.3)));
+        }
+        let name = plain(icon.label);
+        listed && find.split_whitespace().all(|w| name.contains(w) || headings.contains(&format!(" {w}")))
+    });
+    shown.collect()
+}
+
+/// What a unit's type is called, if it has one.
+pub fn kind(get: &dyn Fn(&str) -> String) -> Option<&'static str> {
+    let icon = get("icon");
+    kit(&get("mode")).icons.iter().find(|a| a.id == icon).map(|a| a.label)
 }
 
 /// Escapes text for use inside HTML or SVG markup, and drops the characters XML cannot carry at all:
@@ -379,19 +405,16 @@ pub fn picture(v: &str) -> Option<&str> {
 
 /// The symbol in words, e.g. "Dwarf, Infantry, II Regiment, Ironguard".
 pub fn describe(get: &dyn Fn(&str) -> String) -> String {
-    let all = choices(&get("mode"));
-    let picked = |key: &str| {
-        let v = get(key);
-        all.iter().find(|c| c.0 == key)?.1.iter().find(|o| o.0 == v).map(|o| o.1.to_string())
-    };
+    let (kit, folk) = (kit(&get("mode")), get("folk"));
+    let folk = kit.frames.iter().find(|f| f.id == folk).map(|f| f.label.to_string());
     let written = |key: &str| named(get, key);
     // an echelon is called as the chart's setting calls it
     let size = get("size");
-    let echelon = kit(&get("mode")).sizes.iter().find(|s| s.0 == size).map(|s| sizename(get, s.0).unwrap_or_else(|| s.1.to_string()));
+    let echelon = kit.sizes.iter().find(|s| s.0 == size).map(|s| sizename(get, s.0).unwrap_or_else(|| s.1.to_string()));
     // an inscription is drawn in place of the icon, its own device too, and an echelon written out in place of
     // its marks, so each takes that place here too: a device by its name, or by none, since it is no icon
-    let icon = if emblem(get) { written("emblemname") } else { picked("icon") };
-    let parts = [picked("folk"), written("inscription").or(icon), written("sizetext").or(echelon), written("name")];
+    let icon = if emblem(get) { written("emblemname") } else { kind(get).map(str::to_string) };
+    let parts = [folk, written("inscription").or(icon), written("sizetext").or(echelon), written("name")];
     let parts: Vec<String> = parts.into_iter().flatten().collect();
     if parts.is_empty() { "Unit symbol".into() } else { parts.join(", ") }
 }
@@ -2147,7 +2170,10 @@ fn faint(get: &dyn Fn(&str) -> String) -> Vec<(&'static str, &'static str, f64)>
     // what its frame holds in ink, as `render` draws it: an inscription, else its own device unless that is a
     // picture, else its icon; and the marks above and below, or the text where no mark is
     let kit = kit(&get("mode"));
-    let has = |table: &[Art], key: &str| table.iter().any(|a| a.id == get(key));
+    let has = |table: &[Art], key: &str| {
+        let v = get(key);
+        table.iter().any(|a| a.id == v)
+    };
     let slot = |table: &[Art], key: &str, tag: &str| has(table, key) || !get(tag).trim().is_empty();
     let held = if !get("inscription").trim().is_empty() {
         true
@@ -3295,6 +3321,30 @@ mod tests {
         }
     }
 
+    /// The page shows the unit types of one category at a time, or of all, and of them those that a few words find.
+    #[test]
+    fn unit_types_are_sorted_and_found() {
+        for mode in ["", "40k"] {
+            let mut categories: Vec<&str> = groups(mode, "icon").iter().map(|g| g.2).collect();
+            categories.dedup();
+            // each unit type is in one category, and no category comes twice, which the page's list would show as two
+            let shown: Vec<usize> = categories.iter().map(|c| sift(mode, c, "").into_iter().filter(|s| *s).count()).collect();
+            assert_eq!(shown.iter().sum::<usize>(), kit(mode).icons.len(), "{shown:?}");
+            assert!(!shown.contains(&0));
+        }
+        let within = |mode, category, words| kit(mode).icons.iter().zip(sift(mode, category, words)).filter(|f| f.1).map(|f| f.0.label).collect::<Vec<_>>();
+        let found = |mode, words| within(mode, "", words);
+        assert_eq!(found("40k", "  RUSS leman "), ["Armour (Leman Russ)", "Leman Russ Battle Tank"]);
+        assert_eq!(found("40k", "kahl"), ["High K\u{e2}hl", "K\u{e2}hl"]);
+        assert_eq!([found("40k", "tau crisis"), found("40k", "t\u{2019}au crisis")], [found("40k", "T'au Crisis"), found("40k", "crisis")]);
+        // a heading finds all under it, by the start of its words: "ork" is in no "Field works"
+        assert!(found("40k", "nurgle").contains(&"Plaguebearers") && found("40k", "ork").contains(&"Boyz") && !found("40k", "ork").contains(&"Minefield"));
+        assert_eq!(found("", "no such thing"), [""; 0]);
+        assert_eq!(within("40k", "Common", "russ"), ["Armour (Leman Russ)"]);
+        // with nothing to find, all are shown
+        assert!(["", " ", "-"].iter().all(|words| found("", words).len() == ICONS.len()));
+    }
+
     #[test]
     fn every_choice_renders() {
         let frames = [FRAMES, imperial::SERVICES, imperial::APP6].into_iter().flatten().map(|f| f.d);
@@ -3313,6 +3363,12 @@ mod tests {
                 let at: Option<Vec<usize>> = groups(mode, name).iter().map(|g| items.iter().position(|o| o.0 == g.0)).collect();
                 assert!(at.as_ref().is_some_and(|a| a.is_empty() || (a[0] == 0 && a.windows(2).all(|w| w[0] < w[1]))), "{mode:?} {name}: {at:?}");
             }
+        }
+        // every unit type has an id of its own, as links and files name it by that
+        for kit in [&FANTASY, &GRIM] {
+            let mut ids: Vec<&str> = kit.icons.iter().map(|a| a.id).collect();
+            ids.sort();
+            assert!(ids.windows(2).all(|w| w[0] != w[1]), "{:?}", ids.windows(2).find(|w| w[0] == w[1]));
         }
         let busy = [("labels", "1"), ("name", "Ironguard"), ("throng", "3rd Throng"), ("count", "1,250"), ("command", "1"), ("warband", "1"), ("feint", "1"), ("direction", "135"), ("stack", "3"), ("pips", "3")];
         for mode in ["", "40k"] {
