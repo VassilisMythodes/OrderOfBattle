@@ -44,7 +44,7 @@ jobs:
         with:
           path: dist
 
-  # a job of its own: deploying in the job that uploads asked for the site before GitHub listed it,
+  # a separate job: deploying in the job that uploads asked for the site before GitHub listed it,
   # and failed on three pushes in five
   deploy:
     needs: build

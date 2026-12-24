@@ -3000,8 +3000,9 @@ pub fn unstow(link: &str, find: &dyn Fn(&str) -> Option<String>) -> String {
 /// were packed, which starts with a field, is read as it stands.
 const PACKED: &str = "chart=";
 
-/// The most a packed link may unpack to: far more than a chart of 500 units holds, and far short of
-/// what a link that unpacked without end would take of a browser's memory.
+/// The most a packed link may unpack to: far more than a chart of 500 units holds without its pictures,
+/// and far short of what a link that unpacked without end would take of a browser's memory. The page
+/// writes no link that is longer.
 pub const MAX_UNPACKED: usize = 1 << 22;
 
 /// URL-safe base64, which nothing between one browser and another changes in a link.

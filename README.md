@@ -51,7 +51,7 @@ It has two modes. The tabs at the top of the page switch between them, and each 
   The form shows the total on the administrative chart under the Strength field.
 - Equipment entered with a quantity, such as "3 Leman Russ", is totalled the same way.
 - A unit with no subordinates to count adds its strength and equipment to the totals above it. Its HQ
-  personnel and HQ equipment count only where the strength or the equipment is blank.
+  personnel count only if its strength is blank, and its HQ equipment only if its equipment is blank.
 - Identical units, in the form, draws one symbol with 2 to 4 stacked frames. Strength, equipment and
   the headquarters element are entered for one unit, and the chart multiplies them. A unit with a
   strength of 100 and 3 identical units is drawn with 300 PERS and counts as 300 in every total above
@@ -105,9 +105,8 @@ Under the chart, the page lists:
   needed, such as "1st Platoon, B Company, 2nd Battalion".
 - A unit stays attached to the same unit when units are renamed, moved, added or deleted. If the unit
   it is attached to is deleted, the attachment ends and a message says so.
-- Nothing is moved, and a message explains why, if the move would leave it unclear which of two units
-  with the same designation a unit is attached to, or would turn a unit that another is attached to
-  into an individual.
+- Nothing is moved, and a message explains why, if the move would attach a unit to a different unit
+  with the same designation, or would turn a unit that another is attached to into an individual.
 - If a unit's assigned formation isn't on the chart, set the command relationship to Attached and
   enter that formation as the higher formation. If the unit it is attached to isn't on the chart, set
   the command relationship to Detached.
@@ -126,7 +125,8 @@ Under the chart, the page lists:
   the symbol shows the number of units and their total. Any other label is shown only if it is the
   same for all of them. A unit with an individual in it is not stacked with others, and a collapsed
   formation is not stacked with a unit that has no subordinates.
-- Move left and Move right move a stack as one.
+- Move left and Move right move a stack as one, except while only the deployment chart is shown. Parent
+  unit moves only the first unit of a stack.
 - Collapse hides the subordinates of the selected unit. Levels shown, in the chart settings, sets how
   many levels of the whole chart are drawn. Individuals stay visible with their unit.
 - Stacked and hidden units stay in the chart's link and file, and count towards every total. A
