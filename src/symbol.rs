@@ -1899,6 +1899,7 @@ fn add(kit: &mut Vec<(String, String, u64)>, more: &[(String, String, u64)]) {
 
 /// Equipment in words again: "15 Leman Russ, 3 Vanquisher", ended with "and more" past `most` kinds, `MAX_KINDS` at the most.
 fn listed(kit: &[(String, String, u64)], most: usize) -> String {
+    let most = most.min(MAX_KINDS);
     let more = (kit.len() > most).then(|| "and more".to_string());
     kit.iter().take(most).map(|k| format!("{} {}", thousands(k.2), k.1)).chain(more).collect::<Vec<_>>().join(", ")
 }
@@ -2486,7 +2487,7 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
     let rows: Vec<usize> = (0..units.len()).filter(|&i| leads(units, i)).collect();
     if let Some(shallow) = rows.iter().map(|&i| units[i].0).min() {
         // the rows share a limit on kinds: 40 in each of 500 rows took a browser 16 seconds
-        let most = (2000 / rows.len()).clamp(1, MAX_KINDS);
+        let most = (2000 / rows.len()).max(1);
         let mut cells: Vec<[Vec<String>; 4]> = rows
             .iter()
             .map(|&i| {
@@ -3910,7 +3911,7 @@ mod tests {
         // a list names MAX_KINDS kinds at the most, and says that there were more
         let kinds = |n: usize| (0..n).map(|k| format!("1 k{k}")).collect::<Vec<_>>().join(",");
         assert!(!listed(&kit_of(&kinds(MAX_KINDS)), MAX_KINDS).contains("more"));
-        assert!([MAX_KINDS + 1, 1000].iter().all(|&n| listed(&kit_of(&kinds(n)), MAX_KINDS).ends_with("1 k39, and more")));
+        assert!([MAX_KINDS + 1, 1000].iter().all(|&n| listed(&kit_of(&kinds(n)), n).ends_with("1 k39, and more")));
         assert_eq!(thousands(1234567), "1,234,567");
         // the patterns of the relations never meet the look's own
         for own in ["solid", "dashed", "dotted", "chain", "double", "barbed"] {
