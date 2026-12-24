@@ -2716,10 +2716,11 @@ pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usi
 }
 
 /// The unit that unit `at` changes places with to move `left`, or else right: the nearest on that side under the
-/// same unit, and for an individual the nearest individual, as it has no place among the units.
-pub fn neighbour(units: &[Unit], at: usize, left: bool) -> Option<usize> {
+/// same unit, and for an individual the nearest individual, as it has no place among the units. The same goes for the
+/// symbols of a chart.
+pub fn neighbour<T>(units: &[(usize, T)], at: usize, left: bool, individual: impl Fn(usize) -> bool) -> Option<usize> {
     let depth = units[at].0;
-    let beside = |&j: &usize| units[j].0 == depth && embedded(units, j) == embedded(units, at);
+    let beside = |&j: &usize| units[j].0 == depth && individual(j) == individual(at);
     if left {
         (0..at).rev().take_while(|&j| units[j].0 >= depth).find(beside)
     } else {
@@ -3635,7 +3636,7 @@ mod tests {
         // a unit changes places only with one under the same unit, a top unit with another, and an individual with another
         let hero = "relation=embedded";
         let tree = [(0, ""), (1, ""), (2, ""), (1, hero), (1, ""), (1, hero), (2, ""), (1, hero), (0, ""), (0, hero)];
-        let beside = |left: bool| list("", &tree, |units| (0..units.len()).map(|i| neighbour(units, i, left)).collect::<Vec<_>>());
+        let beside = |left: bool| list("", &tree, |units| (0..units.len()).map(|i| neighbour(units, i, left, |j| embedded(units, j))).collect::<Vec<_>>());
         assert_eq!(beside(true), [None, None, None, None, Some(1), Some(4), None, Some(3), Some(0), Some(8)]);
         assert_eq!(beside(false), [Some(8), Some(4), None, Some(7), Some(5), None, None, None, Some(9), None]);
         // a unit is cut with all that is under it, leaving the unit above to edit; the last top unit stays
@@ -4149,6 +4150,30 @@ mod tests {
             let order = reorder(&units, &spots(&units, moved, to, side));
             assert_eq!(order.iter().map(|o| format!("{}{}", o.0, units[o.1].1)).collect::<Vec<_>>().join(" "), want, "{moved:?} {side} {to:?}");
         }
+    }
+
+    /// A stack goes past the whole of the symbol beside it, and a unit past a whole stack, each within its formation.
+    #[test]
+    fn a_stack_changes_places_as_one() {
+        let moved = |tree: &[(usize, &str)], at: usize, side: &str| {
+            let beside = |units: &[Unit]| {
+                arrange(units, |shown, places| {
+                    let mut symbols: Vec<(usize, Vec<usize>)> = shown.iter().zip(places).map(|(u, p)| (u.0, p[..u.1("alike").parse().unwrap_or(1)].to_vec())).collect();
+                    symbols.iter_mut().for_each(|s| s.1.sort());
+                    let i = symbols.iter().position(|s| s.1.contains(&at)).unwrap();
+                    let j = neighbour(&symbols, i, side == "left", |j| embedded(shown, j))?;
+                    Some(reassign(units, &spots(units, &symbols[i].1, &symbols[j].1, side)).unwrap())
+                })
+            };
+            list("", tree, beside).map(|order| order.iter().map(|o| tree[o.1].1.split('&').next().unwrap()[5..].to_string()).collect::<Vec<_>>().join(" "))
+        };
+        let regiment = [(0, "name=R&stacksubs=1"), (1, "name=1"), (1, "name=2"), (1, "name=3"), (1, "name=G&icon=cavalry")];
+        assert_eq!((moved(&regiment, 1, "right"), moved(&regiment, 1, "left")), (Some("R G 1 2 3".into()), None));
+        assert_eq!((moved(&regiment, 4, "left"), moved(&regiment, 4, "right")), (Some("R G 1 2 3".into()), None));
+        // two battalions alike, each with two companies and guns
+        let (guns, gunners) = ("name=1G&icon=cavalry", "name=2G&icon=cavalry");
+        let brigade = [(0, "name=B&stacksubs=1"), (1, "name=1"), (2, "name=1a"), (2, "name=1b"), (2, guns), (1, "name=2"), (2, "name=2a"), (2, "name=2b"), (2, gunners)];
+        assert_eq!(moved(&brigade, 2, "right"), Some("B 1 1G 1a 1b 2 2G 2a 2b".into()));
     }
 
     /// Units that move, and those attached to them, stay attached to the same units, by a longer name where the one there was

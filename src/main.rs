@@ -222,12 +222,16 @@ fn main() {
     }
     for what in BUTTONS {
         on(what, "click", move |page| {
+            // the symbols say which units move together, so a redraw still waiting comes first
+            if page.waiting.get() != 0 {
+                page.chart();
+            }
             // a dimmed button does nothing at all: the address is not so much as written again
             if page.idle(what) {
                 return;
             }
-            if let Some(to) = page.beside(what) {
-                return page.assign(&[(page.at.get(), to)]);
+            if let Some(moved) = page.beside(what) {
+                return page.assign(&moved);
             }
             let (from, asked) = page.asks(what);
             let hosts = read(&page.units.borrow(), symbol::hosts);
@@ -1231,14 +1235,24 @@ impl Page {
         if ["add", "individual"].contains(&what) { (self.unit(), "add") } else { (self.at.get(), what) }
     }
 
-    /// Where Move left and Move right take the picked unit, if they can.
-    fn beside(&self, what: &str) -> Option<Spot> {
+    /// What Move left and Move right move, and where to, if they can: the units of the picked unit's symbol, past those of
+    /// the symbol beside it, as if it were dragged there. An individual, or a unit whose symbol is not on the administrative
+    /// chart, goes past the next one of the chart as it is kept.
+    fn beside(&self, what: &str) -> Option<Vec<(usize, Spot)>> {
         let to = match what {
             "left" => Spot::Before,
             "right" => Spot::After,
             _ => return None,
         };
-        read(&self.units.borrow(), |list| symbol::neighbour(list, self.at.get(), what == "left")).map(to)
+        let (at, left, units, panes) = (self.at.get(), what == "left", self.units.borrow(), self.panes.borrow());
+        if let Some(symbols) = panes.iter().find(|pane| !pane.deployed).map(|pane| &pane.symbols) {
+            if let Some(i) = symbols.iter().position(|(_, symbol)| !symbol.individual && symbol.units.contains(&at)) {
+                let beside = symbol::neighbour(symbols, i, left, |j| symbols[j].1.individual)?;
+                return Some(symbol::spots(&units, &symbols[i].1.units, &symbols[beside].1.units, what));
+            }
+        }
+        let beside = read(&units, |list| symbol::neighbour(list, at, left, |j| symbol::embedded(list, j)));
+        beside.map(|beside| vec![(at, to(beside))])
     }
 
     /// Whether one of the chart's buttons would do nothing for the picked unit: found by trying it on
@@ -1283,8 +1297,8 @@ impl Page {
         Reflect::set(&parent, &"disabled".into(), &(own.len() == units.len()).into()).unwrap();
     }
 
-    /// Moves units, each with all under it, to their spots, and picks the first. Every unit stays attached to the unit it
-    /// was attached to, and none is moved where that can't be: see `symbol::reassign`.
+    /// Moves units, each with all under it, to their spots. The picked unit stays picked, and every unit stays attached to
+    /// the unit it was attached to: none is moved where that can't be, see `symbol::reassign`.
     fn assign(&self, moved: &[(usize, Spot)]) {
         let order = read(&self.units.borrow(), |list| symbol::reassign(list, moved));
         let order = match order {
@@ -1295,7 +1309,7 @@ impl Page {
                 return self.say(&why);
             }
         };
-        let at = order.iter().position(|o| o.1 == moved[0].0).unwrap();
+        let at = order.iter().position(|o| o.1 == self.at.get()).unwrap();
         let fields = |i: usize| self.units.borrow()[i].1.clone();
         let units = order.into_iter().map(|(depth, i, to)| (depth, if to.is_empty() { fields(i) } else { attached(&fields(i), &to) })).collect();
         *self.units.borrow_mut() = units;
