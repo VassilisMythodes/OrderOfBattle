@@ -667,13 +667,13 @@ fn without(fields: &str, names: &[&str]) -> String {
 }
 
 /// Lists a unit of a JSON file, or each of a list of them, and all under it, the way a chart keeps them, up to
-/// as many as a chart holds.
+/// one more than a chart holds: that one tells a file with too many units.
 fn flatten(unit: &JsValue, form: &HtmlFormElement, depth: usize, units: &mut Vec<(usize, String)>) {
     if Array::is_array(unit) {
         for unit in unit.unchecked_ref::<Array>().iter().filter(|u| !Array::is_array(u)) {
             flatten(&unit, form, depth, units);
         }
-    } else if unit.is_object() && units.len() < symbol::MAX_UNITS {
+    } else if unit.is_object() && units.len() <= symbol::MAX_UNITS {
         units.push((depth, fields(unit, form)));
         flatten(&Reflect::get(unit, &UNDER.into()).unwrap_or_default(), form, depth + 1, units);
     }
@@ -1620,6 +1620,9 @@ impl Page {
         if units.is_empty() {
             return Err("This isn't a chart file. It has no \"unit\" object.".into());
         }
+        if units.len() > symbol::MAX_UNITS {
+            return Err(format!("This chart has more than {0} units. A chart can hold {0}.", symbol::MAX_UNITS));
+        }
         let mode = if get("mode") == "40k" { "mode=40k&" } else { "" };
         // the page opens a file through its link, and the link holds no picture: they are put away first
         self.packed(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units))).ok_or_else(|| TOO_LARGE.into())
@@ -1669,7 +1672,9 @@ impl Page {
             if new.len() <= room {
                 return Ok(new);
             }
-            Err(format!("A chart can hold {} units. There's room for {room} more, and this would add {}.", symbol::MAX_UNITS, new.len()))
+            let most = symbol::MAX_UNITS;
+            let adds = if new.len() > most { format!("more than {most}") } else { new.len().to_string() };
+            Err(format!("A chart can hold {most} units. There's room for {room} more, and this would add {adds}."))
         });
         let new = match new {
             Ok(new) => new,
