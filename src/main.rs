@@ -15,7 +15,7 @@ use std::fmt::Write;
 use std::ops::Range;
 use symbol::{branch, Laid, Spot};
 use wasm_bindgen::prelude::*;
-use web_sys::{CanvasRenderingContext2d, Document, DragEvent, Element, FormData, HtmlCanvasElement, HtmlElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
+use web_sys::{CanvasRenderingContext2d, Document, DragEvent, Element, FocusOptions, FormData, HtmlCanvasElement, HtmlElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
 
 /// The pad's grid: the icon's box, 72 by 48.
 const PAD: [i32; 2] = [72, 48];
@@ -1086,6 +1086,8 @@ impl Page {
     /// Draws the chart in its view, and offers its units and its colours in the fields that take one.
     fn chart(&self) {
         self.win.clear_timeout_with_handle(self.waiting.replace(0));
+        // the keyboard's place in a chart, or in the list of issues, goes with the elements drawn before
+        let focus = self.doc.active_element().and_then(|e| e.closest("#tree, #tree-2, #checks").ok()?);
         let units = self.units.borrow();
         let look = self.settings();
         let gets: Vec<_> = units.iter().map(|u| reader(&u.1, &look)).collect();
@@ -1116,6 +1118,15 @@ impl Page {
         let problems: String = problems.iter().map(|p| format!("<li>{}{}</li>", symbol::esc(&p.0), p.1.map(button).unwrap_or_default())).collect();
         self.doc.get_element_by_id("checks").unwrap().set_inner_html(&if problems.is_empty() { String::new() } else { format!("{heading}<ul>{problems}</ul>") });
         self.able();
+        if let Some(was) = focus {
+            let panes = self.panes.borrow();
+            let tree = &panes.iter().find(|pane| pane.tree == was).unwrap_or(&panes[0]).tree;
+            if let Ok(Some(unit)) = tree.query_selector("input:checked, [data-holds] input") {
+                let still = FocusOptions::new();
+                still.set_prevent_scroll(true);
+                let _ = unit.unchecked_into::<HtmlElement>().focus_with_options(&still);
+            }
+        }
     }
 
     /// Lays out the symbols of one of the chart's views, the places given being those of the units each stands for in
