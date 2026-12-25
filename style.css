@@ -453,6 +453,8 @@ form:not(:has(select[name=crest] option[value=own]:checked)) .crestown { display
 html:not(.grim) .grim-only { display: none; }
 /* and the fantasy mode's own, such as its wordmark, in the fantasy mode alone */
 html.grim .fantasy-only { display: none; }
+/* what is about units is gone from the Family tree tab, and what is about persons from the others */
+html[data-tree] .unit-only, html:not([data-tree]) .tree-only { display: none !important; }
 /* the Opposition tab compares two charts and edits none: what edits a chart is gone from it, and what exports the comparison until there is one. The other tabs have no comparison */
 html[data-opposed] :is(.toolbar, #look, main, .fold-panel > .menu, #open, #chart-json, #reset, #sheets:not(:has(svg)), .sheet:has(> .tree:empty)), html:not([data-opposed]) #forces { display: none !important; }
 html[data-opposed] .appbar .fold:not(:has(#chart-svg[href])) { visibility: hidden; }

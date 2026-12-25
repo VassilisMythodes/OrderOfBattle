@@ -7,6 +7,7 @@
 use crate::art::{Art, Frame, FONT, FRAMES, ICONS, ICON_GROUPS, MOD1, MOD2, PIPS};
 use crate::own;
 use crate::imperial::{self, Style};
+use crate::packs;
 use crate::typefaces::{BLOCKLETTER, GRENZE, NORSE, STONECRAFT, VELTHOVEN};
 use std::fmt::Write;
 
@@ -100,7 +101,7 @@ pub const LAYOUTS: &[(&str, &str)] = &[("horizontal", "Horizontal"), ("vertical"
 
 /// How wide a label may be, in the canvas's units and at the small size, before a chart that asks for it
 /// (the look's `wrap`) breaks it onto two lines: some twenty block capitals.
-const WRAP: f64 = 160.0;
+pub(crate) const WRAP: f64 = 160.0;
 /// How wide a line of a label may be that has more letters than one line is drawn with (`MAX_TEXT`), where labels are of
 /// the full size: some thirty capitals.
 const MEASURE: f64 = 400.0;
@@ -189,8 +190,8 @@ pub const CRESTS: &[(&str, &str, &str)] = &[("none", "None", ""), ("crown", "Cro
 
 /// The tables one mode draws from.
 pub struct Kit {
-    frames: &'static [Frame],
-    icons: &'static [Art],
+    pub(crate) frames: &'static [Frame],
+    pub(crate) icons: &'static [Art],
     /// The headings the page sorts the icons under: see `art::ICON_GROUPS`.
     icon_groups: &'static [(&'static str, &'static str, &'static str, &'static str)],
     mod1: &'static [Art],
@@ -199,9 +200,9 @@ pub struct Kit {
     pips: &'static [Art],
     standings: &'static [(&'static str, &'static str)],
     sizes: &'static [(&'static str, &'static str, char, usize)],
-    looks: &'static [Style],
-    crests: &'static [(&'static str, &'static str, &'static str)],
-    letterings: &'static [(&'static str, &'static str)],
+    pub(crate) looks: &'static [Style],
+    pub(crate) crests: &'static [(&'static str, &'static str, &'static str)],
+    pub(crate) letterings: &'static [(&'static str, &'static str)],
     lettering: &'static str,
 }
 
@@ -229,17 +230,17 @@ const GRIM: Kit = Kit {
     lettering: "imperial",
 };
 
-/// The tables of a mode: "40k" is Warhammer 40,000, anything else the fantasy folk.
-fn kit(mode: &str) -> &'static Kit {
-    if mode == "40k" {
-        &GRIM
-    } else {
-        &FANTASY
+/// The tables of a mode: "40k" is Warhammer 40,000, a preset of the Family tree tab has those of the tab that it draws with,
+/// and anything else is the fantasy folk.
+pub(crate) fn kit(mode: &str) -> &'static Kit {
+    match packs::pack(mode).map_or(mode, |pack| pack.base) {
+        "40k" => &GRIM,
+        _ => &FANTASY,
     }
 }
 
 /// The look a unit is drawn in: one of its mode's, and the first if it names none of them.
-fn style(get: &dyn Fn(&str) -> String) -> &'static Style {
+pub(crate) fn style(get: &dyn Fn(&str) -> String) -> &'static Style {
     let looks = kit(&get("mode")).looks;
     looks.iter().find(|s| s.id == get("style")).unwrap_or(&looks[0])
 }
@@ -250,25 +251,25 @@ pub fn paper(get: &dyn Fn(&str) -> String) -> &'static str {
 }
 
 /// A chart-wide choice: what `key` asks for if `table` has it, else the look's own.
-fn knob(get: &dyn Fn(&str) -> String, key: &str, own: &'static str, table: &[(&'static str, &'static str)]) -> &'static str {
+pub(crate) fn knob(get: &dyn Fn(&str) -> String, key: &str, own: &'static str, table: &[(&'static str, &'static str)]) -> &'static str {
     let v = get(key);
     table.iter().find(|t| t.0 == v).map_or(own, |t| t.0)
 }
 
 /// A typeface's letters as `typefaces` outlines them: (letter, the width of its room, outline).
-type Face = &'static [(char, f64, &'static str)];
+pub(crate) type Face = &'static [(char, f64, &'static str)];
 
 /// How a lettering draws its letters: with an even pen, or as the filled outlines of a typeface, in
 /// capitals (true) or as they are written.
 #[derive(Clone, Copy)]
-enum Hand {
+pub(crate) enum Hand {
     Pen,
     Type(Face, bool),
 }
 
 /// The hand of a unit's labels or, with `title`, of its chart's title, marking and motto: as the chart
 /// asks, or as its mode writes.
-fn hand(get: &dyn Fn(&str) -> String, title: bool) -> Hand {
+pub(crate) fn hand(get: &dyn Fn(&str) -> String, title: bool) -> Hand {
     let kit = kit(&get("mode"));
     match knob(get, "lettering", kit.lettering, kit.letterings) {
         "military" => Hand::Pen,
@@ -337,7 +338,7 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
 
 /// The headings a picker of a mode sorts its choices under, as `art::ICON_GROUPS` has them: only the unit types have any.
 pub fn groups(mode: &str, name: &str) -> &'static [(&'static str, &'static str, &'static str, &'static str)] {
-    if name == "icon" {
+    if name == "icon" && packs::pack(mode).is_none() {
         kit(mode).icon_groups
     } else {
         &[]
@@ -380,7 +381,7 @@ pub fn esc(s: &str) -> String {
 
 /// A colour as a field gives it, if it is one: `#` and six hex digits. Nothing else that a link or a
 /// file puts in a colour field reaches the drawing, where it could break out of its attribute.
-fn hex(c: &str) -> Option<&str> {
+pub(crate) fn hex(c: &str) -> Option<&str> {
     (c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())).then_some(c)
 }
 
@@ -431,12 +432,12 @@ fn icon_words(get: &dyn Fn(&str) -> String) -> Option<String> {
 
 /// What a unit writes in field `key`, trimmed and capped as a label is, if it writes anything: a name it
 /// gives one of its own things for the key and its title.
-fn named(get: &dyn Fn(&str) -> String, key: &str) -> Option<String> {
+pub(crate) fn named(get: &dyn Fn(&str) -> String, key: &str) -> Option<String> {
     Some(get(key).trim().chars().take(MAX_TEXT).collect::<String>()).filter(|t| !t.is_empty())
 }
 
 /// Whether a field's device or picture draws anything, as `Canvas::device` would draw it.
-fn draws(v: &str) -> bool {
+pub(crate) fn draws(v: &str) -> bool {
     picture(v).is_some() || own::parse(v, 72.0, 48.0) != Default::default()
 }
 
@@ -453,7 +454,7 @@ fn honours(get: &dyn Fn(&str) -> String) -> usize {
 /// What the chart's setting calls echelon `id`, as the look's `sizenames` says: pairs such as
 /// `company=Clan, regiment=Great clan`, each an echelon's id, in any case and spaced as one likes, and its
 /// name. A pair it cannot read is passed over.
-fn sizename(get: &dyn Fn(&str) -> String, id: &str) -> Option<String> {
+pub(crate) fn sizename(get: &dyn Fn(&str) -> String, id: &str) -> Option<String> {
     let bare = |k: &str| k.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
     let names = get("sizenames");
     let pair = names.split(',').filter_map(|p| p.split_once('=')).find(|p| bare(p.0) == id && !p.1.trim().is_empty())?;
@@ -487,7 +488,7 @@ fn letters(t: &str, caps: bool) -> Vec<char> {
 /// The letters of `t` in `hand`, each with where it starts along the line, and the length of the line,
 /// all in font grid units. A typeface gives each letter the room it was cut for. The pen gives every
 /// letter its own width, so that an I does not stand in a gap.
-fn set(t: &str, hand: Hand) -> (Vec<(&'static str, f64)>, f64) {
+pub(crate) fn set(t: &str, hand: Hand) -> (Vec<(&'static str, f64)>, f64) {
     let (mut run, mut x) = (vec![], 0.0);
     if let Hand::Type(face, caps) = hand {
         for ch in letters(t, caps) {
@@ -528,7 +529,7 @@ pub fn slug(s: &str) -> String {
     out.trim_end_matches('-').to_string()
 }
 
-fn round(v: f64) -> f64 {
+pub(crate) fn round(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
@@ -562,7 +563,7 @@ fn stretch(d: &str, sx: f64, sy: f64) -> String {
     moved.collect::<Vec<_>>().join(" ")
 }
 
-fn points(d: &str) -> Vec<(f64, f64)> {
+pub(crate) fn points(d: &str) -> Vec<(f64, f64)> {
     d.split(' ')
         .filter_map(|t| t.get(1..)?.split_once(','))
         .filter_map(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))
@@ -570,7 +571,7 @@ fn points(d: &str) -> Vec<(f64, f64)> {
 }
 
 /// Top and bottom of the outline `pts` along the vertical line at `x` (its whole height if the line misses it).
-fn span(pts: &[(f64, f64)], x: f64) -> (f64, f64) {
+pub(crate) fn span(pts: &[(f64, f64)], x: f64) -> (f64, f64) {
     let (mut lo, mut hi) = (f64::MAX, f64::MIN);
     for (i, a) in pts.iter().enumerate() {
         let b = pts[(i + 1) % pts.len()];
@@ -590,7 +591,7 @@ fn span(pts: &[(f64, f64)], x: f64) -> (f64, f64) {
 /// Where the mitred corners of the closed outline `pts` come to a point when it is stroked `width`
 /// wide. A sharp corner, such as a goblin's ear, reaches well past the outline itself; one too
 /// sharp for the mitre limit of 4 is cut off flat and has no tip.
-fn tips(pts: &[(f64, f64)], width: f64) -> impl Iterator<Item = (f64, f64)> + '_ {
+pub(crate) fn tips(pts: &[(f64, f64)], width: f64) -> impl Iterator<Item = (f64, f64)> + '_ {
     let unit = |x: f64, y: f64| (x / x.hypot(y), y / x.hypot(y));
     (0..pts.len()).filter_map(move |i| {
         let (a, p, b) = (pts[(i + pts.len() - 1) % pts.len()], pts[i], pts[(i + 1) % pts.len()]);
@@ -682,22 +683,29 @@ fn hatching(rings: &[Vec<(f64, f64)>], dir: (f64, f64), gap: f64) -> String {
     d
 }
 
+/// The attribute that dashes the closed outline `pts`, stretched a little so that a whole number of dashes goes round it.
+pub(crate) fn dashes(pts: &[(f64, f64)]) -> String {
+    let around: f64 = (0..pts.len()).map(|i| (pts[i].0 - pts[(i + 1) % pts.len()].0).hypot(pts[i].1 - pts[(i + 1) % pts.len()].1)).sum();
+    let k = around / (around / 19.0).round().max(1.0) / 19.0;
+    format!(" stroke-dasharray=\"{} {}\"", round(12.0 * k), round(7.0 * k))
+}
+
 /// A drawing under way. Its ink may be a colour a unit's field gives, so it lives no longer than the
 /// fields it was read from.
-struct Canvas<'a> {
-    out: String,
+pub(crate) struct Canvas<'a> {
+    pub(crate) out: String,
     /// Bounding box of everything drawn so far: left, top, right, bottom.
-    bb: [f64; 4],
-    ink: &'a str,
+    pub(crate) bb: [f64; 4],
+    pub(crate) ink: &'a str,
     /// How its lettering is drawn.
-    hand: Hand,
+    pub(crate) hand: Hand,
     /// Only measuring: the bounding box grows just as it would, and no path is written.
-    dry: bool,
+    pub(crate) dry: bool,
 }
 
 impl Canvas<'_> {
     /// Scales path `d` by `s`, moves it by (tx, ty) and grows the bounding box by `pad` around it.
-    fn place(&mut self, d: &str, s: f64, tx: f64, ty: f64, pad: f64) -> String {
+    pub(crate) fn place(&mut self, d: &str, s: f64, tx: f64, ty: f64, pad: f64) -> String {
         let mut out = String::new();
         for tok in d.split(' ') {
             match tok.get(1..).and_then(|rest| rest.split_once(',')) {
@@ -721,14 +729,14 @@ impl Canvas<'_> {
         out
     }
 
-    fn stroke(&mut self, d: &str, s: f64, tx: f64, ty: f64, width: f64, more: &str) {
+    pub(crate) fn stroke(&mut self, d: &str, s: f64, tx: f64, ty: f64, width: f64, more: &str) {
         let d = self.place(d, s, tx, ty, width / 2.0);
         if !d.is_empty() {
             let _ = write!(self.out, "<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\"{more}/>", self.ink, round(width));
         }
     }
 
-    fn solid(&mut self, d: &str, s: f64, tx: f64, ty: f64) {
+    pub(crate) fn solid(&mut self, d: &str, s: f64, tx: f64, ty: f64) {
         let d = self.place(d, s, tx, ty, 0.0);
         if !d.is_empty() {
             let _ = write!(self.out, "<path d=\"{d}\" fill=\"{}\" fill-rule=\"evenodd\"/>", self.ink);
@@ -738,7 +746,7 @@ impl Canvas<'_> {
     /// Art `a` at `s` times its size around (x, y), its strokes `width` wide, its span on a field
     /// reaching `field` (half-width, half-height) round the same middle; with `flip`, turned to face the
     /// other way, as two wings that face one another do.
-    fn art(&mut self, a: &Art, s: f64, x: f64, y: f64, width: f64, field: (f64, f64), flip: bool) {
+    pub(crate) fn art(&mut self, a: &Art, s: f64, x: f64, y: f64, width: f64, field: (f64, f64), flip: bool) {
         let (turn, sx) = (|d: &str| if flip { stretch(d, -1.0, 1.0) } else { d.to_string() }, if flip { -1.0 } else { 1.0 });
         self.stroke(&turn(a.stroke), s, x, y, width, "");
         self.solid(&turn(a.fill), s, x, y);
@@ -751,7 +759,7 @@ impl Canvas<'_> {
     /// (x, y), its strokes `width` wide, and with `flip` turned to face the other way: a picture is not, as
     /// nothing but a transform could turn it. Whether it drew anything: what is no device and no picture,
     /// a picture's reference among them, draws nothing.
-    fn device(&mut self, v: &str, x: f64, y: f64, (w, h): (f64, f64), width: f64, flip: bool) -> bool {
+    pub(crate) fn device(&mut self, v: &str, x: f64, y: f64, (w, h): (f64, f64), width: f64, flip: bool) -> bool {
         if let Some(href) = picture(v) {
             let (x0, y0, x1, y1) = (x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0);
             self.bb = [self.bb[0].min(x0), self.bb[1].min(y0), self.bb[2].max(x1), self.bb[3].max(y1)];
@@ -775,7 +783,7 @@ impl Canvas<'_> {
     /// even if it is wider than `WRAP`. The two lines of a label stand 13 apart, nearer than one row
     /// stands to the next, so that each label reads as one. A label of more letters than a line has takes as many lines
     /// as it needs: returns how much taller than a row that makes it, as all under it has to go down by so much.
-    fn label(&mut self, t: &str, x: f64, y: f64, anchor: f64, wrap: bool) -> f64 {
+    pub(crate) fn label(&mut self, t: &str, x: f64, y: f64, anchor: f64, wrap: bool) -> f64 {
         let (cap, pitch) = if wrap { (11.0, 13.0) } else { (20.0, 24.0) };
         let lines = lines(t, self.hand, wrap);
         let more = taller(lines.len(), wrap);
@@ -787,7 +795,7 @@ impl Canvas<'_> {
 
     /// Lettering in the canvas's hand, capitals `cap` tall with their middle at `y`.
     /// `anchor` -1 ends the text at `x`, 0 centres it on `x`, 1 starts it at `x`.
-    fn text(&mut self, t: &str, x: f64, y: f64, cap: f64, anchor: f64) {
+    pub(crate) fn text(&mut self, t: &str, x: f64, y: f64, cap: f64, anchor: f64) {
         let (run, length) = set(t, self.hand);
         let u = cap / 6.0;
         let left = x - length * u * (1.0 - anchor) / 2.0;
@@ -853,7 +861,7 @@ fn strength(count: &str) -> String {
 
 /// A mark's fill and its ink in `look`, at its standing `rank`, from its fill and its custom colour fields:
 /// "none" where it is not filled. `faint` judges the very pair that `render` draws.
-fn colours<'a>(look: &Style, rank: usize, fill: &str, colour: &'a str) -> (&'a str, &'a str) {
+pub(crate) fn colours<'a>(look: &Style, rank: usize, fill: &str, colour: &'a str) -> (&'a str, &'a str) {
     let (tones, base) = (look.tones[rank], look.ink);
     // a look in one colour has nothing to tell the standings apart by, so an unfilled mark keeps its ink
     let mono = look.tones.iter().all(|t| *t == look.tones[0]);
@@ -913,19 +921,25 @@ fn lettered(get: &dyn Fn(&str) -> String) -> Hand {
 /// The lines that a label is drawn on: one or, small, up to two, if it has no more letters than a line is drawn with. One
 /// that has more is broken wherever it was in its field and where a line is full, and a word too long for a line is cut.
 fn lines(t: &str, hand: Hand, small: bool) -> Vec<String> {
+    let (t, cap, room) = (t.trim(), if small { 11.0 } else { 20.0 }, if small { WRAP } else { MEASURE });
+    match t.chars().count() > MAX_TEXT || t.contains('\n') {
+        true => broken(t, hand, cap, room),
+        _ if small => halve(t, &|line| set(line, hand).1 * cap / 6.0, room),
+        _ => vec![t.into()],
+    }
+}
+
+/// Text on lines no wider than `room` in capitals `cap` tall, broken wherever it was in its field and where a line is full.
+/// No line has more letters than one is drawn with: a longer word is cut. One as long as that may be wider than the room.
+pub(crate) fn broken(t: &str, hand: Hand, cap: f64, room: f64) -> Vec<String> {
     let t: String = t.trim().chars().take(MAX_LABEL).collect();
-    let (cap, room) = if small { (11.0, WRAP) } else { (20.0, MEASURE) };
     let width = |line: &str| if line.chars().count() > MAX_TEXT { f64::MAX } else { set(line, hand).1 * cap / 6.0 };
-    let broken = |t: &str| {
+    let line = |t: &str| {
         let words: Vec<char> = t.chars().collect();
         let words: Vec<String> = words.split(|c| c.is_whitespace()).flat_map(|word| word.chunks(MAX_TEXT)).map(String::from_iter).collect();
         wrap(&words.join(" "), &width, room)
     };
-    match t.chars().count() > MAX_TEXT || t.contains('\n') {
-        true => t.split('\n').flat_map(broken).collect(),
-        _ if small => halve(&t, &width, room),
-        _ => vec![t],
-    }
+    t.split('\n').flat_map(line).collect()
 }
 
 /// How much taller than a row of labels one of so many `lines` is: a row has room for one, or for two small ones. One that
@@ -938,10 +952,10 @@ fn taller(lines: usize, small: bool) -> f64 {
 /// The fields that are the labels of a unit, which take up to `MAX_LABEL` letters each.
 const LABELS: [&str; 9] = ["sighted", "location", "wargear", "name", "commander", "notes", "throng", "motto", "deeds"];
 
-/// Whether a chart's labels have more letters in all than those of `MAX_UNITS` units with a line in each: a picture of
-/// some 270 MB. A link is not to be trusted, and five times that is more than a browser gives a page.
-fn crowded(units: &[Unit]) -> bool {
-    let letters: usize = units.iter().flat_map(|u| LABELS.map(|k| u.1(k).trim().chars().take(MAX_LABEL).count())).sum();
+/// Whether a chart's labels, the fields `labels`, have more letters in all than those of `MAX_UNITS` units with a line in
+/// each: a picture of some 270 MB. A link is not to be trusted, and five times that is more than a browser gives a page.
+pub(crate) fn crowded(units: &[Unit], labels: &[&str]) -> bool {
+    let letters: usize = units.iter().flat_map(|u| labels.iter().map(|k| u.1(k).trim().chars().take(MAX_LABEL).count())).sum();
     letters > MAX_UNITS * LABELS.len() * MAX_TEXT
 }
 
@@ -978,7 +992,7 @@ fn individual(get: &dyn Fn(&str) -> String, x: f64, y: f64) -> (String, [f64; 4]
 }
 
 /// What a picture of `render` or `chart` holds, its title first.
-fn content(svg: &str) -> &str {
+pub(crate) fn content(svg: &str) -> &str {
     &svg[svg.find('>').map_or(0, |at| at + 1)..svg.len() - "</svg>".len()]
 }
 
@@ -1010,13 +1024,7 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
 
     // The frame, with any stacked copies stepping away behind it.
     let stack = copies(get) as usize;
-    let mut dash = String::new();
-    if status == "expected" {
-        // the dashes are stretched a little so that a whole number of them goes round the outline
-        let around: f64 = (0..pts.len()).map(|i| (pts[i].0 - pts[(i + 1) % pts.len()].0).hypot(pts[i].1 - pts[(i + 1) % pts.len()].1)).sum();
-        let k = around / (around / 19.0).round().max(1.0) / 19.0;
-        dash = format!(" stroke-dasharray=\"{} {}\"", round(12.0 * k), round(7.0 * k));
-    }
+    let dash = if status == "expected" { dashes(&pts) } else { String::new() };
     // Its livery: the part of the field a division marks out in the second colour, the standing's dark
     // tone where none is given, and hatching over that part, or over the whole field where there is no
     // division. With either, the fill and the outline are drawn apart, the livery between them.
@@ -1263,7 +1271,7 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
 }
 
 /// An SVG document: the box it shows, how many times that its size in pixels is, its title as markup, and what it draws.
-fn document([x, y, w, h]: [f64; 4], k: f64, title: &str, body: &str) -> String {
+pub(crate) fn document([x, y, w, h]: [f64; 4], k: f64, title: &str, body: &str) -> String {
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{title}</title>{body}</svg>",
         round(x), round(y), round(w), round(h), (w * k).round(), (h * k).round()
@@ -1271,7 +1279,7 @@ fn document([x, y, w, h]: [f64; 4], k: f64, title: &str, body: &str) -> String {
 }
 
 /// The export size asked for, as a factor: 100 percent unless the field says otherwise.
-fn scale(get: &dyn Fn(&str) -> String) -> f64 {
+pub(crate) fn scale(get: &dyn Fn(&str) -> String) -> f64 {
     get("scale").trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(100.0).clamp(10.0, 800.0) / 100.0
 }
 
@@ -1283,10 +1291,10 @@ fn scale(get: &dyn Fn(&str) -> String) -> f64 {
 pub type Unit<'a> = (usize, &'a dyn Fn(&str) -> String);
 
 /// Clear ground kept between neighbouring marks of a chart, and between one row and the next.
-const GAP: f64 = 40.0;
-const DROP: f64 = 60.0;
+pub(crate) const GAP: f64 = 40.0;
+pub(crate) const DROP: f64 = 60.0;
 /// And between one top unit, with all that is under it, and the next, so that each command reads as one.
-const APART: f64 = 120.0;
+pub(crate) const APART: f64 = 120.0;
 
 /// The most units a chart holds. A link is not to be trusted: a hundred thousand empty units in one
 /// kept a browser busy for over a minute. Long before this many, a chart is too wide to read.
@@ -1303,7 +1311,7 @@ pub fn branch<T>(units: &[(usize, T)], at: usize) -> usize {
 }
 
 /// The units under unit `i`: those one step deeper, up to the end of its branch.
-fn under<T>(units: &[(usize, T)], i: usize) -> impl Iterator<Item = usize> + '_ {
+pub(crate) fn under<T>(units: &[(usize, T)], i: usize) -> impl Iterator<Item = usize> + '_ {
     let depth = units[i].0;
     (i + 1..units.len()).take_while(move |&j| units[j].0 > depth).filter(move |&j| units[j].0 == depth + 1)
 }
@@ -1331,7 +1339,7 @@ const BALANCE: f64 = 3.0;
 /// its widest and GAP of a line further in. A column of units with units under them stands to the right of
 /// a line straight down from their unit, and each starts rows of its own for all that is under it. No
 /// unit's ground is shared, so no two marks can meet.
-fn layout(units: &[(usize, [f64; 4])], columns: &[usize]) -> Vec<(f64, f64, Option<f64>, (usize, usize))> {
+pub(crate) fn layout(units: &[(usize, [f64; 4])], columns: &[usize]) -> Vec<(f64, f64, Option<f64>, (usize, usize))> {
     let n = units.len();
     let up: Vec<Option<usize>> = (0..n).map(|i| over(units, i)).collect();
     // where the rows under each unit are counted from: a unit, and how many rows below that one this unit stands
@@ -1430,7 +1438,7 @@ pub fn describe_chart(units: &[Unit]) -> String {
 }
 
 /// The box a picture of `render` or `chart` is drawn in: its left, top, width and height.
-fn viewbox(svg: &str) -> [f64; 4] {
+pub(crate) fn viewbox(svg: &str) -> [f64; 4] {
     let mut b = [0.0; 4];
     for (v, n) in b.iter_mut().zip(svg.split("viewBox=\"").nth(1).unwrap_or("").split(['"', ' '])) {
         *v = n.parse().unwrap_or(0.0);
@@ -1498,7 +1506,7 @@ pub fn facing(charts: [&str; 2], names: [&str; 2], rows: &[(&str, [String; 2])])
 /// Joining lines `d` in `colour`, drawn after `pattern`. A double rule is the line drawn wide and cut
 /// down its middle in the colour of the `paper`; barbed wire is the line with a cross every 18 along it.
 /// The patterns are counted from where each line starts, so lines that lie on one another stay in step.
-fn wire(d: &str, colour: &str, pattern: &str, paper: &str) -> String {
+pub(crate) fn wire(d: &str, colour: &str, pattern: &str, paper: &str) -> String {
     let path = |d: &str, width: f64, colour: &str, more: &str| format!("<path d=\"{d}\" fill=\"none\" stroke=\"{colour}\" stroke-width=\"{width}\"{more}/>");
     match pattern {
         "dashed" => path(d, 4.0, colour, " stroke-dasharray=\"14 8\""),
@@ -1535,7 +1543,7 @@ fn wire(d: &str, colour: &str, pattern: &str, paper: &str) -> String {
 /// above it, a motto and the marking again below it, a border round all of that, and a seal on the
 /// border's foot. Each is set clear of all that is drawn before it. Returns the paper to leave round
 /// it all: a little outside a border, a margin where there is none.
-fn decorate(c: &mut Canvas<'_>, get: &dyn Fn(&str) -> String, s: &Style) -> f64 {
+pub(crate) fn decorate(c: &mut Canvas<'_>, get: &dyn Fn(&str) -> String, s: &Style) -> f64 {
     let mid = (c.bb[0] + c.bb[2]) / 2.0;
     let (mut top, mut low, ink, hand) = (c.bb[1], c.bb[3], c.ink, c.hand);
     let written = |key: &str| Some(get(key)).filter(|t| !set(t, hand).0.is_empty());
@@ -2418,7 +2426,7 @@ fn faint(get: &dyn Fn(&str) -> String) -> Vec<(&'static str, &'static str, f64)>
 
 /// The contrast of two colours, `#rrggbb` each, as WCAG reckons it from their relative luminance: from 1 to 1
 /// for one colour to 21 to 1 for black on white.
-fn contrast(a: &str, b: &str) -> f64 {
+pub(crate) fn contrast(a: &str, b: &str) -> f64 {
     let lum = |c: &str| {
         let ch = |k: usize| {
             let v = u8::from_str_radix(c.get(k..k + 2).unwrap_or("00"), 16).unwrap_or(0) as f64 / 255.0;
@@ -2432,7 +2440,7 @@ fn contrast(a: &str, b: &str) -> f64 {
 
 /// Whether two colours, `#rrggbb` each, are of different hues: more than 30 degrees apart round the colour
 /// wheel, or one grey and the other not.
-fn hues_differ(a: &str, b: &str) -> bool {
+pub(crate) fn hues_differ(a: &str, b: &str) -> bool {
     let hue = |c: &str| {
         let [r, g, b] = [1, 3, 5].map(|k| u8::from_str_radix(c.get(k..k + 2).unwrap_or("00"), 16).unwrap_or(0) as f64 / 255.0);
         let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
@@ -2466,7 +2474,7 @@ fn wrap(t: &str, width: &dyn Fn(&str) -> f64, room: f64) -> Vec<String> {
 
 /// Text on one line if `width` finds it no wider than `room`, else in two, broken at the space that leaves
 /// them most even: the words of a key's picture, never more than two lines to a row.
-fn halve(t: &str, width: &dyn Fn(&str) -> f64, room: f64) -> Vec<String> {
+pub(crate) fn halve(t: &str, width: &dyn Fn(&str) -> f64, room: f64) -> Vec<String> {
     let words: Vec<&str> = t.split_whitespace().collect();
     let two = |k: usize| [words[..k].join(" "), words[k..].join(" ")];
     let wider = |k: usize| two(k).iter().map(|l| width(l)).fold(0.0, f64::max);
@@ -2477,10 +2485,10 @@ fn halve(t: &str, width: &dyn Fn(&str) -> f64, room: f64) -> Vec<String> {
 }
 
 /// The height of a row of a chart's key: its pictures are shrunk to fit it.
-const ROW: f64 = 64.0;
+pub(crate) const ROW: f64 = 64.0;
 
 /// A thing a chart's key shows: its picture, the picture's viewBox and the scale to draw it at, and the words for it.
-type Item = (String, [f64; 4], f64, String);
+pub(crate) type Item = (String, [f64; 4], f64, String);
 
 /// What a chart's key shows: a picture and a few words for every frame, icon, mark and line the chart
 /// shows, each once, in the order the chart first shows them; and last, where the chart uses one of the
@@ -2661,29 +2669,33 @@ const READS: &[(&str, &str)] = &[
     ("deeds", "Battle honours"), ("count", "Strength"), ("tag1", "Text"), ("tag2", "Text"), ("sizetext", "Echelon"),
 ];
 
-/// A chart's key, drawn from (0, 0) down and to the right: the `items` of its legend in rows no wider than
-/// `wide`, then a table of the strength of every formation, all that it holds with all under its command,
-/// and what its HQ holds itself. Returns the drawing, its width and its height; with `dry`, only measured,
-/// the width and height alone.
-fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Item], Option<&Item>), wide: f64, dry: bool) -> (String, f64, f64) {
-    let top = units[0].1;
-    let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: look.ink, hand: hand(top, false), dry };
-    let hand = c.hand;
-    // A line of the key, capitals 20 tall, may be longer than a label: it is set in runs of no more letters
-    // than a label has, a space apart.
-    let runs = |t: &str| wrap(t, &|run| run.chars().count() as f64, MAX_TEXT as f64);
+/// A line of a key, capitals 20 tall, which may be longer than a label: the runs it is set in, each of no more letters than a
+/// label has and after the room it takes up to the next, and the width of it all.
+fn long(t: &str, hand: Hand) -> (Vec<(f64, String)>, f64) {
     let space = (set("A A", hand).1 - 2.0 * set("A", hand).1) * 20.0 / 6.0;
-    let width = |t: &str| runs(t).iter().map(|run| set(run, hand).1 * 20.0 / 6.0 + space).sum::<f64>() - space;
-    let write = |c: &mut Canvas<'_>, t: &str, x: f64, y: f64, anchor: f64| {
-        let mut at = x - width(t) * (1.0 - anchor) / 2.0;
-        for run in runs(t) {
-            c.text(&run, at, y, 20.0, 1.0);
-            at += set(&run, hand).1 * 20.0 / 6.0 + space;
-        }
-    };
-    // The pictures and their words in a grid read down each column, each row ROW high: every picture centred
-    // in a slot as wide as the widest, so that all the words start alike, every column as wide as its
-    // widest, and as few rows as leave the grid no wider than `wide`.
+    let room = |run: &str| set(run, hand).1 * 20.0 / 6.0 + space;
+    let runs: Vec<(f64, String)> = wrap(t, &|run| run.chars().count() as f64, MAX_TEXT as f64).into_iter().map(|run| (room(&run), run)).collect();
+    let width = runs.iter().map(|r| r.0).sum::<f64>() - space;
+    (runs, width)
+}
+
+/// Writes such a line with its middle at `y`, anchored at `x` as `Canvas::text` anchors one.
+fn write_long(c: &mut Canvas<'_>, t: &str, x: f64, y: f64, anchor: f64) {
+    let (runs, width) = long(t, c.hand);
+    let mut at = x - width * (1.0 - anchor) / 2.0;
+    for (room, run) in runs {
+        c.text(&run, at, y, 20.0, 1.0);
+        at += room;
+    }
+}
+
+/// The first part of a chart's key, drawn from (0, 0) down and to the right: the `items` of its legend in a grid read down
+/// each column, each row ROW high. Every picture is centred in a slot as wide as the widest, so that all the words start
+/// alike, every column is as wide as its widest, and there are as few rows as leave the grid no wider than `wide`. Returns
+/// how far it reaches to the right and down.
+pub(crate) fn grid(c: &mut Canvas<'_>, items: &[Item], wide: f64) -> (f64, f64) {
+    let hand = c.hand;
+    let width = |t: &str| long(t, hand).1;
     c.text("Key", 0.0, 12.0, 24.0, 1.0);
     let slot = items.iter().map(|i| i.1[2] * i.2).fold(0.0, f64::max);
     let cells: Vec<(Vec<String>, f64)> = items
@@ -2706,13 +2718,26 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
                 let _ = write!(c.out, "<g transform=\"translate({},{}) scale({k})\">{picture}</g>", round(x + (slot - pw) / 2.0 - vb[0] * k), round(y + (ROW - ph) / 2.0 - vb[1] * k));
             }
             for (m, line) in lines.iter().enumerate() {
-                write(&mut c, line, x + slot + 14.0, y + ROW / 2.0 + (m as f64 - (lines.len() - 1) as f64 / 2.0) * 26.0, 1.0);
+                write_long(c, line, x + slot + 14.0, y + ROW / 2.0 + (m as f64 - (lines.len() - 1) as f64 / 2.0) * 26.0, 1.0);
             }
             bottom = bottom.max(y + ROW);
         }
         right = x + cw;
         x += cw + 48.0;
     }
+    (right, bottom)
+}
+
+/// A chart's key, drawn from (0, 0) down and to the right: the `items` of its legend in rows no wider than
+/// `wide`, then a table of the strength of every formation, all that it holds with all under its command,
+/// and what its HQ holds itself. Returns the drawing, its width and its height; with `dry`, only measured,
+/// the width and height alone.
+fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Item], Option<&Item>), wide: f64, dry: bool) -> (String, f64, f64) {
+    let top = units[0].1;
+    let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: look.ink, hand: hand(top, false), dry };
+    let hand = c.hand;
+    let width = |t: &str| long(t, hand).1;
+    let (mut right, mut bottom) = grid(&mut c, items, wide);
     // the mark that reads out the fields, if there is one, under the grid and larger than the rest
     if let Some((picture, vb, k, words)) = reading {
         let y = bottom + 60.0;
@@ -2767,7 +2792,7 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
         for (r, cell) in cells.iter().enumerate() {
             for (k, lines) in cell.iter().enumerate() {
                 for (m, line) in lines.iter().enumerate() {
-                    write(&mut c, line, place(k).0 + if k == 0 { indent(r) } else { 0.0 }, y + m as f64 * 26.0, place(k).1);
+                    write_long(&mut c, line, place(k).0 + if k == 0 { indent(r) } else { 0.0 }, y + m as f64 * 26.0, place(k).1);
                 }
             }
             y += cell.iter().map(Vec::len).max().unwrap_or(1).max(1) as f64 * 26.0 + 12.0;
@@ -2780,7 +2805,7 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
 /// Where a key `kw` wide stands in a chart that reaches from `x0` to `x1`: under the right of it or under
 /// its left, whichever leaves the chart less tall, two rows' clear ground below all that is `taken` there
 /// and no higher than that below `low`; under the middle, below everything, if it is wider than the chart.
-fn place(taken: &[[f64; 4]], x0: f64, x1: f64, kw: f64, low: f64) -> (f64, f64) {
+pub(crate) fn place(taken: &[[f64; 4]], x0: f64, x1: f64, kw: f64, low: f64) -> (f64, f64) {
     let floor = |a: f64, b: f64| taken.iter().filter(|t| t[0] < b && t[0] + t[2] > a).map(|t| t[1] + t[3]).fold(low, f64::max) + 2.0 * DROP;
     let places = if kw <= x1 - x0 { vec![x1 - kw, x0] } else { vec![(x0 + x1 - kw) / 2.0] };
     places.into_iter().map(|kx| (kx, floor(kx, kx + kw))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((x0, low))
@@ -2802,7 +2827,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let tallies = tallies(units);
     let shown: Vec<(String, &str)> = (0..units.len()).map(|i| shown(units, &tallies, i)).collect();
     // in a chart with too much text, every label is cut to what one line is drawn with
-    let crowded = crowded(units);
+    let crowded = crowded(units, &LABELS);
     let gets: Vec<_> = units
         .iter()
         .zip(&shown)
@@ -3318,7 +3343,7 @@ pub fn unpack(link: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::collections::HashMap;
 
@@ -3329,7 +3354,7 @@ mod tests {
 
     /// The drawing part must be a single well-formed element with finite numbers and a real size: paths,
     /// and of anything else only a picture as `render` writes one, whose `href` `picture` passes.
-    fn check(svg: &str) -> Vec<f64> {
+    pub(crate) fn check(svg: &str) -> Vec<f64> {
         assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>"), "{svg}");
         let drawing = svg.split("</title>").nth(1).expect("title");
         let mut images = 0;
@@ -3350,10 +3375,10 @@ mod tests {
         vb
     }
 
-    type Path<'a> = (&'a str, Vec<(Vec<(f64, f64)>, bool)>);
+    pub(crate) type Path<'a> = (&'a str, Vec<(Vec<(f64, f64)>, bool)>);
 
     /// Every path of a drawing: the attributes after `d`, and its subpaths as (points, closed).
-    fn paths(svg: &str) -> Vec<Path<'_>> {
+    pub(crate) fn paths(svg: &str) -> Vec<Path<'_>> {
         fn path(part: &str) -> Path<'_> {
             let (d, rest) = part.split_once('"').unwrap();
             let mut subs: Vec<(Vec<(f64, f64)>, bool)> = vec![];
@@ -3375,7 +3400,7 @@ mod tests {
 
     /// How far the paint of a drawing reaches, as left, top, right, bottom: its points and half the
     /// stroke width around them, plus the tips of the mitred corners of its first `tipped` paths.
-    fn painted(svg: &str, tipped: usize) -> [f64; 4] {
+    pub(crate) fn painted(svg: &str, tipped: usize) -> [f64; 4] {
         let mut e = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
         let mut grow = |x: f64, y: f64, r: f64| e = [e[0].min(x - r), e[1].min(y - r), e[2].max(x + r), e[3].max(y + r)];
         let unit = |v: (f64, f64)| (v.0 / v.0.hypot(v.1), v.1 / v.0.hypot(v.1));
@@ -3402,7 +3427,7 @@ mod tests {
         e
     }
 
-    fn inside(outline: &[(f64, f64)], p: (f64, f64)) -> bool {
+    pub(crate) fn inside(outline: &[(f64, f64)], p: (f64, f64)) -> bool {
         let mut hit = false;
         for (i, a) in outline.iter().enumerate() {
             let b = outline[(i + 1) % outline.len()];
@@ -4400,7 +4425,7 @@ mod tests {
     }
 
     /// As much as a label's field holds, and a little more.
-    const LONG: &str = "The rearguard holds the lower gate until the last of the column is through, falls back by sections to the second line, and there relieves the engineers, who are to bring down the vault behind them; no gun is to be left on the road, and the wounded go first.";
+    pub(crate) const LONG: &str = "The rearguard holds the lower gate until the last of the column is through, falls back by sections to the second line, and there relieves the engineers, who are to bring down the vault behind them; no gun is to be left on the road, and the wounded go first.";
 
     /// A label of more letters than a line has is drawn whole, on as many lines as it takes, and what is under it goes down:
     /// no label meets another, or the frame, the pole or the arrow at any bearing, on any frame. One that a line has room
@@ -4773,7 +4798,7 @@ mod tests {
     }
 
     /// Dice for the tests' charts: the same throws every time. Each throw is under `n`.
-    fn dice(mut seed: u64) -> impl FnMut(usize) -> usize {
+    pub(crate) fn dice(mut seed: u64) -> impl FnMut(usize) -> usize {
         move |n| {
             seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
             (seed >> 33) as usize % n
