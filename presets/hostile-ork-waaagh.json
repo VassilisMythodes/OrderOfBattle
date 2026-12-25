@@ -1,0 +1,98 @@
+{
+  "mode": "40k",
+  "look": { "style": "overlay", "title": "Enemy Order of Battle: Waaagh! Uzdrak", "marking": "Secret: not to go forward of battalion HQ", "footer": "Intelligence section, Tolvane 88th, Day 31", "sizenames": "brigade=Waaagh!, battalion=Warband, company=Mob", "crest": "aquila" },
+  "unit": {
+    "folk": "xenos", "icon": "w40-warboss", "size": "brigade", "standing": "hostile",
+    "name": "Waaagh! Uzdrak", "commander": "Warlord Uzdrak", "notes": "Largest Ork yet reported", "hqcount": "60?", "hqkit": "1 Battlewagon",
+    "subordinates": [
+      { "folk": "xenos", "icon": "w40-weirdboy", "relation": "embedded", "standing": "hostile",
+        "name": "Weirdboy Zizgit", "notes": "Felt by the astropath" },
+      { "folk": "xenos", "icon": "w40-nob-with-waaagh-banner", "relation": "embedded", "standing": "hostile",
+        "name": "Nob Brugnak", "notes": "Flies the colours of the 88th" },
+      { "folk": "xenos", "icon": "w40-boyz", "size": "battalion", "standing": "hostile",
+        "name": "Goff Warband", "commander": "Warboss Skarmog", "notes": "Main body", "hqcount": "20?",
+        "subordinates": [
+          { "folk": "xenos", "icon": "w40-nobz", "mod1": "melee", "size": "platoon", "standing": "hostile",
+            "name": "Nobz", "wargear": "Big choppas", "notes": "Warboss's guard", "location": "Grid 2755", "count": "25?" },
+          { "folk": "xenos", "icon": "w40-boyz", "mod1": "melee", "size": "company", "stack": 3, "standing": "hostile",
+            "name": "Boyz", "wargear": "Choppas, sluggas", "notes": "Three mobs counted", "location": "Grid 2956", "sighted": "Day 30, 1410", "count": "200?" },
+          { "folk": "xenos", "icon": "w40-boyz", "mod1": "melee", "mod2": "veteran", "size": "company", "standing": "hostile", "status": "bloodied",
+            "name": "Skarboyz", "wargear": "Choppas, sluggas", "notes": "Shelled, Day 28", "location": "Grid 3054", "count": "90?",
+            "subordinates": [
+              { "folk": "xenos", "icon": "w40-painboy", "relation": "embedded", "standing": "hostile",
+                "name": "Painboy Nogrit", "notes": "The wounded avoid him" }
+            ] },
+          { "folk": "xenos", "icon": "w40-meganobz", "size": "squad", "relation": "attached", "standing": "hostile",
+            "name": "Meganobz", "throng": "Bad Moons", "wargear": "Kustom shootas", "notes": "Paid in teeth", "count": "10+" }
+        ] },
+      { "folk": "xenos", "icon": "w40-warbikers", "size": "battalion", "standing": "hostile",
+        "name": "Speed Freeks", "throng": "Evil Sunz", "notes": "All vehicles red", "hqcount": "15?",
+        "subordinates": [
+          { "folk": "xenos", "icon": "w40-warboss-on-warbike", "relation": "embedded", "standing": "hostile",
+            "name": "Warboss Wazgrot", "notes": "Rides in the lead" },
+          { "folk": "xenos", "icon": "w40-warbikers", "size": "platoon", "standing": "hostile",
+            "name": "Warbikers", "wargear": "Dakkaguns", "location": "Grid 2968", "sighted": "Day 31, 0540", "count": "40?", "direction": 90 },
+          { "folk": "xenos", "icon": "w40-trukk", "size": "company", "standing": "hostile",
+            "name": "Trukk Boyz", "wargear": "Shootas, 9 Trukks", "location": "Grid 2767", "sighted": "Day 31, 0540", "count": "110?", "direction": 90 },
+          { "folk": "xenos", "icon": "w40-deffkoptas", "size": "section", "standing": "hostile", "status": "destroyed",
+            "name": "Deffkoptas", "wargear": "Rokkit launchas", "notes": "6 shot down by Hydras", "location": "Grid 3166", "sighted": "Day 26, 0655" }
+        ] },
+      { "folk": "xenos", "icon": "w40-lootas", "size": "battalion", "standing": "hostile",
+        "name": "Deathskull Warband", "notes": "Follows the fighting", "hqcount": "40?",
+        "subordinates": [
+          { "folk": "xenos", "icon": "w40-big-mek-in-mega-armour", "relation": "embedded", "standing": "hostile",
+            "name": "Big Mek Fizgrub", "wargear": "Kustom force field", "notes": "Builds the Stompa" },
+          { "folk": "xenos", "icon": "w40-lootas", "size": "company", "standing": "hostile",
+            "name": "Lootas", "wargear": "Deffguns", "notes": "Strip wrecks overnight", "location": "Grid 2851", "count": "90?" },
+          { "folk": "xenos", "icon": "w40-leman-russ-battle-tank", "size": "platoon", "standing": "hostile",
+            "name": "Looted Tanks", "wargear": "4 Leman Russ", "notes": "Ours until Day 12", "location": "Grid 2650", "sighted": "Day 27, 1130", "count": "20?",
+            "subordinates": [
+              { "folk": "xenos", "icon": "w40-mekboyz", "relation": "embedded", "standing": "hostile",
+                "name": "Mek Gubnatz", "notes": "Painted them blue" }
+            ] },
+          { "folk": "xenos", "icon": "w40-stompa", "size": "section", "standing": "hostile", "status": "expected",
+            "name": "Stompa", "wargear": "Deffkannon", "notes": "Under construction", "location": "Grid 2249", "sighted": "Day 25, 0910" }
+        ] },
+      { "folk": "xenos", "icon": "w40-kommandos", "size": "battalion", "standing": "hostile",
+        "name": "Blood Axe Warband", "commander": "Warboss Krotzig", "notes": "Styles himself General", "hqcount": "20?",
+        "subordinates": [
+          { "folk": "xenos", "icon": "w40-kommandos", "size": "squad", "standing": "hostile",
+            "name": "Kommandos", "wargear": "Stikkbombs", "notes": "Behind our lines", "count": "15?",
+            "subordinates": [
+              { "folk": "xenos", "icon": "hero", "relation": "embedded", "standing": "hostile",
+                "name": "Boss Nob Skulka", "notes": "Seen in the depot" }
+            ] },
+          { "folk": "xenos", "icon": "w40-boyz", "size": "company", "standing": "hostile",
+            "name": "Boyz", "wargear": "Shootas", "notes": "Dug in, camouflaged", "location": "Grid 3044", "count": "250?" },
+          { "folk": "xenos", "icon": "w40-mek-gunz", "size": "section", "standing": "hostile", "feint": true,
+            "name": "Gun Position", "wargear": "Pipes on carts", "notes": "Dummy, drew 300 shells", "location": "Grid 3146", "sighted": "Day 23, 1600" },
+          { "folk": "xenos", "icon": "infantry", "size": "company", "standing": "unknown",
+            "name": "Unidentified", "wargear": "Lasguns", "notes": "Guard helmets, no vox", "location": "Grid 3142", "sighted": "Day 30, 0420", "count": "100?" }
+        ] },
+      { "folk": "xenos", "icon": "w40-beast-snagga-boyz", "size": "battalion", "standing": "hostile",
+        "name": "Snakebite Warband", "notes": "No vehicles", "hqcount": "25?",
+        "subordinates": [
+          { "folk": "xenos", "icon": "w40-beastboss", "relation": "embedded", "standing": "hostile",
+            "name": "Beastboss Grondak", "notes": "Rides a squigosaur" },
+          { "folk": "xenos", "icon": "w40-squighog-boyz", "mod2": "mounted", "size": "platoon", "standing": "hostile",
+            "name": "Squighog Boyz", "wargear": "Stikkas", "location": "Grid 3038", "sighted": "Day 31, 0615", "count": "30?", "direction": 0 },
+          { "folk": "xenos", "icon": "w40-beast-snagga-boyz", "mod1": "melee", "size": "company", "standing": "hostile", "status": "bloodied",
+            "name": "Beast Snaggas", "wargear": "Choppas", "notes": "Bombed by Marauders", "location": "Grid 2937", "count": "180?" },
+          { "folk": "xenos", "icon": "w40-gretchin", "size": "company", "standing": "hostile",
+            "name": "Gretchin", "wargear": "Grot blastas", "notes": "Sent ahead into mines", "location": "Grid 3039", "count": "800+",
+            "subordinates": [
+              { "folk": "xenos", "icon": "w40-runtherd", "relation": "embedded", "standing": "hostile",
+                "name": "Runtherd Skabwit", "notes": "Named by deserters" }
+            ] },
+          { "folk": "xenos", "inscription": "?", "size": "company", "standing": "unknown",
+            "name": "Unidentified Herd", "wargear": "No howdahs seen", "notes": "May be local grox", "location": "Grid 2634", "sighted": "Day 28, 1730", "count": "300?" }
+        ] },
+      { "folk": "xenos", "icon": "w40-flash-gitz", "size": "platoon", "standing": "neutral",
+        "name": "Freebooterz", "wargear": "Snazzguns", "notes": "Will defect if paid", "location": "Grid 2461", "sighted": "Day 29, 2200", "count": "40?",
+        "subordinates": [
+          { "folk": "xenos", "icon": "hero", "relation": "embedded", "standing": "neutral",
+            "name": "Kaptin Molgrik", "notes": "Known by his hat" }
+        ] }
+    ]
+  }
+}

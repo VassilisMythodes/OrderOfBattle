@@ -259,7 +259,7 @@ The Customise section of the form changes the selected unit only.
 
 The examples at the top of the page each replace the current chart with a finished one. The
 download icon beside an example saves it as a chart file. Each mode has a small, a medium and a
-large chart. The larger the chart, the more labels and notes its units have. Each mode also has three
+large chart. The larger the chart, the more labels and notes its units have. Each mode also has six
 more charts under the heading Other.
 
 | Example | Mode | Size | Theme |
@@ -270,16 +270,22 @@ more charts under the heading Other.
 | Dwarf Band of Misfits | Fantasy, Other | Small | Runestone |
 | Empire Veteran Mercenaries | Fantasy, Other | Medium | Ranger's map |
 | Ogre Host of Four Tribes | Fantasy, Other | Large | Forge |
+| Norscan Raiding Fleet | Fantasy, Other | Small | Runestone, Norse lettering |
+| Vampire Counts Household | Fantasy, Other | Medium | Grudge ledger, blackletter |
+| Skaven Warlord Clan | Fantasy, Other | Medium | Forge |
 | Ultramarines 1st Demi-Company | Warhammer 40,000 | Small | Ecclesiarchy missal |
 | Cadian 731st Infantry Regiment | Warhammer 40,000 | Medium | Munitorum parchment |
 | Army Group Meridian | Warhammer 40,000 | Large | NATO, full colour |
 | Assassinorum Execution Force | Warhammer 40,000, Other | Small | Officio Prefectus |
 | Inquisitorial Kill Team | Warhammer 40,000, Other | Medium | Inquisitorial dossier |
 | Custodes Detachment | Warhammer 40,000, Other | Small | Mechanicus noosphere |
+| Death Guard Vectorium | Warhammer 40,000, Other | Small | Krieg trench map |
+| Rogue Trader Expedition | Warhammer 40,000, Other | Medium | Green dataslate |
+| Hostile Ork Waaagh! | Warhammer 40,000, Other | Medium | Chinagraph overlay |
 
-- The small charts have six or seven symbols, and the three under Other 15 to 21. Each unit shows its
+- The small charts have six or seven symbols, and the five under Other 15 to 23. Each unit shows its
   designation and strength, with its commander or a named individual.
-- The medium charts have about 25 symbols, and the two under Other 31 and 34. Most units also show
+- The medium charts have about 25 symbols, and the six under Other 27 to 37. Most units also show
   their equipment, and some have notes.
 - The large charts have 55 and 62 symbols. Each unit also shows its location, date-time group and
   notes. The three armies of the Grand Alliance and the three regiments of the Army Group have a
@@ -287,6 +293,19 @@ more charts under the heading Other.
   medium chart.
 - In the charts under Other, most units have one or two named individuals attached, such as a
   Vindicare Assassin, a Hospitaller, a Giant Slayer or an unlicensed wizard.
+- The Hostile Ork Waaagh! is an enemy order of battle, as the intelligence section of an Imperial
+  Guard regiment keeps it. Its units are hostile, two are unidentified and one is neutral. Strengths
+  are estimates such as 200? and 800+. Two units are understrength, one is destroyed, one is
+  anticipated and one is a dummy position. Many have a grid reference, a date-time group or a
+  direction of movement.
+- The Rogue Trader Expedition has the frames of eight services in one chart, with a Kroot kindred
+  attached to the household troops.
+- The Death Guard Vectorium has squads of seven and a strength of 343, which is seven times seven
+  times seven.
+- The Skaven Warlord Clan has contingents hired from the four Great Clans. Each clan has one colour.
+- The Vampire Counts Household uses the blackletter lettering and the Norscan Raiding Fleet the
+  rune-style capitals. In the Norscan fleet the crews are drawn under their longships, one ship is
+  destroyed and one crew has battle honours.
 - The chart of Karaz-a-Karak and Karak Kadrin has two commands: the throng of Karaz-a-Karak under High
   King Thorgrim, and the throng of Karak Kadrin under King Ungrim. Each hold has one colour.
 - In the Grand Alliance the Empire's units have the colours of their provinces or cities, and the
@@ -299,9 +318,10 @@ more charts under the heading Other.
   the Ordo Hereticus, and a Mission of the Order of the Bloody Rose under a Canoness.
 - The Ogre host has two commands of two tribes each, one under a Tyrant and one under a Slaughtermaster.
   Each tribe has one colour.
-- The four charts with two commands and the Grand Alliance have units attached to other formations. Set
-  View to Deployment chart to see them there. In the four with two commands, some of these units serve
-  under the other commander.
+- The four charts with two commands, the Grand Alliance, and the Norscan, Vampire Counts, Skaven,
+  Death Guard and Rogue Trader charts have units attached to other formations. Set View to Deployment
+  chart to see them there. In the four with two commands, some of these units serve under the other
+  commander.
 - The Cadian regiment has a headquarters with its staff, battalions under Majors, companies under
   Captains, and a repair company directly under the regiment. Only the headquarters unit has the staff
   line, with the echelon of the formation it commands.

@@ -1,0 +1,96 @@
+{
+  "mode": "40k",
+  "look": { "style": "dataslate", "lines": "solid", "frames": "service", "border": "rule", "crest": "aquila", "title": "Calderwick Dynasty Landing Party", "marking": "Dynasty papers, not for the creditors", "footer": "Compiled by the acting purser, day 9 ashore", "sizenames": "company=Landing party, platoon=Party" },
+  "unit": {
+    "folk": "navy", "icon": "w40-rogue-trader", "size": "company",
+    "name": "Landing Party", "commander": "Lord-Captain Maud Calderwick", "notes": "Holds the Warrant of Trade", "throng": "Calderwick Dynasty", "location": "Camp Phineas", "motto": "What we find, we keep", "hqcount": "6",
+    "subordinates": [
+      { "folk": "telepathica", "icon": "astropath", "relation": "embedded",
+        "name": "Astropath Corwin Sool", "notes": "Registers the world with Terra" },
+      { "folk": "telepathica", "icon": "w40-fleet-navigator", "relation": "embedded", "fill": "custom", "colour": "#1f5c4a", "colourname": "Navis Nobilite",
+        "name": "Navigator Ione Vasquelin", "notes": "Her House bills by the jump" },
+      { "folk": "sororitas", "icon": "w40-famulous", "relation": "embedded",
+        "name": "Sister Famulous Aldith", "notes": "Arranging the heir's match" },
+      { "folk": "munitorum", "icon": "scribe", "standing": "neutral", "relation": "embedded",
+        "name": "Odalys Verhoeven", "notes": "Agent of the lienholders" },
+      { "folk": "navy", "icon": "w40-servo-skulls", "relation": "embedded",
+        "name": "Phineas Calderwick", "notes": "Founder, now a servo-skull" },
+      { "folk": "navy", "icon": "voidship", "size": "platoon",
+        "name": "Ship's Detachment", "commander": "Void-master Ilsabet Crane", "notes": "Next prize ship is hers", "hqcount": "2",
+        "subordinates": [
+          { "folk": "navy", "icon": "w40-voidsmen-at-arms", "size": "squad",
+            "name": "Voidsmen-at-Arms", "commander": "Bosun Skene", "wargear": "Lasguns, 1 rotor cannon", "count": "12",
+            "subordinates": [
+              { "folk": "navy", "icon": "hero", "relation": "embedded",
+                "name": "Scupper", "notes": "Canid, on full rations" }
+            ] },
+          { "folk": "navy", "icon": "w40-arvus-lighter", "size": "section",
+            "name": "Flight Crews", "wargear": "3 Arvus lighters", "count": "10",
+            "subordinates": [
+              { "folk": "navy", "icon": "lander", "relation": "embedded",
+                "name": "Pilot Renny Oake", "notes": "Owed wages since Footfall" },
+              { "folk": "navy", "icon": "hero", "relation": "embedded",
+                "name": "Jasper Calderwick", "notes": "Heir, stays with the lighters" }
+            ] },
+          { "folk": "navy", "icon": "w40-sword-frigate", "relation": "support",
+            "name": "Lawful Increase", "commander": "First Officer Juno Hallam", "wargear": "Sword-class frigate", "notes": "In orbit, mortgaged twice" }
+        ] },
+      { "folk": "pdf", "icon": "w40-household-troops", "size": "platoon",
+        "name": "Household Troops", "commander": "Arch-Militant Rurik Stroud", "notes": "Fee doubles under fire", "hqcount": "3",
+        "subordinates": [
+          { "folk": "pdf", "icon": "w40-field-chirurgeons", "relation": "embedded",
+            "name": "Chirurgeon Mal Pond", "notes": "Paid per limb saved" },
+          { "folk": "pdf", "icon": "liaison", "relation": "embedded",
+            "name": "Interpreter Yoris Penn", "notes": "Speaks Kroot, more or less" },
+          { "folk": "pdf", "icon": "w40-household-troops", "mod2": "carapace", "size": "section",
+            "name": "House Guard", "commander": "Sgt. Oda Finch", "wargear": "Lasguns, carapace", "notes": "Sworn to the dynasty", "count": "20" },
+          { "folk": "pdf", "icon": "w40-heavy-stubbers", "size": "team", "attachedto": "Explorator Party",
+            "name": "Weapons Team", "wargear": "2 heavy stubbers", "notes": "Hired out to the Explorator", "count": "6" },
+          { "folk": "xenos", "icon": "w40-kroot-mercenary-kindred", "size": "squad", "relation": "attached",
+            "name": "Carnivores", "throng": "Kindred of the Long Hunt", "wargear": "Kroot rifles, 4 hounds", "notes": "Contract includes the dead", "count": "16",
+            "subordinates": [
+              { "folk": "xenos", "icon": "w40-kroot-war-shaper", "relation": "embedded",
+                "name": "Shaper Jhokka Krey", "notes": "Decides what the kindred eats" }
+            ] }
+        ] },
+      { "folk": "mechanicus", "icon": "w40-basilikon-astra", "size": "platoon", "relation": "attached",
+        "name": "Explorator Party", "commander": "Explorator Arkwright-Rho", "notes": "Claims all archeotech", "throng": "The Lathes", "hqcount": "3",
+        "subordinates": [
+          { "folk": "mechanicus", "icon": "w40-lexmechanics", "relation": "embedded",
+            "name": "Lexmechanic Phi-Lum", "notes": "Copies our charts, denies it" },
+          { "folk": "mechanicus", "icon": "enginseer", "relation": "embedded",
+            "name": "Genetor Vess-Ohm", "notes": "Has asked for a Kroot" },
+          { "folk": "mechanicus", "icon": "w40-surveyor-servitor", "size": "team",
+            "name": "Survey Servitors", "wargear": "Auspex arrays", "count": "6" },
+          { "folk": "mechanicus", "icon": "w40-skitarii-rangers", "size": "squad",
+            "name": "Skitarii Rangers", "commander": "Alpha Kor-17", "wargear": "Galvanic rifles", "count": "10" }
+        ] },
+      { "folk": "munitorum", "icon": "supply", "size": "platoon",
+        "name": "Factors and Cargo", "commander": "Seneschal Ottoline Marsh", "notes": "Keeps both ledgers", "hqcount": "2",
+        "subordinates": [
+          { "folk": "munitorum", "icon": "scribe", "size": "team",
+            "name": "Assay Office", "wargear": "Scales, strongbox", "count": "5",
+            "subordinates": [
+              { "folk": "munitorum", "icon": "logistics", "relation": "embedded",
+                "name": "Assayer Pim Molen", "notes": "Takes a fiftieth share" }
+            ] },
+          { "folk": "munitorum", "icon": "labour", "size": "section", "status": "bloodied",
+            "name": "Stevedores", "wargear": "2 Cargo-8 haulers", "notes": "Two lost to the fauna", "count": "24",
+            "subordinates": [
+              { "folk": "munitorum", "icon": "w40-munition-handlers", "relation": "embedded",
+                "name": "Servitor Gamma-4", "notes": "Formerly the purser" }
+            ] }
+        ] },
+      { "folk": "ministorum", "icon": "w40-missionarus-galaxia", "size": "platoon", "relation": "attached",
+        "name": "Mission", "commander": "Missionary Ambrose Quill", "notes": "Was promised a cathedral", "throng": "Missionarus Galaxia", "hqcount": "1",
+        "subordinates": [
+          { "folk": "ministorum", "icon": "w40-frateris-militia", "size": "squad",
+            "name": "Frateris Militia", "wargear": "Autoguns", "notes": "No converts to date", "count": "15",
+            "subordinates": [
+              { "folk": "ministorum", "icon": "priest", "relation": "embedded",
+                "name": "Brother Gil Hask", "notes": "Penitent, was a pirate" }
+            ] }
+        ] }
+    ]
+  }
+}

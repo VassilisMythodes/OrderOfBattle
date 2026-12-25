@@ -9,12 +9,18 @@ pub const PRESETS: &[(&str, &str, &str, &str)] = &[
     ("", "Other", "Dwarf Band of Misfits", include_str!("../presets/dwarf-band-of-misfits.json")),
     ("", "Other", "Empire Veteran Mercenaries", include_str!("../presets/empire-veteran-mercenaries.json")),
     ("", "Other", "Ogre Host of Four Tribes", include_str!("../presets/ogre-host-of-four-tribes.json")),
+    ("", "Other", "Norscan Raiding Fleet", include_str!("../presets/norscan-raiding-fleet.json")),
+    ("", "Other", "Vampire Counts Household", include_str!("../presets/vampire-counts-household.json")),
+    ("", "Other", "Skaven Warlord Clan", include_str!("../presets/skaven-warlord-clan.json")),
     ("40k", "", "Ultramarines 1st Demi-Company", include_str!("../presets/ultramarines-1st-demi-company.json")),
     ("40k", "", "Cadian 731st Infantry Regiment", include_str!("../presets/cadian-731st-infantry-regiment.json")),
     ("40k", "", "Army Group Meridian", include_str!("../presets/army-group-meridian.json")),
     ("40k", "Other", "Assassinorum Execution Force", include_str!("../presets/assassinorum-execution-force.json")),
     ("40k", "Other", "Inquisitorial Kill Team", include_str!("../presets/inquisitorial-kill-team.json")),
     ("40k", "Other", "Custodes Detachment", include_str!("../presets/custodes-detachment.json")),
+    ("40k", "Other", "Death Guard Vectorium", include_str!("../presets/death-guard-vectorium.json")),
+    ("40k", "Other", "Rogue Trader Expedition", include_str!("../presets/rogue-trader-expedition.json")),
+    ("40k", "Other", "Hostile Ork Waaagh!", include_str!("../presets/hostile-ork-waaagh.json")),
 ];
 
 #[cfg(test)]
