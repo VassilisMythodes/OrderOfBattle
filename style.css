@@ -116,14 +116,14 @@ input[type=color]::-webkit-color-swatch { border: 0; border-radius: var(--line);
 input[type=color]::-moz-color-swatch { border: 0; border-radius: var(--line); }
 input:is([name=emblem], [name=badge], [name=crestown]), #own-pad-paste { font-family: var(--mono); font-size: var(--t-2); }
 /* a field for a long label starts as tall as any other and grows with its text, where the browser can */
-textarea { height: auto; min-height: var(--h); padding: var(--s-2); resize: vertical; field-sizing: content; }
+textarea { height: auto; min-height: var(--h); padding: calc((var(--h) - var(--t-3) * var(--lh-tight)) / 2 - var(--line)) var(--s-2); line-height: var(--lh-tight); resize: vertical; field-sizing: content; }
 ::placeholder { color: var(--ink-3); opacity: 1; }
 /* a label above its control and its hint under it. Each takes three rows of the form's grid, its words, its control and its
    hint, so across a row of fields the words, the controls and the hints each line up: the words sit on the control when a
-   neighbour's run to two lines, and a neighbour's hint pushes nothing down */
+   neighbour's run to two lines, and a neighbour's hint or long text pushes nothing down */
 :is(.part, .grid, .fields) > label, .pad-paste { display: grid; align-items: end; gap: var(--s-1); min-width: 0; color: var(--ink-2); font-size: var(--t-2); line-height: var(--lh-tight); }
 :is(.part, .grid, .fields) > label { grid-row: span 3; grid-template-rows: subgrid; }
-:is(.part, .grid, .fields) > label > .hint { align-self: start; }
+:is(.part, .grid, .fields) > label > :is(input, select, textarea, .hint) { align-self: start; }
 /* a path is long: its field has the row to itself */
 :is(.grid, .fields) > label:has(> input:is([name=emblem], [name=badge], [name=crestown])) { grid-column: 1 / -1; }
 legend { padding: 0; margin-bottom: var(--s-2); color: var(--ink-2); font-size: var(--t-2); }
@@ -181,7 +181,7 @@ fieldset > .grid { grid-template-columns: repeat(auto-fit, minmax(var(--col), 1f
 .sheet:has(> #tree > label:only-of-type:not([data-units])) { max-height: none; }
 .sheet > .actions { justify-content: center; margin-top: var(--s-3); }
 .sheet:not(:has(> #tree > label:only-of-type:not([data-units]))) > .actions { display: none; }
-.sheet:has(> #tree > label:only-of-type:not([data-units]))::after { content: "You can also edit this unit below or open an example."; display: block; margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-align: center; }
+.sheet:has(> #tree > label:only-of-type:not([data-units]))::after { content: var(--next, "You can also edit this unit below or open an example."); display: block; margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-align: center; }
 .tree label { transition: background-color var(--ease); }
 .tree label:hover { outline: var(--line) dashed var(--pick); }
 /* a symbol is lit for the unit in the form, also where that is stacked or hidden in it */
@@ -315,22 +315,25 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 .examples > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
 .examples a { display: inline-flex; align-items: center; min-height: var(--h); color: var(--ink); font-size: var(--t-3); }
 .examples a[download] { justify-content: center; min-width: var(--h); color: var(--ink-2); font-size: var(--t-2); }
+/* a tree's presets, on a row over its settings */
+#packs { margin-bottom: var(--s-2); }
 /* the chart's settings: Theme, Title and View in sight, the rest folded, the two limits at the end of the row */
 /* the bars, the strip and the desk span the window; the checks and the editor keep to the page's column */
 #chart > #look.strip { display: block; width: auto; margin: var(--s-2) var(--gutter) 0; }
-#look .fold-panel > label { display: flex; flex: 0 1 auto; align-items: center; gap: var(--s-2); min-width: 0; color: var(--ink-2); font-size: var(--t-2); white-space: nowrap; }
-#look .fold-panel > label > :is(select, input) { flex: 0 1 var(--field-w); width: var(--field-w); min-width: 0; }
-#look .fold-panel > label > select[name=style] { flex-basis: var(--theme-w); width: var(--theme-w); }
-#look .fold-panel > label > select:is([name=view], [name=flow]) { flex-basis: auto; width: auto; }
-#look .fold-panel > .limit > input { flex: none; width: var(--limit-w); }
+#look :is(.fold-panel, .limits) > label { display: flex; flex: 0 1 auto; align-items: center; gap: var(--s-2); min-width: 0; color: var(--ink-2); font-size: var(--t-2); white-space: nowrap; }
+#look :is(.fold-panel, .limits) > label > :is(select, input) { flex: 0 1 var(--field-w); width: var(--field-w); min-width: 0; }
+#look :is(.fold-panel, .limits) > label > select[name=style] { flex-basis: var(--theme-w); width: var(--theme-w); }
+#look :is(.fold-panel, .limits) > label > select:is([name=view], [name=flow]) { flex-basis: auto; width: auto; }
+#look :is(.fold-panel, .limits) > .limit > input { flex: none; width: var(--limit-w); }
 /* where the row is too short for all of it, this much for More settings sends both limits to the next row, not one;
-   on a small tablet a shorter Title keeps View in the first */
-@media (min-width: 761px) and (max-width: 1363px) { .more { flex-basis: 27%; } }
+   on a small tablet a shorter Title keeps View in the first. A tree's settings are fewer, and hold the two together */
+@media (min-width: 761px) and (max-width: 1363px) { .more:has(+ .limit) { flex-basis: 27%; } }
 @media (max-width: 800px) { #look { --field-w: 140px; } }
 .more[open] { flex-basis: 100%; }
 .more > .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-3) var(--s-4); margin: var(--s-2) 0 var(--s-2); }
 .more .checks { grid-column: 1 / -1; }
-.more + .limit { margin-left: auto; }
+.limits { display: flex; gap: var(--s-4); }
+.more + * { margin-left: auto; }
 /* the unit editor: the preview beside the form, the form in headed sections */
 main { display: grid; grid-template-columns: minmax(var(--aside-min), var(--aside)) minmax(0, 1fr); gap: var(--s-6); align-items: start; margin-top: var(--s-6); padding-top: var(--s-6); border-top: var(--line) solid var(--rule); }
 /* below the bars */
@@ -386,8 +389,9 @@ footer { margin-top: var(--s-7); padding: var(--s-4) 0 var(--s-6); border-top: v
   #preview { height: var(--preview-sm); padding: var(--s-2); }
   .preview-actions { flex-direction: column; align-items: stretch; margin-top: 0; }
   #look .fold-panel { padding: var(--s-2) 0; }
-  #look .fold-panel > :is(label, .limit) { flex: 1 1 100%; white-space: normal; }
-  #look .fold-panel > label > :is(select, input) { flex: 1 1 auto; }
+  #look :is(.fold-panel, .limits) > label { flex: 1 1 100%; white-space: normal; }
+  #look :is(.fold-panel, .limits) > label > :is(select, input) { flex: 1 1 auto; }
+  .limits { display: contents; }
   .more + .limit { margin-left: 0; }
   #forces { --middle: 36%; }
   #forces :is(td, th) { padding: var(--s-1); }
@@ -455,6 +459,7 @@ html:not(.grim) .grim-only { display: none; }
 html.grim .fantasy-only { display: none; }
 /* what is about units is gone from the Family tree tab, and what is about persons from the others */
 html[data-tree] .unit-only, html:not([data-tree]) .tree-only { display: none !important; }
+html[data-tree] { --next: "Edit this person below, add others with the buttons above or open an example."; }
 /* the Opposition tab compares two charts and edits none: what edits a chart is gone from it, and what exports the comparison until there is one. The other tabs have no comparison */
 html[data-opposed] :is(.toolbar, #look, main, .fold-panel > .menu, #open, #chart-json, #reset, #sheets:not(:has(svg)), .sheet:has(> .tree:empty)), html:not([data-opposed]) #forces { display: none !important; }
 html[data-opposed] .appbar .fold:not(:has(#chart-svg[href])) { visibility: hidden; }
