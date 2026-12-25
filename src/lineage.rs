@@ -7,7 +7,7 @@
 use crate::art::{self, Art, Frame};
 use crate::imperial::{self, Style};
 use crate::packs::{pack, Pack, PACKS};
-use crate::symbol::{broken, contrast, crowded, dashes, decorate, document, draws, esc, grid, hand, hex, kit, knob, layout, named, over, picture, place, points, round, scale, sizename, span, style, tips, wire, Canvas, Item, Unit, DROP, MAX_LABEL, MAX_TEXT, ROW, WRAP};
+use crate::symbol::{broken, contrast, crowded, dashes, decorate, document, draws, esc, grid, hand, hex, kit, knob, layout, named, neighbour, over, picture, place, points, round, scale, sizename, span, style, tips, under, wire, Canvas, Item, Spot, Unit, DROP, MAX_LABEL, MAX_TEXT, ROW, WRAP};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
@@ -107,6 +107,21 @@ fn family(units: &[Unit]) -> (Vec<Option<usize>>, Vec<bool>) {
 /// Whether person `i` is drawn beside the person above.
 pub fn partner(units: &[Unit], i: usize) -> bool {
     family(&units[..=i]).1[i]
+}
+
+/// Where person `at` goes to move `left` on the tree, or else right, as `symbol::spots`, if they can: past the next child
+/// there, and a partner past the next partner. Partners stand by turns on the right and the left of the person, the first
+/// of them on the right, so the one drawn next is mostly the last but one or the next but one of the list.
+pub fn sideways(units: &[Unit], at: usize, left: bool) -> Option<Vec<(usize, Spot)>> {
+    let beside = family(units).1;
+    if !beside[at] {
+        return neighbour(units, at, left, |j| beside[j]).map(|j| vec![(at, if left { Spot::Before(j) } else { Spot::After(j) })]);
+    }
+    let all: Vec<usize> = under(units, over(units, at)?).filter(|&i| beside[i]).collect();
+    let n = all.iter().position(|&i| i == at)?;
+    let to = if (n % 2 == 1) == left { n + 2 } else if n < 2 { 1 - n } else { n - 2 };
+    let (first, last) = (n.min(to), n.max(to));
+    Some(vec![(*all.get(last)?, Spot::Before(all[first])), (all[first], Spot::After(all[last - 1]))])
 }
 
 /// A field as words on one line, shortened to a line's worth of letters, or none if it is blank.
@@ -736,6 +751,54 @@ mod tests {
     ];
 
     /// A new person is blank but for the frame, and the group of the person that a child or a sibling was added from.
+    /// Move left and Move right take a partner one place that way in the row, past the partner drawn there, and a child past
+    /// the next child of the same parents.
+    #[test]
+    fn a_move_goes_the_way_it_says() {
+        let tree = [(0, "name=Aldo"), (1, "tie=spouse"), (2, ""), (1, "name=Egon"), (1, "tie=consort"), (1, "tie=spouse"), (2, ""), (1, "tie=spouse"), (1, "name=Falk"), (1, "tie=spouse")];
+        let row = |tree: &[Unit]| {
+            let boxes = chart(tree).2;
+            let mut row: Vec<usize> = (0..tree.len()).filter(|&i| i == 0 || partner(tree, i)).collect();
+            row.sort_by(|&a, &b| boxes[a][0].total_cmp(&boxes[b][0]));
+            row
+        };
+        list("mode=tree", &tree, |tree| {
+            let before = row(tree);
+            assert_eq!(before, [7, 4, 0, 1, 5, 9]);
+            for (n, &i) in before.iter().enumerate().filter(|p| *p.1 > 0) {
+                for left in [true, false] {
+                    let next = if left { (0..n).rev().find(|&m| before[m] > 0) } else { (n + 1..before.len()).find(|&m| before[m] > 0) };
+                    let spots = sideways(tree, i, left);
+                    assert_eq!(spots.is_some(), next.is_some(), "person {i}, left: {left}");
+                    let (Some(spots), Some(next)) = (spots, next) else { continue };
+                    let order = crate::symbol::reassign(tree, &spots).unwrap();
+                    let moved: Vec<Unit> = order.iter().map(|o| (o.0, tree[o.1].1)).collect();
+                    let mut wanted = before.clone();
+                    wanted.swap(n, next);
+                    assert_eq!(row(&moved).iter().map(|&i| order[i].1).collect::<Vec<_>>(), wanted, "person {i}, left: {left}");
+                }
+            }
+            assert_eq!([sideways(tree, 3, true), sideways(tree, 3, false)], [None, Some(vec![(3, Spot::After(8))])]);
+            assert_eq!([sideways(tree, 0, true), sideways(tree, 2, false)], [None, None]);
+        });
+    }
+
+    /// A drop on the edge of a child puts a person beside that child, also where a partner of the parent stands over the child:
+    /// the two are no column.
+    #[test]
+    fn a_partner_makes_no_column() {
+        use crate::symbol::{aim, Laid};
+        for (flow, sides) in [("", ["left", "under", "right"]), ("vertical", ["under"; 3])] {
+            list(&format!("mode=tree&flow={flow}"), &[(0, ""), (1, ""), (1, ""), (1, "tie=spouse"), (0, "")], |tree| {
+                let boxes = chart(tree).2;
+                let laid: Vec<(usize, Laid)> = tree.iter().zip(&boxes).enumerate().map(|(i, (p, b))| (p.0, Laid { rect: *b, individual: false, units: vec![i] })).collect();
+                let [x, y, w, h] = boxes[2];
+                assert_eq!(boxes[3][0] < x + w && x < boxes[3][0] + boxes[3][2], flow.is_empty(), "whether the partner stands over the child");
+                assert_eq!([0.04, 0.5, 0.96].map(|share| aim(&laid, &[4], (x + w * share, y + h / 2.0), false)), sides.map(|side| Some((2, side))));
+            });
+        }
+    }
+
     #[test]
     fn a_new_person_is_blank() {
         let aldo = "name=Aldo&folk=manling&group=House+Aldo&tie=adopted&collapsed=1";

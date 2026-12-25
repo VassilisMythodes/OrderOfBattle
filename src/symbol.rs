@@ -3179,9 +3179,11 @@ pub fn aim(laid: &[(usize, Laid)], moved: &[usize], (x, y): (f64, f64), onto: bo
     if onto {
         return under;
     }
-    // units under the same one that stand one above the other are in a column
+    // units under the same one that stand one above the other are in a column, unless one is a partner on a tree, who stands
+    // beside the person above
     let ([left, top, w, h], [x0, _, wide, _]) = (ground(at), laid[at].1.rect);
-    let beside = |&j: &usize| j != at && laid[j].0 == laid[at].0 && over(laid, j) == over(laid, at);
+    let level = |j: usize| over(laid, j).is_some_and(|p| laid[j].1.rect[1] < laid[p].1.rect[1] + laid[p].1.rect[3]);
+    let beside = |&j: &usize| j != at && laid[j].0 == laid[at].0 && over(laid, j) == over(laid, at) && !level(j);
     let column = units().filter(beside).any(|j| laid[j].1.rect[0] < x0 + wide && x0 < laid[j].1.rect[0] + laid[j].1.rect[2]);
     let (along, sides) = if column { ((y - top) / h, ["top", "bottom"]) } else { ((x - left) / w, ["left", "right"]) };
     if along < 0.25 { Some((at, sides[0])) } else if along < 0.75 { under } else { Some((at, sides[1])) }

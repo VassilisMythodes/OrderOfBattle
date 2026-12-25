@@ -1639,7 +1639,7 @@ impl Page {
 
     /// What Move left and Move right move, and where to, if they can: the units of the picked unit's symbol, past those of
     /// the symbol beside it, as if it were dragged there. An individual, or a unit whose symbol is not on the administrative
-    /// chart, goes past the next one of the chart as it is kept. So does a person, a partner past the next partner.
+    /// chart, goes past the next one of the chart as it is kept. A person goes where `lineage::sideways` says.
     fn beside(&self, what: &str) -> Option<Vec<(usize, Spot)>> {
         let to = match what {
             "left" => Spot::Before,
@@ -1647,14 +1647,16 @@ impl Page {
             _ => return None,
         };
         let (at, left, units, panes) = (self.at.get(), what == "left", self.units.borrow(), self.panes.borrow());
-        let tree = self.tree.is_some();
-        if let Some(symbols) = panes.iter().find(|pane| !pane.deployed && !tree).map(|pane| &pane.symbols) {
+        if self.tree.is_some() {
+            return read(&units, |list| lineage::sideways(list, at, left));
+        }
+        if let Some(symbols) = panes.iter().find(|pane| !pane.deployed).map(|pane| &pane.symbols) {
             if let Some(i) = symbols.iter().position(|(_, symbol)| !symbol.individual && symbol.units.contains(&at)) {
                 let beside = symbol::neighbour(symbols, i, left, |j| symbols[j].1.individual)?;
                 return Some(symbol::spots(&units, &symbols[i].1.units, &symbols[beside].1.units, what));
             }
         }
-        let beside = read(&units, |list| symbol::neighbour(list, at, left, |j| if tree { lineage::partner(list, j) } else { symbol::embedded(list, j) }));
+        let beside = read(&units, |list| symbol::neighbour(list, at, left, |j| symbol::embedded(list, j)));
         beside.map(|beside| vec![(at, to(beside))])
     }
 
