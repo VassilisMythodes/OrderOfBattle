@@ -74,7 +74,7 @@ pub const PACKS: &[Pack] = &[
         base: "",
         frames: &[
             ("friend", "Rectangle"), ("giant", "Tall rectangle"), ("neutral", "Square"), ("hostile", "Diamond"), ("dwarf", "Cut corners"), ("other", "Octagon"),
-            ("insectoid", "Hexagon"), ("halfling", "Pentagon"), ("unknown", "Quatrefoil"), ("telepathica", "Oval"), ("ministorum", "Arch"), ("manling", "Shield"),
+            ("insectoid", "Hexagon"), ("halfling", "Pentagon"), ("unknown", "Quatrefoil"), ("telepathica", "Pointed oval"), ("ministorum", "Arch"), ("manling", "Shield"),
         ],
         icons: &[
             ("lord", "Crown"), ("hero", "Sword"), ("duelists", "Crossed swords"), ("axemen", "Axe"), ("mortuary", "Skull"), ("eagles", "Eagle"), ("wf-knights-of-the-golden-lion", "Lion"),
@@ -86,7 +86,7 @@ pub const PACKS: &[Pack] = &[
         ties: &[("child", "Solid line"), ("adopted", "Dashed line"), ("natural", "Dotted line"), ("sworn", "Dash-dot line"), ("successor", "Line with crosses"), ("spouse", "Double line, beside"), ("consort", "Dashed line, beside")],
         ranks: &[("head", "First mark"), ("heir", "Second mark"), ("regent", "Third mark")],
         words: &[
-            ("word-title", "e.g. The Ashcombe family"), ("word-footer", "e.g. Established 1950"), ("word-keynames", "e.g. child=Reports to"), ("word-name", "e.g. Robin Ashcombe"),
+            ("word-title", "e.g. The Ashcombe family"), ("word-footer", "e.g. Steady and true"), ("word-keynames", "e.g. child=Reports to"), ("word-name", "e.g. Robin Ashcombe"),
             ("word-role", "e.g. Head of Finance"), ("word-dates", "e.g. 1950 to 2020"), ("word-group", "Group"),
         ],
     },
