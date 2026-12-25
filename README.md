@@ -21,6 +21,10 @@ the form, or enter part of a name to find a unit type in any of them.
 
 ## Charts
 
+- Start from a template, under a new chart, fills it with blank units. Choose an echelon, such as
+  Battalion, and for each level below it enter how many units there are under each unit of the level
+  above. A battalion starts with three companies of three platoons each, and 0 leaves a level out. The
+  new units have the faction (or service), affiliation and style of the unit that was on the chart.
 - Add subordinates under any unit, or siblings beside it. Select a unit in the chart to edit it in the
   form.
 - Drag a unit to move it with its subordinates. Drop it on another unit to put it under that unit, or

@@ -351,7 +351,7 @@ mod tests {
         let sheet = html.find("class=\"sheet").expect("no .sheet");
         let tree = html.find(" id=\"tree\"").expect("no #tree");
         assert!(sheet < tree && !html[sheet..tree].contains("</"), "#tree is not inside .sheet");
-        for id in ["sheets", "tree", "tree-2", "ghost", "preview", "checks", "hint-count", "mismatch", "examples", "colours", "units", "kept-units", "icon-found", "own-pad-grid", "own-pad-marks", "unit-name", "message", "forces"] {
+        for id in ["sheets", "tree", "tree-2", "ghost", "preview", "checks", "hint-count", "mismatch", "examples", "colours", "units", "kept-units", "icon-found", "own-pad-grid", "own-pad-marks", "unit-name", "message", "forces", "template", "template-levels"] {
             tag(id);
         }
         // the page's messages: read out as they come, and shown over every panel, which a manual popover alone is
@@ -361,7 +361,8 @@ mod tests {
         }
         // no field of the unit's: a name would write it into links and files
         assert!(tag("parent").starts_with("select ") && attr(tag("parent"), "name").is_none(), "#parent is not a <select> without a name");
-        for id in ["add", "sibling", "individual", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "open-first", "open-second", "png", "chart-png"] {
+        assert!(tag("template-size").starts_with("select ") && attr(tag("template-size"), "name").is_none(), "#template-size is not a <select> without a name");
+        for id in ["template-make", "add", "sibling", "individual", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "open-first", "open-second", "png", "chart-png"] {
             assert!(tag(id).starts_with("button "), "#{id} is not a <button>");
         }
         for id in ["svg", "chart-svg", "chart-json", "unit-json", "kept-json", "reset"] {
@@ -381,6 +382,10 @@ mod tests {
         // a button without type="button" would submit its form and reload the page
         for t in tags.iter().filter(|t| t.starts_with("button")) {
             assert_eq!(attr(t, "type"), Some("button"), "<{t}> has no type=\"button\"");
+        }
+        // a button that opens or closes a panel names one that is there
+        for id in tags.iter().filter_map(|t| attr(t, "popovertarget")) {
+            tag(id);
         }
         // the address's fragment is the chart: a link to a fragment would replace it with nothing
         for t in tags.iter().filter(|t| t.starts_with("a ")) {
