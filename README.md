@@ -5,13 +5,14 @@ It is based on the military [unit symbol generator](https://spatialillusions.com
 Spatial Illusions, written in Rust and compiled to WebAssembly.
 
 It has two modes. The tabs at the top of the page switch between them, and each starts a new chart.
-A third tab, Opposition, [compares two charts](#comparing-two-charts).
+A third tab, Opposition, [compares two charts](#comparing-two-charts). A fourth, Family tree,
+[draws trees of persons](#family-trees), such as a Dwarf clan or a Rogue Trader dynasty.
 
 - **Fantasy**: 26 factions (Dwarfs, Elves, Orcs, Goblins, Undead, Ogres, Lizardmen and more),
   927 unit types and 7 chart themes, from plain white to a grudge ledger on vellum, a ranger's
   pencilled map and a runestone.
-- **Warhammer 40,000**: the forces of the Imperium, Chaos and the xenos, with 870 unit types and
-  14 chart themes. The seven Military themes include a chinagraph overlay and a 1940s typescript. They
+- **Warhammer 40,000** (the 40K tab): the forces of the Imperium, Chaos and the xenos, with 870 unit
+  types and 14 chart themes. The seven Military themes include a chinagraph overlay and a 1940s typescript. They
   use NATO APP-6 frames, shaped by affiliation, except the typescript, which uses plain rectangles. The
   seven Imperial themes use frames shaped by service, and include Munitorum parchment and a green
   dataslate. Unit types include NATO icons.
@@ -156,7 +157,9 @@ Under the chart, the page lists:
 - Echelon names, written as `company=Clan, regiment=Great clan`, renames echelons in the key and in
   the names of saved units. A pair that can't be read is ignored.
 - Wrap long labels draws every label smaller and breaks a label that is too wide into two lines,
-  which makes a wide chart narrower. A label holds up to 48 characters.
+  which makes a wide chart narrower. A label holds up to 240 characters. One of
+  more than 48 is broken onto as many lines as it needs, and the labels under it move down. A line
+  break in Equipment, Notes or Battle honours is kept.
 
 ### Size on the page
 
@@ -213,6 +216,127 @@ The Opposition tab compares two chart files, such as the two forces before a bat
   administrative chart. Charts can't be edited on this tab.
 - The page address holds both charts, so its link reopens the comparison.
 - Export SVG and Export PNG export the table and both charts in one picture.
+
+## Family trees
+
+The Family tree tab draws a tree of persons: a family, a noble house, a dynasty, or any other group in
+which each person stands under another. Each person has a frame, an icon or a picture, a name, a title
+or office, dates and notes. A tree can hold 500 persons, and can have several top persons.
+
+- Add child adds a person under the selected person. If that person has partners, the new person is a
+  child of that person and the last partner. Add sibling adds a person under the same person or couple,
+  and Add partner adds a spouse. A new person is blank, but has the frame of the selected person. A new
+  child or sibling also has the same group.
+- Drag a person to move them together with their partners and everyone below them, or change Placed
+  under in the form. Delete removes the same persons. On a partner, both include the children of that
+  couple.
+- Name, Title or office, Dates and Notes take up to 240 characters each. Long text is drawn on several
+  lines.
+- Status marks a person as deceased, disowned or uncertain. Mark above the frame marks the head of a
+  house, the heir or the regent.
+- A custom icon, a drawing or an image can replace a person's icon, as on
+  [a unit](#icon-badge-and-crest).
+- The page address holds the whole tree. Undo, the themes, the letterings and the export as SVG or PNG
+  work as they do for a chart.
+
+### Presets
+
+The presets above the tree have different frames, icons and terms. Choosing another preset starts
+a new tree.
+
+- **Warhammer Fantasy**: 12 frames for the peoples of the Old World and beyond, and 33 icons such as
+  Thane, Bretonnian Duke or Vampire Lord. It has the themes of the Fantasy tab.
+- **Warhammer 40,000**: 11 frames for the services of the Imperium, Chaos and the xenos, and 32 icons
+  such as Rogue Trader, Navigator or Inquisitor. It has the themes of the 40K tab.
+- **Free-form**: 12 plain shapes and 31 icons named by what they show, for a tree of any kind. It has
+  the themes of the Fantasy tab. Lines are named by how they look and marks are numbered (`head`, `heir`
+  and `regent`, in that order). Names in the key gives them other names. A chain of command can be drawn
+  this way.
+
+### Partners and children
+
+- A person's partners are drawn beside them, joined by a double line (spouse) or a dashed line
+  (consort). If there are several partners, the lines are numbered.
+- A person placed under a partner is a child of that couple. The line to the child starts between the
+  two. A person placed directly under another is a child of that person alone.
+- Everyone else is drawn below the person above them. The line shows how they are joined: solid for a
+  child, dashed for an adopted child, dotted for an illegitimate child, dash-dot for a retainer, and
+  with crosses for a successor who is not a relative.
+- Partners can't have further partners, and their parents can't be shown. A person can be on the tree
+  only once.
+- Children are drawn side by side or in a column. Layout, in the tree settings, sets this for the whole
+  tree, and Children, in the form, for one person. A column is used only if all the children have the
+  same parents.
+- Collapse hides everyone below a person, but not the person's partners. On a partner, it hides the
+  children of that couple. Hidden persons stay in the tree's link and file.
+
+### Groups and colours
+
+- A group is a house, a clan, a dynasty or any other name. All persons of a group have the same colour.
+  The theme gives each group a different one, and starts again after the last: after 12 groups in most
+  themes, 8 in themes that draw outlines only, and 2 in black and white and other themes of one colour.
+- A custom colour set for one person of a group applies to the whole group. If several persons of the
+  group have one, the first on the tree is used.
+- A person without a group has no fill, or a custom colour that applies to that person alone.
+
+### Key
+
+- The key under the tree shows the groups with their colours, and the lines, marks, statuses, frames and
+  icons that the tree shows. A tree that shows nothing but one kind of frame and solid
+  lines has no key.
+- Names in the key, written as `child=Reports to, head=Director`, renames lines and marks in the key.
+  The names that can be changed are `child`, `adopted`, `natural`, `sworn`, `successor`, `spouse`,
+  `consort`, `head`, `heir` and `regent`.
+
+### Tree files
+
+Save tree downloads the tree in the format of a [chart file](#chart-files), and Open… opens it. A tree
+file opens only on the Family tree tab, and a chart file only on the Fantasy and 40K tabs.
+
+- `mode` is the preset: `tree` (Warhammer Fantasy), `tree-40k` or `tree-free`.
+- `unit` is the top person, or a list of the top persons. Each person lists the persons under them as
+  `subordinates`: partners, retainers and the children of that person alone. The children of a couple
+  are listed under the partner.
+- `name`, `notes`, `folk` (the frame), `icon`, `emblem`, `fill`, `colour`, `layout` and `collapsed` are
+  written as for a unit. `fill` is `custom` or left out. The fields below are only in tree files, or
+  have other values there.
+
+| Field | Holds |
+| --- | --- |
+| `role` | Title or office. `\n` starts a new line. |
+| `dates` | Dates, as text |
+| `group` | House, clan, dynasty or other group |
+| `status` | `deceased`, `exiled` or `uncertain`. Left out for a living person. |
+| `tie` | How the person is joined to the person above: `adopted`, `natural` (illegitimate child), `sworn` (retainer), `successor`, `spouse` or `consort`. Left out for a child. |
+| `rank` | The mark above the frame: `head`, `heir` or `regent` |
+| `flow`, under `look` | `vertical` draws children in a column. Left out, they are drawn side by side. |
+| `keynames`, under `look` | Names in the key |
+
+```json
+{
+  "mode": "tree",
+  "look": { "style": "ledger", "title": "House Aldo" },
+  "unit": {
+    "name": "Aldo", "group": "House Aldo", "folk": "manling", "icon": "lord", "rank": "head",
+    "subordinates": [
+      { "name": "Berta", "tie": "spouse", "folk": "manling",
+        "subordinates": [
+          { "name": "Cuno", "group": "House Aldo", "folk": "manling", "rank": "heir" }
+        ] },
+      { "name": "Falk", "role": "Steward", "tie": "sworn", "folk": "manling" }
+    ]
+  }
+}
+```
+
+### Add a preset
+
+A preset is one `Pack` in the list `PACKS` in `src/packs.rs`: a mode, a label, the tab whose themes it
+uses, and lists of frames, icons, lines, marks and captions with their labels. Frames and icons are
+named by their ids in `src/art.rs` and `src/imperial.rs`. The list of lines and the list of marks name
+every one that `src/lineage.rs` draws. The page builds the preset's link, lists and tiles from the
+`Pack`, and `cargo test` checks that every id exists. Without an example tree in `src/presets.rs`, the
+Examples menu of the preset is empty.
 
 ## Customising a unit
 
@@ -286,7 +410,7 @@ The Customise section of the form changes the selected unit only.
 The examples at the top of the page each replace the current chart with a finished one. The
 download icon beside an example saves it as a chart file. Each mode has a small, a medium and a
 large chart. The larger the chart, the more labels and notes its units have. Each mode also has six
-more charts under the heading Other.
+more charts under the heading Other. Each preset of the Family tree tab has one small tree.
 
 | Example | Mode | Size | Theme |
 | --- | --- | --- | --- |
@@ -308,6 +432,9 @@ more charts under the heading Other.
 | Death Guard Vectorium | Warhammer 40,000, Other | Small | Krieg trench map |
 | Rogue Trader Expedition | Warhammer 40,000, Other | Medium | Green dataslate |
 | Hostile Ork Waaagh! | Warhammer 40,000, Other | Medium | Chinagraph overlay |
+| Dwarf Clan Quernstone | Family tree, Warhammer Fantasy | Small | Grudge ledger |
+| Rogue Trader Dynasty | Family tree, Warhammer 40,000 | Small | Mechanicus noosphere |
+| Harbour Rescue Service | Family tree, Free-form | Small | Plain |
 
 - The small charts have six or seven symbols, and the five under Other 15 to 23. Each unit shows its
   designation and strength, with its commander or a named individual.
@@ -351,17 +478,28 @@ more charts under the heading Other.
 - The Cadian regiment has a headquarters with its staff, battalions under Majors, companies under
   Captains, and a repair company directly under the regiment. Only the headquarters unit has the staff
   line, with the echelon of the formation it commands.
+- The three family trees have 12 persons each. All of the persons, houses and places in them are
+  invented.
+- Clan Quernstone has members of four clans, each in one of the theme's colours, with an adopted child,
+  a Slayer, and a Runesmith who took over the forge of the clan's Runelord.
+- In the Rogue Trader dynasty, the first holder of the warrant has children by a spouse and by a
+  consort. The present holder is lost in the warp, so a brother is regent for the heir. The house has a
+  custom colour and a crest.
+- The Harbour Rescue Service is a chain of command. Names in the key names its lines Reports to,
+  Seconded to and Advises.
 - Between them the examples use most of the form's fields, so their files show the names and values
   of those fields.
 
-Each example is a chart file in `presets/`, listed by name in `src/presets.rs`. `cargo test` opens
-every one and fails if an example has:
+Each example is a chart or tree file in `presets/`, listed by name in `src/presets.rs`. `cargo test`
+opens every one and fails if an example has:
 
 - a key that matches no field of the form, or an id its mode doesn't have;
 - a label that is too long, or that contains a character the letterings can't draw;
 - a figure that doesn't add up, units of the same type and equipment with different modifiers, or a
   colour with too little contrast;
 - a chart too wide to fit a window about 1220 pixels wide without scrolling.
+
+It also fails if the three trees together leave out a line, a mark or a status.
 
 ## Run it
 
@@ -370,7 +508,7 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked trunk
 trunk serve     # http://localhost:8080
 cargo test      # checks the renderer
-cargo test gallery -- --ignored   # writes target/gallery.html and target/gallery40k.html (the artwork, and a chart in every theme) and every example to target/examples/
+cargo test gallery -- --ignored   # writes target/gallery.html and target/gallery40k.html (the artwork, and a chart in every theme), every example to target/examples/, and target/tree-gallery.html and target/tree-tiles.html (the Family tree tab)
 cargo run --example outline_fonts  # outlines the fonts in fonts/ into src/typefaces.rs, after changing one
 ```
 
@@ -395,8 +533,10 @@ checksum in the workflow too. Until then the build stops.
   draws a unit symbol or a whole chart as SVG.
 - `src/own.rs`: custom drawings. It reads a drawing from its field, and converts pasted SVG path
   data or a traced image into one.
-- `src/main.rs`: connects the page to the renderer.
-- `src/presets.rs` and `presets/`: the example charts and the test that checks them.
+- `src/lineage.rs`: the renderer of the Family tree tab, and the issues it lists.
+- `src/packs.rs`: the presets of the Family tree tab.
+- `src/main.rs`: connects the page to the renderers.
+- `src/presets.rs` and `presets/`: the example charts and trees, and the tests that check them.
 - `unit-icons/`: the 54 icons that were added to the library of 1,500 for the forces in
   `imperial-forces-categories.md`, as SVG files. The same artwork is in `src/imperial.rs`.
 - `index.html`: the page.

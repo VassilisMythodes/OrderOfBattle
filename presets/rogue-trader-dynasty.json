@@ -1,0 +1,45 @@
+{
+  "mode": "tree-40k",
+  "look": { "style": "mechanicus", "title": "The Ambrevault Dynasty", "crest": "own", "crestown": "M50,0 L60,40 L100,50 L60,60 L50,100 L40,60 L0,50 L40,40 Z", "footer": "Every debt comes home" },
+  "unit": {
+    "name": "Octave Ambrevault", "role": "Rogue Trader", "dates": "702.M41 to 921.M41", "group": "House Ambrevault", "status": "deceased",
+    "folk": "friend", "icon": "w40-rogue-trader", "fill": "custom", "colour": "#6b3fa0",
+    "subordinates": [
+      { "name": "Philippa Corrigaunt", "role": "Governor of Karsine", "dates": "731.M41 to 884.M41", "group": "House Corrigaunt", "status": "deceased",
+        "tie": "spouse", "folk": "friend", "icon": "w40-planetary-governor",
+        "subordinates": [
+          { "name": "Lucerne Ambrevault", "role": "Rogue Trader", "dates": "Born 779.M41", "group": "House Ambrevault", "status": "uncertain",
+            "notes": "Entered the warp off Karsine in 976.M41 with two ships. Neither has been seen since. The house has not declared her dead.",
+            "folk": "friend", "icon": "w40-rogue-trader", "rank": "head",
+            "subordinates": [
+              { "name": "Aurelio Strake", "role": "Commodore, Imperial Navy", "dates": "801.M41 to 969.M41", "group": "House Strake", "status": "deceased",
+                "tie": "spouse", "folk": "navy", "icon": "w40-officer-of-the-fleet",
+                "subordinates": [
+                  { "name": "Sabine Ambrevault", "dates": "Born 964.M41", "group": "House Ambrevault",
+                    "notes": "Comes of age in 985.M41", "folk": "friend", "rank": "heir", "emblem": "M50,0 L60,40 L100,50 L60,60 L50,100 L40,60 L0,50 L40,40 Z" }
+                ] }
+            ] },
+          { "name": "Corentin Ambrevault", "role": "Regent since 976.M41\nCaptain of the Patient Creditor", "dates": "Born 788.M41", "group": "House Ambrevault",
+            "folk": "friend", "icon": "command", "rank": "regent",
+            "subordinates": [
+              { "name": "Tobit Hume", "role": "Master-at-arms", "dates": "Born 931.M41",
+                "tie": "sworn", "folk": "guard", "icon": "w40-household-troops" }
+            ] },
+          { "name": "Florent Ambrevault", "dates": "Born 799.M41", "group": "House Ambrevault", "status": "exiled",
+            "notes": "Disowned in 902.M41 for trade with xenos corsairs", "folk": "friend", "icon": "hero",
+            "subordinates": [
+              { "name": "Jessamy Ambrevault", "role": "Chartist Captain", "dates": "Born 911.M41", "group": "House Ambrevault",
+                "tie": "natural", "folk": "friend", "icon": "w40-chartist-captains" }
+            ] }
+        ] },
+      { "name": "Ysaline Korr", "role": "First officer", "dates": "818.M41 to 940.M41", "status": "deceased",
+        "tie": "consort", "folk": "friend", "icon": "command",
+        "subordinates": [
+          { "name": "Damaris Ambrevault", "role": "Captain of the Small Mercy", "dates": "Born 889.M41", "group": "House Ambrevault",
+            "tie": "natural", "folk": "friend", "icon": "command" }
+        ] },
+      { "name": "Zephine Ilmarant", "role": "Navigator of the Patient Creditor", "dates": "Born 690.M41", "group": "House Ilmarant",
+        "notes": "Under contract since 741.M41", "tie": "sworn", "folk": "friend", "icon": "w40-navis-nobilite" }
+    ]
+  }
+}

@@ -1,22 +1,26 @@
 //! Browser glue: builds the pickers from the tables, redraws on every change, keeps the download
 //! links and the address bar in step with the form and the chart, opens a chart saved as JSON,
-//! offers the example charts of `presets`, and on the Opposition tab compares two charts. All drawing
-//! lives in `symbol`.
+//! offers the example charts of `presets`, and on the Opposition tab compares two charts. On the Family tree
+//! tab it does all of that with a tree of persons, in forms of a tree's. All drawing lives in `symbol` and,
+//! for a tree, in `lineage`.
 
 mod art;
 mod imperial;
+mod lineage;
 mod own;
+mod packs;
 mod presets;
 mod symbol;
 mod typefaces;
 
 use js_sys::{Array, Object, Reflect, JSON};
+use packs::{pack, Pack};
 use std::cell::{Cell, LazyCell, RefCell};
 use std::fmt::Write;
 use std::ops::Range;
 use symbol::{branch, Laid, Spot};
 use wasm_bindgen::prelude::*;
-use web_sys::{CanvasRenderingContext2d, Document, DragEvent, Element, FocusOptions, FormData, HtmlCanvasElement, HtmlElement, HtmlFormElement, HtmlImageElement, UrlSearchParams, Window};
+use web_sys::{CanvasRenderingContext2d, Document, DragEvent, Element, FocusOptions, FormData, HtmlCanvasElement, HtmlElement, HtmlFormElement, HtmlImageElement, HtmlTemplateElement, UrlSearchParams, Window};
 
 /// The pad's grid: the icon's box, 72 by 48.
 const PAD: [i32; 2] = [72, 48];
@@ -45,8 +49,9 @@ const SHARP: f64 = 4.0;
 const PIXELS: f64 = 120e6;
 const SIDE: f64 = 32767.0;
 
-/// The chart's buttons, by their ids: each id but the last three is also what the button asks of `symbol::edit`.
-const BUTTONS: [&str; 7] = ["add", "sibling", "twin", "cut", "individual", "left", "right"];
+/// The chart's buttons, by their ids: each id but the last four is also what the button asks of `symbol::edit`. The page of
+/// a unit chart hides `partner`, and that of a tree `twin` and `individual`.
+const BUTTONS: [&str; 8] = ["add", "sibling", "twin", "cut", "individual", "partner", "left", "right"];
 
 /// Where the browser keeps the units kept for reuse, and how many it keeps at most: each is drawn as a
 /// tile whenever they change, and a file of a thousand would keep the page busy.
@@ -59,8 +64,8 @@ const UNDOS: usize = 50;
 /// The longest packed link the page writes: past 2 MB of address, Chrome opens a blank page in its place.
 const LONGEST: usize = 2_000_000;
 
-/// What the page says of a chart file whose link it, or the browser, would not open.
-const TOO_LARGE: &str = "This chart file is too large to open.";
+/// What the page says of a file whose link it, or the browser, would not open.
+const TOO_LARGE: &str = "This file is too large to open.";
 
 /// What the address of the Opposition tab names as its mode: ahead of the links of two charts, each packed.
 const OPPOSITION: &str = "opposition";
@@ -100,7 +105,10 @@ struct Page {
     /// The chart-wide choices: the mode itself and the look. The link holds them ahead of the first unit's
     /// own fields, and every unit reads them where it has no field of that name.
     look: HtmlFormElement,
-    grim: bool,
+    /// The mode as links and files name it: none for the fantasy charts, "40k", or that of a preset of the Family tree tab.
+    mode: &'static str,
+    /// That preset, or none on the other tabs, which have units where a tree has persons.
+    tree: Option<&'static Pack>,
     /// The two charts of the Opposition tab, each as a link of one, with nothing in it until its file is opened. None on
     /// the other tabs.
     sides: Option<[String; 2]>,
@@ -170,7 +178,7 @@ fn main() {
         page.raise();
         // a fragment that unpacks to nothing was a packed link, cut short or changed on its way here
         if page.win.location().hash().unwrap_or_default().get(1..).is_some_and(|link| !link.is_empty() && symbol::unpack(link).is_empty()) {
-            page.say("This chart link is incomplete or damaged, so a blank chart was opened instead. Check that the whole link was copied.");
+            page.say(&format!("This {0} link is incomplete or damaged, so a blank {0} was opened instead. Check that the whole link was copied.", page.noun()));
         }
     });
     // the pad's own controls lie inside the mark's form, so a change to where it goes is heard here too
@@ -180,9 +188,9 @@ fn main() {
         page.later();
         page.take_up();
     });
-    // which unit types the tiles show is no edit of the unit, and the form does not hear of it
+    // which unit types the tiles show is no edit of the unit, and the form does not hear of it. A person has too few to look for one
     for id in ["icon-category", "icon-find"] {
-        let field = PAGE.with(|page| page.doc.get_element_by_id(id).unwrap());
+        let Some(field) = PAGE.with(|page| page.doc.get_element_by_id(id)) else { continue };
         hear(&field, "input", move |page, event| {
             event.stop_propagation();
             // what is typed is looked for in every category, and a category chosen after that narrows what was found
@@ -217,9 +225,9 @@ fn main() {
     });
     // A unit's new designation is carried to the units attached to it as it is typed, ahead of the form's own
     // handler. Who they are is settled at the first key: half a designation may be another unit's. A relationship
-    // that makes it an individual, or a unit again, attaches them to no other unit either.
+    // that makes it an individual, or a unit again, attaches them to no other unit either. No person is attached to another.
     for field in ["name", "relation"] {
-        let field = PAGE.with(|page| page.form.elements().named_item(field).unwrap());
+        let Some(field) = PAGE.with(|page| page.form.elements().named_item(field).filter(|_| page.tree.is_none())) else { continue };
         hear(&field, "focus", |page, _| page.hosts.borrow_mut().clear());
         hear(&field, "input", |page, _| {
             if page.hosts.borrow().is_empty() {
@@ -289,10 +297,19 @@ fn main() {
             let new = page.units.borrow().len() + gone.len() - hosts.len();
             {
                 let mut units = page.units.borrow_mut();
-                units[at].1 = fresh(&units[at].1, what);
-                // a new subordinate is drawn, so its parent unit is collapsed no more
+                units[at].1 = match page.tree {
+                    None => fresh(&units[at].1, what),
+                    // a new person starts with what the picked one has, also as a child of that one and a partner
+                    Some(_) if new > 0 => lineage::fresh(&units[page.at.get()].1, what),
+                    Some(_) => units[at].1.clone(),
+                };
+                // a new subordinate is drawn, so its parent unit is collapsed no more; nor is, on a tree, the person whose
+                // partner a child is added to
                 if what == "add" {
-                    units[from].1 = without(&units[from].1, &["collapsed"]);
+                    let person = symbol::over(&units, from).filter(|_| page.tree.is_some());
+                    for up in std::iter::once(from).chain(person) {
+                        units[up].1 = without(&units[up].1, &["collapsed"]);
+                    }
                 }
             }
             *page.hosts.borrow_mut() = symbol::shift(&hosts, gone, new);
@@ -539,7 +556,7 @@ fn main() {
             }
         } else if let Some(i) = number("data-forget").filter(|&i| i < page.marks.borrow().len()) {
             // nothing brings a deleted drawing back, and Delete stands beside Use
-            if page.win.confirm_with_message("Delete this drawing from the library? Units that already use it are not affected.").unwrap_or(false) {
+            if page.win.confirm_with_message("Delete this drawing from the library? Symbols that already use it are not affected.").unwrap_or(false) {
                 page.marks.borrow_mut().remove(i);
                 page.rack(true);
             }
@@ -562,6 +579,40 @@ fn main() {
 fn unpacked(win: &Window, link: &str) -> String {
     let store = win.local_storage().ok().flatten();
     symbol::unstow(&symbol::unpack(link), &|hex| store.as_ref()?.get_item(&format!("{PICTURES}{hex}")).ok().flatten())
+}
+
+/// A mode that a link or a file names, if the page has it. Any other is the fantasy charts': one from before there were modes
+/// names none, and their files name "fantasy".
+fn known(mode: &str) -> &'static str {
+    match pack(mode) {
+        Some(pack) => pack.mode,
+        None if mode == "40k" => "40k",
+        None => "",
+    }
+}
+
+/// The mode of a file.
+fn mode_of(file: &JsValue) -> &'static str {
+    known(&Reflect::get(file, &"mode".into()).unwrap_or_default().as_string().unwrap_or_default())
+}
+
+/// Why a file of `mode` can't be read on a page that has a tree, or units, if it can't: the forms of the one have not the
+/// fields of the other.
+fn misplaced(mode: &str, tree: bool) -> Option<&'static str> {
+    match (pack(mode).is_some(), tree) {
+        (true, false) => Some("This file is a family tree. Open it on the Family tree tab."),
+        (false, true) => Some("This file is an order of battle chart. Open it on the Fantasy or 40K tab."),
+        _ => None,
+    }
+}
+
+/// Writes `text` where `el` says what it is for: its placeholder, else its tooltip, else its name for a screen reader, else
+/// what it holds.
+fn reword(el: &Element, text: &str) {
+    match ["placeholder", "title", "aria-label"].into_iter().find(|name| el.has_attribute(name)) {
+        Some(name) => el.set_attribute(name, text).unwrap(),
+        None => el.set_text_content(Some(text)),
+    }
 }
 
 /// Puts a chart in the element it is drawn in, on its paper. The stylesheet sizes it, from its width at half size and its shape.
@@ -838,7 +889,7 @@ fn png(img: HtmlImageElement, k: f64, file: String, button: Element) {
                 let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(forget.unchecked_ref(), 60_000);
             }
             None if k > 1.0 => return png(img, (k * std::f64::consts::FRAC_1_SQRT_2).max(1.0), file, button),
-            None => PAGE.with(|page| page.say("This chart is too large to export as PNG in this browser. Reduce the export size or export SVG instead.")),
+            None => PAGE.with(|page| page.say(&format!("This {} is too large to export as PNG in this browser. Reduce the export size or export SVG instead.", page.noun()))),
         }
         button.set_attribute("aria-disabled", "false").unwrap();
     };
@@ -895,7 +946,12 @@ fn reader<'a>(own: &'a str, look: &'a [(String, String)]) -> impl Fn(&str) -> St
 
 /// Hands `with` the units as the renderer reads them, without the look.
 fn read<T>(units: &[(usize, String)], with: impl FnOnce(&[symbol::Unit]) -> T) -> T {
-    let gets: Vec<_> = units.iter().map(|u| reader(&u.1, &[])).collect();
+    read_in(units, &[], with)
+}
+
+/// Hands `with` the units as the renderer reads them, each in the `look`.
+fn read_in<T>(units: &[(usize, String)], look: &[(String, String)], with: impl FnOnce(&[symbol::Unit]) -> T) -> T {
+    let gets: Vec<_> = units.iter().map(|u| reader(&u.1, look)).collect();
     let list: Vec<symbol::Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
     with(&list)
 }
@@ -934,7 +990,7 @@ fn fill(form: &HtmlFormElement, fields: &str) {
         } else if let (Some(v), "radio") = (saved.get(&name), kind.as_str()) {
             // only ever switches a tile on, so a value no tile carries leaves the default standing
             Reflect::set(&form.elements().named_item(&name).unwrap(), &"value".into(), &v.into()).unwrap();
-        } else if let Some(v) = saved.get(&name) {
+        } else if let Some(v) = saved.get(&name).map(|v| v.replace("\r\n", "\n")) {
             // a keyboard is held to a field's length, and a link or a file only here, where a stranger's
             // megabyte of notes would otherwise be kept fifty times over by Undo. Never shorter than any
             // label is drawn, so no chart draws otherwise; and a picture, in a field that may hold one, is
@@ -942,7 +998,7 @@ fn fill(form: &HtmlFormElement, fields: &str) {
             let worn = symbol::DEVICES.contains(&name.as_str()) && symbol::picture(&v).is_some();
             let most = Reflect::get(&el, &"maxLength".into()).ok().and_then(|m| m.as_f64()).filter(|m| *m >= 0.0 && !worn);
             let v: String = match most {
-                Some(m) => v.chars().take((m as usize).max(symbol::MAX_TEXT)).collect(),
+                Some(m) => v.chars().take((m as usize).max(symbol::MAX_LABEL)).collect(),
                 None => v,
             };
             Reflect::set(&el, &"value".into(), &v.as_str().into()).unwrap();
@@ -978,8 +1034,6 @@ impl Page {
     fn open() -> Page {
         let win = web_sys::window().unwrap();
         let doc = win.document().unwrap();
-        let form: HtmlFormElement = doc.get_element_by_id("mark").unwrap().unchecked_into();
-        let look: HtmlFormElement = doc.get_element_by_id("look").unwrap().unchecked_into();
         // the pictures a link names come back before any unit is read
         let link = unpacked(&win, win.location().hash().unwrap_or_default().get(1..).unwrap_or_default());
         let mode = |link: &str| UrlSearchParams::new_with_str(link).ok().and_then(|q| q.get("mode")).unwrap_or_default();
@@ -987,27 +1041,56 @@ impl Page {
             let charts = UrlSearchParams::new_with_str(&link).unwrap().get_all("chart");
             [0, 1].map(|k| format!("chart={}", charts.get(k).as_string().unwrap_or_default()))
         });
-        let grim = sides.as_ref().map_or(mode(&link) == "40k", |sides| sides.iter().any(|side| mode(&unpacked(&win, side)) == "40k"));
-        let mode = if grim { "40k" } else { "" };
-        let tab = if sides.is_some() { OPPOSITION } else { mode };
+        let mode = match &sides {
+            // the page speaks of Warhammer 40,000 if either chart is of it
+            Some(sides) if sides.iter().any(|side| mode(&unpacked(&win, side)) == "40k") => "40k",
+            Some(_) => "",
+            None => known(&mode(&link)),
+        };
+        let tree = pack(mode);
+        let (root, by_id) = (doc.document_element().unwrap(), |id: &str| doc.get_element_by_id(id).unwrap());
+        if tree.is_some() {
+            // the forms of a tree and a person take the places of those of a chart and a unit, before anything looks for one
+            let forms = by_id("tree-forms").unchecked_into::<HtmlTemplateElement>().content();
+            for id in ["look", "mark"] {
+                let form = forms.query_selector(&format!("#{id}")).unwrap().unwrap();
+                by_id(id).replace_with_with_node_1(&form).unwrap();
+            }
+        }
+        let [form, look] = ["mark", "look"].map(|id| by_id(id).unchecked_into::<HtmlFormElement>());
+        let tab = match tree {
+            Some(_) => "tree",
+            None if sides.is_some() => OPPOSITION,
+            None => mode,
+        };
         doc.query_selector(&format!(".modes [data-mode='{tab}']")).unwrap().unwrap().set_attribute("aria-current", "page").unwrap();
-        doc.document_element().unwrap().toggle_attribute_with_force("data-opposed", sides.is_some()).unwrap();
-        if grim {
-            // the mode survives every reset of the look, and the page speaks of Warhammer 40,000
+        root.toggle_attribute_with_force("data-opposed", sides.is_some()).unwrap();
+        root.toggle_attribute_with_force("data-tree", tree.is_some()).unwrap();
+        if !mode.is_empty() {
+            // the mode survives every reset of the look, and a new chart is of the same
             look.query_selector("[name=mode]").unwrap().unwrap().set_attribute("value", mode).unwrap();
-            doc.document_element().unwrap().set_attribute("class", "grim").unwrap();
-            doc.get_element_by_id("reset").unwrap().set_attribute("href", "#mode=40k").unwrap();
-            doc.set_title("Order of Battle: Warhammer 40,000 charts");
-            let swaps = doc.query_selector_all("[data-g]").unwrap();
+            by_id("reset").set_attribute("href", &format!("#mode={mode}")).unwrap();
+        }
+        // what the page says otherwise of Warhammer 40,000, then of a tree
+        let grim = tree.map_or(mode, |pack| pack.base) == "40k";
+        for words in [grim.then_some("data-g"), tree.map(|_| "data-t")].into_iter().flatten() {
+            let swaps = doc.query_selector_all(&format!("[{words}]")).unwrap();
             for i in 0..swaps.length() {
                 let el: Element = swaps.item(i).unwrap().unchecked_into();
-                let text = el.get_attribute("data-g").unwrap_or_default();
-                if el.has_attribute("placeholder") {
-                    el.set_attribute("placeholder", &text).unwrap();
-                } else {
-                    el.set_text_content(Some(&text));
-                }
+                reword(&el, &el.get_attribute(words).unwrap_or_default());
             }
+        }
+        if grim {
+            root.set_attribute("class", "grim").unwrap();
+            doc.set_title("Order of Battle: Warhammer 40,000 charts");
+        }
+        if let Some(own) = tree {
+            doc.set_title("Order of Battle: Family tree");
+            for (id, text) in own.words {
+                reword(&by_id(id), text);
+            }
+            let link = |p: &Pack| format!("<a href=\"#mode={}\"{}>{}</a>", p.mode, if p.mode == mode { " aria-current=\"page\"" } else { "" }, symbol::esc(p.label));
+            by_id("packs").set_inner_html(&packs::PACKS.iter().map(link).collect::<String>());
         }
 
         if sides.is_some() {
@@ -1015,7 +1098,8 @@ impl Page {
         }
 
         // Fill the pickers from the renderer's own tables: a <select> gets options, anything else gets picture tiles.
-        for (name, items) in symbol::choices(mode) {
+        let (choices, render): (_, fn(&dyn Fn(&str) -> String) -> String) = if tree.is_some() { (lineage::choices(mode), lineage::render) } else { (symbol::choices(mode), symbol::render) };
+        for (name, items) in choices {
             let select = doc.query_selector(&format!("select[name={name}]")).unwrap();
             let host = select.clone().or_else(|| doc.get_element_by_id(name)).unwrap();
             let groups = symbol::groups(mode, name);
@@ -1033,14 +1117,14 @@ impl Page {
                 } else {
                     // the picture only repeats the caption under it, so screen readers are told to skip it
                     let tile = |k: &str| if k == name { id.into() } else if k == "mode" { mode.into() } else { String::new() };
-                    let svg = symbol::render(&tile).replacen("<svg ", "<svg aria-hidden=\"true\" ", 1);
+                    let svg = render(&tile).replacen("<svg ", "<svg aria-hidden=\"true\" ", 1);
                     format!("<label><input type=\"radio\" name=\"{name}\" value=\"{id}\"{}>{svg}<span>{label}</span></label>", std::mem::take(&mut checked))
                 };
             }
             host.insert_adjacent_html("beforeend", &html).unwrap();
             // a template starts with one of the same echelons: a company at first, which both modes have
             if name == "size" {
-                doc.get_element_by_id("template-size").unwrap().set_inner_html(&html.replace("\"company\"", "\"company\" selected"));
+                by_id("template-size").set_inner_html(&html.replace("\"company\"", "\"company\" selected"));
             }
         }
         // the categories of the unit types, in their sections, the first to start with
@@ -1054,7 +1138,9 @@ impl Page {
             }
             last = (section, category);
         }
-        doc.get_element_by_id("icon-category").unwrap().insert_adjacent_html("beforeend", &html).unwrap();
+        if let Some(list) = doc.get_element_by_id("icon-category") {
+            list.insert_adjacent_html("beforeend", &html).unwrap();
+        }
 
         let kept = stored(&win);
         let marks = kept_marks(&win);
@@ -1081,9 +1167,15 @@ impl Page {
             doc,
             form,
             look,
-            grim,
+            mode,
+            tree,
             sides,
         }
+    }
+
+    /// What the page calls what is drawn on it.
+    fn noun(&self) -> &'static str {
+        if self.tree.is_some() { "tree" } else { "chart" }
     }
 
     /// Puts unit `i` of the chart into the form, to be edited there.
@@ -1096,9 +1188,13 @@ impl Page {
     fn pass(&self, units: Range<usize>) {
         self.at.set(units.start);
         self.hosts.borrow_mut().clear();
-        for unit in self.units.borrow_mut()[units].iter_mut().rev() {
-            fill(&self.form, &unit.1);
-            unit.1 = query(&self.form);
+        // Chrome lays the page out whenever a form with a text area is read, so all but the first unit pass through a copy
+        // of the form that is not on the page
+        let copy = (units.len() > 1).then(|| self.form.clone_node_with_deep(true).unwrap().unchecked_into::<HtmlFormElement>());
+        for (n, unit) in self.units.borrow_mut()[units].iter_mut().enumerate().rev() {
+            let form = copy.as_ref().filter(|_| n > 0).unwrap_or(&self.form);
+            fill(form, &unit.1);
+            unit.1 = query(form);
         }
         // the tiles show the category that the unit's own type is in, unless they show what was found, and that type in it
         if let (Ok(Some(own)), true) = (self.form.query_selector("#icon section:has(:checked)"), self.held("icon-find").trim().is_empty()) {
@@ -1134,10 +1230,13 @@ impl Page {
         self.doc.get_element_by_id(id).and_then(|e| Reflect::get(&e, &"value".into()).ok()?.as_string()).unwrap_or_default()
     }
 
-    /// Shows the unit types of the category chosen that have the words typed: see `symbol::sift`.
+    /// Shows the unit types of the category chosen that have the words typed: see `symbol::sift`. A person's icons are all shown.
     fn sift(&self) {
+        if self.tree.is_some() {
+            return;
+        }
         let find = self.held("icon-find");
-        let shown = symbol::sift(if self.grim { "40k" } else { "" }, &self.held("icon-category"), &find);
+        let shown = symbol::sift(self.mode, &self.held("icon-category"), &find);
         let tiles = self.form.query_selector_all("#icon section > label").unwrap();
         for (i, shown) in shown.iter().enumerate() {
             tiles.item(i as u32).unwrap().unchecked_into::<Element>().toggle_attribute_with_force("hidden", !shown).unwrap();
@@ -1180,14 +1279,18 @@ impl Page {
     fn mark(&self) {
         let (data, look) = (FormData::new_with_form(&self.form).unwrap(), FormData::new_with_form(&self.look).unwrap());
         let get = |k: &str| data.get(k).as_string().or_else(|| look.get(k).as_string()).unwrap_or_default();
-        let svg = symbol::render(&get);
+        let (svg, name, words) = match self.tree {
+            // a person's colour is that of their group, which the tree has to say
+            Some(_) => (read_in(&self.units.borrow(), &self.settings(), |list| lineage::card(list, self.at.get())), lineage::called(&get), lineage::called(&get)),
+            None => (symbol::render(&get), called(&get), symbol::describe(&get)),
+        };
         let preview = self.doc.get_element_by_id("preview").unwrap();
         preview.set_inner_html(&svg);
         preview.set_attribute("style", &format!("background:{}", symbol::paper(&get))).unwrap();
         if let Some(heading) = self.doc.get_element_by_id("unit-name") {
-            heading.set_text_content(Some(&called(&get)));
+            heading.set_text_content(Some(&name));
         }
-        self.export(0, &symbol::dress(&svg, &get), &symbol::slug(&symbol::describe(&get)));
+        self.export(0, &symbol::dress(&svg, &get), &symbol::slug(&words));
     }
 
     /// Writes each unit's designation, as it now is, into the units attached to it, among `hosts`. One that is cleared to be
@@ -1237,10 +1340,15 @@ impl Page {
         let gets: Vec<_> = units.iter().map(|u| reader(&u.1, &look)).collect();
         let list: Vec<symbol::Unit> = units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
         suggest(&self.doc, "colours", list.iter().flat_map(|u| symbol::worn(u.1)));
-        suggest(&self.doc, "units", symbol::calls(&list).into_iter().enumerate().filter(|(i, _)| !symbol::embedded(&list, *i)).map(|(_, call)| call));
         // what does not add up is listed under the chart, and a chart that adds up lists nothing; what a unit can be told
         // to override is marked on the chart as well
-        let problems = symbol::checks(&list);
+        let problems = if self.tree.is_some() {
+            suggest(&self.doc, "groups", lineage::groups(&list));
+            lineage::checks(&list).into_iter().map(|issue| (issue, None)).collect()
+        } else {
+            suggest(&self.doc, "units", symbol::calls(&list).into_iter().enumerate().filter(|(i, _)| !symbol::embedded(&list, *i)).map(|(_, call)| call));
+            symbol::checks(&list)
+        };
         let flagged: Vec<usize> = problems.iter().filter_map(|p| p.1).collect();
         let view = reader("", &look)("view");
         let both = view == symbol::VIEWS[1].0;
@@ -1250,7 +1358,11 @@ impl Page {
         for view in [Some(view.as_str()), both.then_some(symbol::VIEWS[0].0)].into_iter().flatten() {
             let gets: Vec<_> = list.iter().map(|u| move |k: &str| if k == "view" { view.to_string() } else { u.1(k) }).collect();
             let list: Vec<symbol::Unit> = list.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect();
-            symbol::arrange(&list, |list, places| self.lay(list, places, &flagged));
+            if self.tree.is_some() {
+                lineage::arrange(&list, |list, places| self.lay(list, places, &flagged));
+            } else {
+                symbol::arrange(&list, |list, places| self.lay(list, places, &flagged));
+            }
         }
         self.doc.get_element_by_id("sheets").unwrap().toggle_attribute_with_force("data-both", both).unwrap();
         if !both {
@@ -1276,7 +1388,8 @@ impl Page {
     /// unit that is `flagged`. The downloads are written only when asked for: a large chart's files are too much to write
     /// afresh at every change.
     fn lay(&self, list: &[symbol::Unit], places: &[Vec<usize>], flagged: &[usize]) {
-        let (svg, [w, h], boxes) = symbol::chart(list);
+        let tree = self.tree.is_some();
+        let (svg, [w, h], boxes) = if tree { lineage::chart(list) } else { symbol::chart(list) };
         let mut panes = self.panes.borrow_mut();
         let (id, group) = TREES[panes.len()];
         // The targets lie behind the picture, which lets a click through to them, so the one picked shows behind its mark.
@@ -1287,9 +1400,15 @@ impl Page {
             let mut units = places[i][..list[i].1("alike").parse().unwrap_or(1)].to_vec();
             units.sort();
             symbols.push((list[i].0, Laid { rect: *b, individual: symbol::embedded(list, i), units }));
-            let more = list[i].1("units").parse::<usize>().ok().filter(|n| *n > 1).map_or(String::new(), |n| format!("{n} units"));
+            let more = match places[i].len() - 1 {
+                _ if !tree => list[i].1("units").parse::<usize>().ok().filter(|n| *n > 1).map_or(String::new(), |n| format!("{n} units")),
+                0 => String::new(),
+                1 => "1 person hidden".into(),
+                n => format!("{n} persons hidden"),
+            };
             let flag = places[i].iter().any(|at| flagged.contains(at));
             let place = match symbol::over(list, i).filter(|_| symbol::embedded(list, i)) {
+                _ if tree => lineage::seat(list, i),
                 Some(unit) => format!("individual in {}", Some(list[unit].1("name")).filter(|name| !name.trim().is_empty()).unwrap_or_else(|| called(list[unit].1))),
                 None => format!("level {}", list[i].0 + 1),
             };
@@ -1300,19 +1419,21 @@ impl Page {
                 b[1] / h * 100.0,
                 b[2] / w * 100.0,
                 b[3] / h * 100.0,
-                if more.is_empty() { String::new() } else { format!(" data-units=\"{more}\"") },
+                // the cards of a tree stand too near one another for "12 persons hidden"
+                if more.is_empty() { String::new() } else { format!(" data-units=\"{}\"", more.replace(" persons", "").replace(" person", "")) },
                 if flag { " data-flag" } else { "" },
                 places[i][0],
-                symbol::esc(&symbol::describe(list[i].1)),
+                symbol::esc(&if tree { lineage::describe(list[i].1) } else { symbol::describe(list[i].1) }),
                 symbol::esc(&place),
                 if more.is_empty() { String::new() } else { format!(", {more}") },
                 if flag { ", check total" } else { "" }
             );
         }
-        let tree = self.doc.get_element_by_id(id).unwrap();
-        hang(&tree, &(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)), [w, h], symbol::paper(list[0].1));
-        let (svg, name) = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(list)));
-        panes.push(Pane { tree, deployed: list[0].1("view") == symbol::VIEWS[0].0, svg, name, width: w, symbols, places: places.to_vec() });
+        let sheet = self.doc.get_element_by_id(id).unwrap();
+        hang(&sheet, &(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)), [w, h], symbol::paper(list[0].1));
+        let words = if tree { lineage::describe_chart(list) } else { symbol::describe_chart(list) };
+        let (svg, name) = (symbol::dress(&svg, list[0].1), symbol::slug(&words));
+        panes.push(Pane { tree: sheet, deployed: list[0].1("view") == symbol::VIEWS[0].0, svg, name, width: w, symbols, places: places.to_vec() });
     }
 
     /// Takes the look's fields off the head of a chart's link, where they stand ahead of the first unit's own, which stay.
@@ -1412,14 +1533,19 @@ impl Page {
 
     /// Where the dragged units would go if they were dropped at `event` on chart `pane`, which need not be the chart they
     /// were dragged on: see `symbol::aim`. On the deployment chart units are only attached to one another, and an individual
-    /// only goes into a unit, also where the chart hides it.
+    /// only goes into a unit, also where the chart hides it. On a tree one that is dropped beside a partner is a child of that
+    /// couple, and a partner that is dropped beside a person is a partner of that one.
     fn aimed(&self, pane: usize, event: &DragEvent) -> Option<(usize, &'static str)> {
         let (moved, panes) = (self.dragged.borrow(), self.panes.borrow());
         let (first, pane) = (moved.first()?, panes.get(pane)?);
         let individual = panes.iter().flat_map(|pane| &pane.symbols).any(|(_, symbol)| symbol.individual && symbol.units.contains(first));
         let all = pane.tree.get_bounding_client_rect();
         let scale = pane.width / all.width();
-        symbol::aim(&pane.symbols, &moved, ((f64::from(event.client_x()) - all.left()) * scale, (f64::from(event.client_y()) - all.top()) * scale), pane.deployed || individual)
+        let at = ((f64::from(event.client_x()) - all.left()) * scale, (f64::from(event.client_y()) - all.top()) * scale);
+        let aim = |onto: bool| symbol::aim(&pane.symbols, &moved, at, onto);
+        let aimed = aim(pane.deployed || individual)?;
+        let partners = |list: &[symbol::Unit]| [*first, pane.symbols[aimed.0].1.units[0]].into_iter().any(|i| lineage::partner(list, i));
+        if self.tree.is_some() && read(&self.units.borrow(), partners) { aim(true) } else { Some(aimed) }
     }
 
     /// Shows where the dragged units would go on chart `pane`, for the stylesheet to draw.
@@ -1458,7 +1584,7 @@ impl Page {
 
     /// Lists the echelons under the one chosen for a template, each with how many of it go under each unit above.
     fn levels(&self) {
-        let levels = symbol::levels(if self.grim { "40k" } else { "" }, &self.held("template-size"));
+        let levels = symbol::levels(self.mode, &self.held("template-size"));
         let field = |(id, label, n): &(&str, &str, usize)| format!("<label>{} <input type=\"number\" data-size=\"{id}\" min=\"0\" step=\"1\" value=\"{n}\"></label>", symbol::esc(label));
         self.doc.get_element_by_id("template-levels").unwrap().set_inner_html(&levels.iter().map(field).collect::<String>());
     }
@@ -1503,14 +1629,22 @@ impl Page {
         read(&self.units.borrow(), |list| symbol::over(list, at).filter(|_| symbol::embedded(list, at))).unwrap_or(at)
     }
 
-    /// What one of the chart's buttons asks of `symbol::edit`, and of which unit.
+    /// What one of the chart's buttons asks of `symbol::edit`, and of which unit. A child of a person with partners is one of
+    /// that person and the last of them.
     fn asks<'a>(&self, what: &'a str) -> (usize, &'a str) {
-        if ["add", "individual"].contains(&what) { (self.unit(), "add") } else { (self.at.get(), what) }
+        let at = self.at.get();
+        let last = |list: &[symbol::Unit]| symbol::under(list, at).filter(|&i| lineage::partner(list, i)).last();
+        match what {
+            "add" if self.tree.is_some() => (read(&self.units.borrow(), last).unwrap_or(at), "add"),
+            "partner" if self.tree.is_some() => (at, "add"),
+            "add" | "individual" => (self.unit(), "add"),
+            _ => (at, what),
+        }
     }
 
     /// What Move left and Move right move, and where to, if they can: the units of the picked unit's symbol, past those of
     /// the symbol beside it, as if it were dragged there. An individual, or a unit whose symbol is not on the administrative
-    /// chart, goes past the next one of the chart as it is kept.
+    /// chart, goes past the next one of the chart as it is kept. A person goes where `lineage::sideways` says.
     fn beside(&self, what: &str) -> Option<Vec<(usize, Spot)>> {
         let to = match what {
             "left" => Spot::Before,
@@ -1518,6 +1652,9 @@ impl Page {
             _ => return None,
         };
         let (at, left, units, panes) = (self.at.get(), what == "left", self.units.borrow(), self.panes.borrow());
+        if self.tree.is_some() {
+            return read(&units, |list| lineage::sideways(list, at, left));
+        }
         if let Some(symbols) = panes.iter().find(|pane| !pane.deployed).map(|pane| &pane.symbols) {
             if let Some(i) = symbols.iter().position(|(_, symbol)| !symbol.individual && symbol.units.contains(&at)) {
                 let beside = symbol::neighbour(symbols, i, left, |j| symbols[j].1.individual)?;
@@ -1533,6 +1670,10 @@ impl Page {
     fn idle(&self, what: &str) -> bool {
         if ["left", "right"].contains(&what) {
             return self.beside(what).is_none();
+        }
+        // a partner has no partners, and no siblings on the tree
+        if ["sibling", "partner"].contains(&what) && self.tree.is_some() && read(&self.units.borrow(), |list| lineage::partner(list, self.at.get())) {
+            return true;
         }
         let mut tried: Vec<(usize, ())> = self.units.borrow().iter().map(|u| (u.0, ())).collect();
         let (units, (from, asked)) = (tried.len(), self.asks(what));
@@ -1551,17 +1692,22 @@ impl Page {
         // each is set in by its level; the list is left alone while it stays the same, as a browser may be showing it
         let (up, own, look) = (symbol::over(&units, at), at..branch(&units, at), self.settings());
         // what its figures come to, under the field for its strength, and what in them does not match, beside its override
-        let gets: Vec<_> = units[own.clone()].iter().map(|u| reader(&u.1, &look)).collect();
-        let (hint, odd) = symbol::figures(&units[own.clone()].iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<symbol::Unit>>());
-        self.doc.get_element_by_id("hint-count").unwrap().set_text_content(Some(if hint.is_empty() { "Leave blank on a formation to total its subordinate units." } else { &hint }));
-        self.doc.get_element_by_id("mismatch").unwrap().set_inner_html(&odd.iter().map(|what| format!("<p>{}.</p>", symbol::esc(what))).collect::<String>());
+        if self.tree.is_none() {
+            let (hint, odd) = read_in(&units[own.clone()], &look, symbol::figures);
+            self.doc.get_element_by_id("hint-count").unwrap().set_text_content(Some(if hint.is_empty() { "Leave blank on a formation to total its subordinate units." } else { &hint }));
+            self.doc.get_element_by_id("mismatch").unwrap().set_inner_html(&odd.iter().map(|what| format!("<p>{}.</p>", symbol::esc(what))).collect::<String>());
+        }
         // what each is called, and which are individuals, as no unit goes under one: read only if there are others to offer
-        let others = LazyCell::new(|| read(&units, |list| (symbol::calls(list), (0..list.len()).map(|i| symbol::embedded(list, i)).collect::<Vec<_>>())));
+        let others = LazyCell::new(|| read(&units, |list| match self.tree {
+            // under a partner go the children of that couple, so the list says whose partner it is
+            Some(_) => ((0..list.len()).map(|i| lineage::called(list[i].1) + &if lineage::partner(list, i) { format!(", {}", lineage::seat(list, i)) } else { String::new() }).collect(), vec![false; list.len()]),
+            None => (symbol::calls(list), (0..list.len()).map(|i| symbol::embedded(list, i)).collect::<Vec<_>>()),
+        }));
         let option = |i: usize| {
             let name = if others.0[i].is_empty() { called(&reader(&units[i].1, &look)) } else { others.0[i].clone() };
             format!("<option value=\"{i}\"{}>{}{}</option>", if up == Some(i) { " selected=\"\"" } else { "" }, "\u{2003}".repeat(units[i].0), symbol::esc(&name))
         };
-        let html: String = std::iter::once("<option value=\"\">None (top unit)</option>".into()).chain((0..units.len()).filter(|i| !own.contains(i) && !others.1[*i]).map(option)).collect();
+        let html: String = std::iter::once(format!("<option value=\"\">None (top {})</option>", if self.tree.is_some() { "person" } else { "unit" })).chain((0..units.len()).filter(|i| !own.contains(i) && !others.1[*i]).map(option)).collect();
         let parent = self.doc.get_element_by_id("parent").unwrap();
         if parent.inner_html() != html {
             parent.set_inner_html(&html);
@@ -1870,7 +2016,8 @@ impl Page {
         let mut html = String::new();
         for (i, mark) in marks.iter().enumerate() {
             let get = |k: &str| if k == "emblem" { mark.clone() } else { look(k) };
-            let svg = symbol::render(&get).replacen("<svg ", &format!("<svg aria-hidden=\"true\" style=\"background:{}\" ", symbol::paper(&get)), 1);
+            let svg = if self.tree.is_some() { lineage::render(&get) } else { symbol::render(&get) };
+            let svg = svg.replacen("<svg ", &format!("<svg aria-hidden=\"true\" style=\"background:{}\" ", symbol::paper(&get)), 1);
             let n = i + 1;
             let _ = write!(
                 html,
@@ -1937,7 +2084,7 @@ impl Page {
             under.unchecked_ref::<Array>().push(&objects[i]);
         }
         let file = Object::new();
-        Reflect::set(&file, &"mode".into(), &(if self.grim { "40k" } else { "fantasy" }).into()).unwrap();
+        Reflect::set(&file, &"mode".into(), &(if self.mode.is_empty() { "fantasy" } else { self.mode }).into()).unwrap();
         Reflect::set(&file, &"look".into(), &object(&query(&self.look), &boxes(&self.look))).unwrap();
         Reflect::set(&file, &"unit".into(), if tops.length() > 1 { &tops } else { &objects[0] }).unwrap();
         file
@@ -1945,17 +2092,21 @@ impl Page {
 
     /// The link of a chart saved as JSON, in the mode the file names, or why the file holds no chart.
     fn link(&self, text: &str) -> Result<String, String> {
-        let file = parse(text, "a chart")?;
+        let noun = self.noun();
+        let file = parse(text, &format!("a {noun}"))?;
         let get = |key: &str| if file.is_object() { Reflect::get(&file, &key.into()).unwrap_or_default() } else { JsValue::UNDEFINED };
-        let mut units = vec![];
+        let (mode, mut units) = (mode_of(&file), vec![]);
         flatten(&get("unit"), &self.form, 0, &mut units);
         if units.is_empty() {
-            return Err("This isn't a chart file. It has no \"unit\" object.".into());
+            return Err(format!("This isn't a {noun} file. It has no \"unit\" object."));
+        }
+        if let Some(why) = misplaced(mode, self.tree.is_some()) {
+            return Err(why.into());
         }
         if units.len() > symbol::MAX_UNITS {
-            return Err(format!("This chart has more than {0} units. A chart can hold {0}.", symbol::MAX_UNITS));
+            return Err(format!("This {noun} has more than {0} {1}. A {noun} can hold {0}.", symbol::MAX_UNITS, if self.tree.is_some() { "persons" } else { "units" }));
         }
-        let mode = if get("mode") == "40k" { "mode=40k&" } else { "" };
+        let mode = if mode.is_empty() { String::new() } else { format!("mode={mode}&") };
         // the page opens a file through its link, and the link holds no picture: they are put away first
         self.packed(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units))).ok_or_else(|| TOO_LARGE.into())
     }
@@ -1994,9 +2145,12 @@ impl Page {
         if units.is_empty() {
             return Err("This isn't a unit file. It has no \"unit\" object.".into());
         }
-        if (get("mode") == "40k") != self.grim {
-            let there = if self.grim { "the fantasy mode" } else { "the Warhammer 40,000 mode" };
-            return Err(format!("These units belong to {there}. Switch modes to add them."));
+        let mode = mode_of(file);
+        if let Some(why) = misplaced(mode, self.tree.is_some()) {
+            return Err(why.into());
+        }
+        if mode != self.mode {
+            return Err(format!("These units belong to {}. Switch modes to add them.", self.elsewhere()));
         }
         Ok(units)
     }
@@ -2049,7 +2203,7 @@ impl Page {
         let files: Array = if Array::is_array(&file) { file.unchecked_into() } else { Array::of1(&file) };
         let kept = self.kept.borrow();
         let mut have: Vec<String> = kept.iter().map(|k| pretty(&k)).collect();
-        let (before, mut other, mut over) = (kept.length(), 0, 0);
+        let (before, mut tree, mut other, mut over) = (kept.length(), None, 0, 0);
         for file in files.iter() {
             let unit = Reflect::get(&file, &"unit".into()).unwrap_or_default();
             let text = pretty(&file);
@@ -2058,7 +2212,10 @@ impl Page {
                 continue;
             }
             // a unit of the other mode would be kept out of sight, where it could not be forgotten
-            if (Reflect::get(&file, &"mode".into()).unwrap_or_default() == "40k") != self.grim {
+            let mode = mode_of(&file);
+            if let Some(why) = misplaced(mode, false) {
+                tree = Some(why.to_string());
+            } else if mode != self.mode {
                 other += 1;
             } else if kept.length() >= KEEPS {
                 over += 1;
@@ -2072,10 +2229,9 @@ impl Page {
         if taken {
             self.shelve(true);
         }
-        let mut why = vec![];
+        let mut why: Vec<String> = tree.into_iter().collect();
         if other > 0 {
-            let there = if self.grim { "the fantasy mode" } else { "the Warhammer 40,000 mode" };
-            why.push(format!("Some units in this file belong to {there} ({other}). Switch modes to import them."));
+            why.push(format!("Some units in this file belong to {} ({other}). Switch modes to import them.", self.elsewhere()));
         }
         if over > 0 {
             why.push(format!("Some units in this file weren't added ({over}). The library is full. It holds {KEEPS} units, Fantasy and Warhammer 40,000 together."));
@@ -2086,6 +2242,11 @@ impl Page {
         if !why.is_empty() {
             self.say(&why.join(" "));
         }
+    }
+
+    /// What the page calls the mode of the unit charts that this one is not of.
+    fn elsewhere(&self) -> &'static str {
+        if self.mode == "40k" { "the fantasy mode" } else { "the Warhammer 40,000 mode" }
     }
 
     /// Keeps the kept units in the browser, if asked and if it will, and shows them: a tile for each of
@@ -2109,7 +2270,7 @@ impl Page {
         for (i, file) in kept.iter().enumerate() {
             let get = |key: &str| Reflect::get(&file, &key.into()).unwrap_or_default();
             let unit = get("unit");
-            if (get("mode") == "40k") != self.grim || !unit.is_object() {
+            if mode_of(&file) != self.mode || !unit.is_object() {
                 continue;
             }
             let unit = fields(&unit, &self.form);
@@ -2176,9 +2337,8 @@ impl Page {
     /// Lists the example charts of this mode at the head of the page, under their headings: each a link to its
     /// chart, which opens it as a link does, and a link that saves its file.
     fn examples(&self) {
-        let mode = if self.grim { "40k" } else { "" };
         let (mut html, mut last) = (String::new(), "");
-        for (_, heading, name, text) in presets::PRESETS.iter().filter(|p| p.0 == mode) {
+        for (_, heading, name, text) in presets::PRESETS.iter().filter(|p| p.0 == self.mode) {
             let Ok(link) = self.link(text) else { continue };
             if *heading != last {
                 let _ = write!(html, "<h2>{}</h2>", symbol::esc(heading));
@@ -2187,8 +2347,9 @@ impl Page {
             let (name, file, data) = (symbol::esc(name), symbol::slug(name), String::from(js_sys::encode_uri_component(text)));
             let _ = write!(
                 html,
-                "<span><a href=\"{}\">{name}</a> <a href=\"data:application/json;charset=utf-8,{data}\" download=\"{file}.json\" aria-label=\"Download {name}\" title=\"Download chart file\"><svg class=\"icon\" aria-hidden=\"true\"><use href=\"#i-download\"/></svg></a></span>",
-                symbol::esc(&link)
+                "<span><a href=\"{}\">{name}</a> <a href=\"data:application/json;charset=utf-8,{data}\" download=\"{file}.json\" aria-label=\"Download {name}\" title=\"Download {} file\"><svg class=\"icon\" aria-hidden=\"true\"><use href=\"#i-download\"/></svg></a></span>",
+                symbol::esc(&link),
+                self.noun()
             );
         }
         self.doc.get_element_by_id("examples").unwrap().insert_adjacent_html("beforeend", &html).unwrap();
@@ -2252,7 +2413,7 @@ impl Page {
     fn address(&self, link: &str) {
         let url = self.packed(link);
         if url.is_none_or(|url| self.win.history().unwrap().replace_state_with_url(&JsValue::NULL, "", Some(&url)).is_err()) {
-            self.say("This chart is too large for a link. Use Save chart to keep it.");
+            self.say(&format!("This {0} is too large for a link. Use Save {0} to keep it.", self.noun()));
         }
     }
 }
