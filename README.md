@@ -258,14 +258,17 @@ The Customise section of the form changes the selected unit only.
 
 The examples at the top of the page each replace the current chart with a finished one. The
 download icon beside an example saves it as a chart file. Each mode has a small, a medium and a
-large chart. The larger the chart, the more labels and notes its units have. The Warhammer 40,000
-mode has three more charts under the heading Other.
+large chart. The larger the chart, the more labels and notes its units have. Each mode also has three
+more charts under the heading Other.
 
 | Example | Mode | Size | Theme |
 | --- | --- | --- | --- |
 | 3rd Middenland Halberdiers | Fantasy | Small | Plain |
 | Karaz-a-Karak and Karak Kadrin | Fantasy | Medium | Grudge ledger |
 | Grand Alliance | Fantasy | Large | Illuminated manuscript |
+| Dwarf Band of Misfits | Fantasy, Other | Small | Runestone |
+| Empire Veteran Mercenaries | Fantasy, Other | Medium | Ranger's map |
+| Ogre Host of Four Tribes | Fantasy, Other | Large | Forge |
 | Ultramarines 1st Demi-Company | Warhammer 40,000 | Small | Ecclesiarchy missal |
 | Cadian 731st Infantry Regiment | Warhammer 40,000 | Medium | Munitorum parchment |
 | Army Group Meridian | Warhammer 40,000 | Large | NATO, full colour |
@@ -273,27 +276,31 @@ mode has three more charts under the heading Other.
 | Inquisitorial Kill Team | Warhammer 40,000, Other | Medium | Inquisitorial dossier |
 | Custodes Detachment | Warhammer 40,000, Other | Small | Mechanicus noosphere |
 
-- The small charts have six or seven symbols, and the two under Other 17 and 15. Each unit shows its
+- The small charts have six or seven symbols, and the three under Other 15 to 21. Each unit shows its
   designation and strength, with its commander or a named individual.
-- The medium charts have about 25 symbols, and the Inquisitorial Kill Team 31. Each unit also shows
-  its equipment, and some have notes.
-- In the charts under Other, most units have one or two named individuals attached, such as a
-  Vindicare Assassin, a Hospitaller or a Blade Champion.
+- The medium charts have about 25 symbols, and the two under Other 31 and 34. Most units also show
+  their equipment, and some have notes.
 - The large charts have 55 and 62 symbols. Each unit also shows its location, date-time group and
   notes. The three armies of the Grand Alliance and the three regiments of the Army Group have a
-  motto, a battle honour and a badge.
-- The Dwarf chart has two commands: the throng of Karaz-a-Karak under High King Thorgrim, and the
-  throng of Karak Kadrin under King Ungrim. Each hold has one colour.
+  motto, a battle honour and a badge. The Ogre host, under Other, has 48 symbols and the labels of a
+  medium chart.
+- In the charts under Other, most units have one or two named individuals attached, such as a
+  Vindicare Assassin, a Hospitaller, a Giant Slayer or an unlicensed wizard.
+- The chart of Karaz-a-Karak and Karak Kadrin has two commands: the throng of Karaz-a-Karak under High
+  King Thorgrim, and the throng of Karak Kadrin under King Ungrim. Each hold has one colour.
 - In the Grand Alliance the Empire's units have the colours of their provinces or cities, and the
-  Dwarfs those of their holds.
+  Dwarfs those of their holds. Most of the Empire veterans have the colours of the province or city
+  they once served.
 - Army Group Meridian also has two commands. Ground Command, under a general, has an infantry and an
   armoured regiment. Air Command, under an Imperial Navy admiral, has an air wing and an attached drop
   troop regiment. Each regiment has one colour.
 - The Inquisitorial Kill Team has two commands: the storm troopers and retinue of an Inquisitor of
   the Ordo Hereticus, and a Mission of the Order of the Bloody Rose under a Canoness.
-- The Dwarf chart, the Inquisitorial Kill Team and both large charts have units attached to other
-  formations. Set View to Deployment chart to see them there. In the three charts with two commands,
-  some of these units serve under the other commander.
+- The Ogre host has two commands of two tribes each, one under a Tyrant and one under a Slaughtermaster.
+  Each tribe has one colour.
+- The four charts with two commands and the Grand Alliance have units attached to other formations. Set
+  View to Deployment chart to see them there. In the four with two commands, some of these units serve
+  under the other commander.
 - The Cadian regiment has a headquarters with its staff, battalions under Majors, companies under
   Captains, and a repair company directly under the regiment. Only the headquarters unit has the staff
   line, with the echelon of the formation it commands.

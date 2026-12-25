@@ -1,0 +1,66 @@
+{
+  "mode": "fantasy",
+  "look": { "style": "runestone", "title": "The Wattock Band", "footer": "Wattock (Khazalid): an unsuccessful prospector", "sizenames": "troop=Band, file=Party, band=Section" },
+  "unit": {
+    "folk": "dwarf", "icon": "adventurers", "size": "troop",
+    "name": "Wattock Band", "commander": "Odri Leadvein", "notes": "Treasure hunting in Karak Azgal", "location": "Deadgate", "hqcount": "4",
+    "subordinates": [
+      { "folk": "dwarf", "icon": "grudgekeeper", "relation": "embedded",
+        "name": "Kolgrim Inkbeard", "notes": "Grudge keeper, lost the book" },
+      { "folk": "dwarf", "icon": "healers", "relation": "embedded",
+        "name": "Brynna Haldsdotr", "notes": "Healer, cheats at cards" },
+      { "folk": "manling", "icon": "paymaster", "relation": "embedded",
+        "name": "Jakob Stolp", "notes": "Tax clerk, counts the treasure" },
+      { "folk": "dwarf", "icon": "clanwarriors", "mod1": "shields", "size": "band",
+        "name": "Clanless Warriors", "commander": "Ragni Halfbeard", "wargear": "Axes, shields", "count": "18",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "ironbreakers", "relation": "embedded",
+            "name": "Grenlin Stonearm", "notes": "Ironbreaker, pawned his armour" },
+          { "folk": "dwarf", "icon": "berserkers", "relation": "embedded",
+            "name": "Hralf of Kraka Drak", "notes": "Norse, will not touch a gun" }
+        ] },
+      { "folk": "dwarf", "icon": "slayers", "mod2": "unbreakable", "size": "band", "fill": "custom", "colour": "#a34a1c", "colourname": "Took the Slayer Oath",
+        "name": "Slayers", "wargear": "Slayer axes", "count": "4",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "giantslayers", "relation": "embedded", "fill": "custom", "colour": "#a34a1c", "colourname": "Took the Slayer Oath",
+            "name": "Drumin the Unlucky", "notes": "Giant Slayer, keeps surviving" },
+          { "folk": "manling", "icon": "priest", "relation": "embedded",
+            "name": "Konrad Pfeil", "notes": "Rememberer, on his third Slayer" }
+        ] },
+      { "folk": "dwarf", "icon": "mountaineers", "size": "file",
+        "name": "Advance Party", "commander": "Orri Opensky", "wargear": "Crossbows, pickaxes", "notes": "Ranger, afraid of tunnels", "hqcount": "1",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "scouts", "mod1": "crossbow", "size": "band",
+            "name": "Rangers", "wargear": "Crossbows", "count": "6",
+            "subordinates": [
+              { "folk": "dwarf", "icon": "hero", "relation": "embedded",
+                "name": "Fenni Elf-friend", "notes": "Exiled for helping an Elf" }
+            ] },
+          { "folk": "dwarf", "icon": "prospectors", "size": "band",
+            "name": "Prospectors", "commander": "Stenn Dryshaft", "wargear": "Pickaxes", "count": "12",
+            "subordinates": [
+              { "folk": "dwarf", "icon": "wf-mapmakers", "relation": "embedded",
+                "name": "Mad Fimbur", "notes": "Guide, his four maps disagree" },
+              { "folk": "dwarf", "icon": "wf-runesmith-apprentices", "relation": "embedded",
+                "name": "Valdri Stennsson", "notes": "Rune apprentice, dismissed" }
+            ] }
+        ] },
+      { "folk": "dwarf", "icon": "engineer", "size": "file",
+        "name": "Rear Party", "commander": "Engineer Gudri Shortfuse", "wargear": "1 Organ gun, 1 wagon", "notes": "Expelled from the Guild", "hqcount": "1",
+        "subordinates": [
+          { "folk": "dwarf", "icon": "volleygun", "size": "band",
+            "name": "Gun Crew", "wargear": "1 Organ gun", "count": "3",
+            "subordinates": [
+              { "folk": "dwarf", "icon": "wf-slayer-pirates", "relation": "embedded", "fill": "custom", "colour": "#a34a1c", "colourname": "Took the Slayer Oath",
+                "name": "Ottar Pegleg", "notes": "Slayer, former pirate" }
+            ] },
+          { "folk": "dwarf", "icon": "beerwagon", "size": "band",
+            "name": "Beer Wagon", "commander": "Brewmaster Modri", "wargear": "1 Wagon", "notes": "His ale is banned in four holds", "count": "4",
+            "subordinates": [
+              { "folk": "halfling", "icon": "hero", "relation": "embedded",
+                "name": "Rosco Thistlepot", "notes": "Here to collect a debt" }
+            ] }
+        ] }
+    ]
+  }
+}

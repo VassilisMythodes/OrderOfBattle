@@ -1,0 +1,104 @@
+{
+  "mode": "fantasy",
+  "look": { "style": "ranger", "lines": "solid", "crest": "own", "crestown": "M-14,-23 L-5,-20 L0,-24 L5,-20 L14,-23 L9,-14 L-9,-14 Z M-11,-10 L11,-10 L17,-14 L24,-13 L19,-8 L13,-7 L22,3 L24,15 L16,23 L-16,23 L-24,15 L-22,3 Z M0,-3 L10,7 L0,17 L-10,7 Z M0,3 L4,7 L0,11 L-4,7 Z", "title": "The Unpaid", "footer": "Payment in advance" },
+  "unit": {
+    "folk": "manling", "icon": "mercenaries", "mod2": "veteran", "size": "company",
+    "name": "The Unpaid", "commander": "Captain Jost Ahrens", "notes": "Hired by a Border Prince", "location": "Black Fire Pass", "hqcount": "5",
+    "subordinates": [
+      { "folk": "manling", "icon": "paymaster", "relation": "embedded",
+        "name": "Minna Kolb", "notes": "Paymaster, keeps one of two keys" },
+      { "folk": "manling", "icon": "battlestandard", "relation": "embedded",
+        "name": "Emmerich Sonntag", "notes": "Standard bearer, Solland descent" },
+      { "folk": "manling", "icon": "wizard", "relation": "embedded",
+        "name": "Quirin Moos", "notes": "Farrier, unlicensed wizard" },
+      { "folk": "other", "icon": "wf-hunting-hounds", "relation": "embedded",
+        "name": "Pfennig", "notes": "Company dog, draws half pay" },
+      { "folk": "manling", "icon": "foot", "size": "troop",
+        "name": "Foot", "commander": "Lieutenant Dietmar Groll", "hqcount": "2",
+        "subordinates": [
+          { "folk": "manling", "icon": "greatswords", "size": "band", "fill": "custom", "colour": "#4a3c00", "livery": "perpale", "colour2": "#d9b02c", "colourname": "Averland",
+            "name": "Greatswords", "wargear": "Zweihanders", "notes": "Guard of the late count", "count": "9",
+            "subordinates": [
+              { "folk": "manling", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#4a3c00", "livery": "perpale", "colour2": "#d9b02c", "colourname": "Averland",
+                "name": "Gernot Achterberg", "notes": "Brought home the count's body" }
+            ] },
+          { "folk": "manling", "icon": "halberdiers", "size": "file", "fill": "custom", "colour": "#1f1f1f", "livery": "perpale", "colour2": "#848484", "colourname": "Ostland",
+            "name": "Halberdiers", "commander": "Sergeant Berta Klamm", "wargear": "Halberds", "notes": "Survivors of Wolfenburg", "count": "24",
+            "subordinates": [
+              { "folk": "manling", "icon": "wf-warrior-priest-of-sigmar", "relation": "embedded",
+                "name": "Father Ambros", "notes": "Defrocked priest of Sigmar" },
+              { "folk": "manling", "icon": "drummers", "relation": "embedded", "fill": "custom", "colour": "#1f1f1f", "livery": "perpale", "colour2": "#848484", "colourname": "Ostland",
+                "name": "Lisl", "notes": "Drummer, lied about her age" }
+            ] },
+          { "folk": "manling", "icon": "spears", "size": "file", "fill": "custom", "colour": "#3f6b12", "livery": "perpale", "colour2": "#d9b02c", "colourname": "Stirland",
+            "name": "Spearmen", "commander": "Sergeant Veit Hornig", "wargear": "Spears, shields", "count": "20",
+            "subordinates": [
+              { "folk": "manling", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#3f6b12", "livery": "perpale", "colour2": "#d9b02c", "colourname": "Stirland",
+                "name": "Tobias Grote", "notes": "Says he killed a vampire" }
+            ] },
+          { "folk": "manling", "icon": "swordsmen", "size": "file", "fill": "custom", "colour": "#8f1f14", "livery": "perpale", "colour2": "#d9b02c", "colourname": "Talabecland",
+            "name": "Swordsmen", "wargear": "Swords, bucklers", "count": "16",
+            "subordinates": [
+              { "folk": "manling", "icon": "duelists", "relation": "embedded", "fill": "custom", "colour": "#8f1f14", "livery": "perpale", "colour2": "#d9b02c", "colourname": "Talabecland",
+                "name": "Valentin Reuss", "notes": "Duellist, wanted in Talabheim" }
+            ] }
+        ] },
+      { "folk": "manling", "icon": "wf-master-engineer", "size": "troop", "fill": "custom", "colour": "#50555c", "colourname": "Nuln",
+        "name": "Shot and Guns", "commander": "Engineer Balduin Rust", "wargear": "1 Mortar, 1 Helblaster", "notes": "Banished from Nuln", "hqcount": "1",
+        "subordinates": [
+          { "folk": "manling", "icon": "handguns", "size": "file", "fill": "custom", "colour": "#50555c", "colourname": "Nuln",
+            "name": "Handgunners", "commander": "Marksman Gerda Hoyer", "wargear": "Handguns", "count": "16" },
+          { "folk": "manling", "icon": "crossbows", "size": "file", "fill": "custom", "colour": "#5a2a78", "livery": "perpale", "colour2": "#d9b02c", "colourname": "Ostermark",
+            "name": "Crossbowmen", "commander": "Marksman Udo Rehm", "wargear": "Crossbows", "count": "18",
+            "subordinates": [
+              { "folk": "manling", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#5a2a78", "livery": "perpale", "colour2": "#d9b02c", "colourname": "Ostermark",
+                "name": "Old Hanno", "notes": "Shot at Azhag and missed" }
+            ] },
+          { "folk": "manling", "icon": "wf-huntsmen", "size": "band", "fill": "custom", "colour": "#1d4a24", "livery": "perpale", "colour2": "#e58a78", "colourname": "Hochland",
+            "name": "Huntsmen", "wargear": "Bows", "count": "8",
+            "subordinates": [
+              { "folk": "manling", "icon": "wf-hochland-long-rifles", "relation": "embedded", "fill": "custom", "colour": "#1d4a24", "livery": "perpale", "colour2": "#e58a78", "colourname": "Hochland",
+                "name": "Trudi Finkel", "notes": "Still paying for her rifle" }
+            ] },
+          { "folk": "manling", "icon": "wf-imperial-great-mortar", "size": "band", "fill": "custom", "colour": "#50555c", "colourname": "Nuln",
+            "name": "Mortar Crew", "commander": "The Pohl brothers", "wargear": "1 Mortar", "notes": "Deaf, use hand signals", "count": "3" },
+          { "folk": "manling", "icon": "wf-helblaster-volley-gun", "size": "band", "fill": "custom", "colour": "#50555c", "colourname": "Nuln",
+            "name": "Helblaster Crew", "wargear": "1 Helblaster", "notes": "One barrel of nine is cracked", "count": "3",
+            "subordinates": [
+              { "folk": "manling", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#50555c", "colourname": "Nuln",
+                "name": "Gustav Pelz", "notes": "Won the gun at dice" }
+            ] }
+        ] },
+      { "folk": "manling", "icon": "baggage", "size": "troop",
+        "name": "Horse and Baggage", "commander": "Quartermaster Hedda Lorch", "wargear": "1 Pay chest", "hqcount": "2",
+        "subordinates": [
+          { "folk": "manling", "icon": "wf-outriders", "size": "band", "fill": "custom", "colour": "#6b5a38", "colourname": "Reikland",
+            "name": "Outriders", "wargear": "Repeater handguns", "count": "10",
+            "subordinates": [
+              { "folk": "manling", "icon": "wf-knights-of-the-black-bear", "relation": "embedded",
+                "name": "Reinhold von Quast", "notes": "Knight, banned from tournaments" }
+            ] },
+          { "folk": "manling", "icon": "wf-road-wardens", "size": "band",
+            "name": "Road Wardens", "commander": "Magda Drescher", "wargear": "Pistols", "count": "6",
+            "subordinates": [
+              { "folk": "manling", "icon": "hero", "relation": "embedded",
+                "name": "One-Thumb Jochen", "notes": "Robber she once arrested" }
+            ] },
+          { "folk": "manling", "icon": "wf-paymasters-bodyguard", "size": "band",
+            "name": "Pay Chest Guard", "wargear": "1 Pay chest", "count": "5",
+            "subordinates": [
+              { "folk": "ogre", "icon": "wf-ogre-bulls", "relation": "embedded",
+                "name": "Brugga", "notes": "Paid in mutton" }
+            ] },
+          { "folk": "manling", "icon": "wf-field-surgeons", "size": "band",
+            "name": "Field Surgeons", "commander": "Barber Fritz Nagel", "wargear": "Saws, bandages", "count": "4",
+            "subordinates": [
+              { "folk": "manling", "icon": "wf-priestess-of-shallya", "relation": "embedded",
+                "name": "Sister Agathe", "notes": "Priestess of Shallya, unpaid" }
+            ] }
+        ] },
+      { "folk": "manling", "icon": "wf-flagellants", "size": "file", "relation": "support",
+        "name": "Flagellants", "commander": "Prophet Eusebius", "wargear": "Flails", "notes": "Follow without being hired", "count": "30" }
+    ]
+  }
+}

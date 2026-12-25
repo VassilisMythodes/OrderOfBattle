@@ -1,0 +1,146 @@
+{
+  "mode": "fantasy",
+  "look": { "style": "forge", "crest": "own", "crestown": "M0,-5.82 L12.71,-22.76 L19.06,-12.18 L36,-14.29 L27.53,-1.59 L31.76,13.24 L16.94,11.12 L12.71,23.82 L0,17.47 L-12.71,23.82 L-16.94,11.12 L-31.76,13.24 L-27.53,-1.59 L-36,-14.29 L-19.06,-12.18 L-12.71,-22.76 Z M0,0.53 L8.47,-7.94 L12.71,0.53 L21.18,-3.71 L16.94,4.76 L8.47,6.88 L0,13.24 L-8.47,6.88 L-16.94,4.76 L-21.18,-3.71 L-12.71,0.53 L-8.47,-7.94 Z M0,-23.82 L5.29,-18.53 L0,-13.24 L-5.29,-18.53 Z", "title": "Host of the Four Tribes", "footer": "By agreement, no tribe eats another", "sizenames": "army=Host, battle=Tribe" },
+  "unit": [
+    { "folk": "ogre", "icon": "wf-tyrant", "size": "army", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+      "name": "Mountain Host", "commander": "Tyrant Hurgo Bellbiter", "notes": "Storming the Chaos Dwarf mine", "hqcount": "6",
+      "subordinates": [
+        { "folk": "ogre", "icon": "battlestandard", "relation": "embedded", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+          "name": "Bruiser Dulg", "notes": "Army standard bearer" },
+        { "folk": "goblin", "icon": "wf-gnoblars", "relation": "embedded", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+          "name": "Nib", "notes": "Keeps the Tyrant's lost teeth" },
+        { "folk": "ogre", "icon": "wf-bruiser", "size": "battle", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+          "name": "Cracked Bell Tribe", "commander": "Bruiser Krud", "notes": "The Tyrant's son", "hqcount": "4",
+          "subordinates": [
+            { "folk": "ogre", "icon": "wf-butchers", "relation": "embedded", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+              "name": "Butcher Mugg", "notes": "Tastes all captured food" },
+            { "folk": "ogre", "icon": "wf-ironguts", "mod1": "greatweapons", "size": "file", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+              "name": "Ironguts", "commander": "Gutlord Vosk", "wargear": "Great weapons", "count": "16",
+              "subordinates": [
+                { "folk": "ogre", "icon": "musicians", "relation": "embedded", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+                  "name": "Bellower Ogg", "notes": "Outshouts the bell" }
+              ] },
+            { "folk": "ogre", "icon": "wf-ogre-bulls", "size": "file", "stack": 3, "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+              "name": "Bulls", "commander": "Crusher Dobb", "wargear": "Clubs, ironfists", "count": "20",
+              "subordinates": [
+                { "folk": "ogre", "icon": "wf-ogre-bulls", "relation": "embedded", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+                  "name": "Thin Grubb", "notes": "The shame of his tribe" }
+              ] },
+            { "folk": "giant", "icon": "giants", "size": "band", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+              "name": "Slave Giant", "wargear": "Chains", "notes": "Carries the cracked bell", "count": "1" },
+            { "folk": "goblin", "icon": "wf-gnoblars", "size": "troop", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+              "name": "Gnoblar Mob", "commander": "Groinbiter Skib", "wargear": "Sharp stuff", "count": "200",
+              "subordinates": [
+                { "folk": "goblin", "icon": "wf-gnoblars", "relation": "embedded", "fill": "custom", "colour": "#3d6236", "colourname": "Cracked Bell Tribe",
+                  "name": "Lucky Wick", "notes": "Outlived three masters" }
+              ] }
+          ] },
+        { "folk": "ogre", "icon": "wf-hunters", "size": "battle", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+          "name": "Bearskin Tribe", "commander": "Bruiser Yagg", "notes": "No Tyrant since the winter", "hqcount": "3",
+          "subordinates": [
+            { "folk": "ogre", "icon": "wf-sabretusk-packs", "size": "band", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+              "name": "Sabretusk Pack", "wargear": "8 Sabretusks", "count": "1",
+              "subordinates": [
+                { "folk": "ogre", "icon": "wf-hunters", "relation": "embedded", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+                  "name": "Hunter Skarn", "wargear": "Harpoon launcher", "notes": "Silent for ten years" }
+              ] },
+            { "folk": "ogre", "icon": "wf-mournfang-cavalry", "size": "band", "attachedto": "Long Road Tribe", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+              "name": "Mournfang Cavalry", "commander": "Crusher Thrag", "wargear": "8 Mournfangs", "count": "8",
+              "subordinates": [
+                { "folk": "ogre", "icon": "wf-mournfang-cavalry", "relation": "embedded", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+                  "name": "Rukk", "notes": "His mount ate his brother" }
+              ] },
+            { "folk": "ogre", "icon": "wf-stonehorn", "size": "band", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+              "name": "Stonehorn Rider", "wargear": "1 Stonehorn", "count": "1",
+              "subordinates": [
+                { "folk": "ogre", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+                  "name": "Old Grunn", "notes": "Cannot make it stop" }
+              ] },
+            { "folk": "ogre", "icon": "wf-thundertusk", "size": "band", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+              "name": "Thundertusk Crew", "wargear": "1 Thundertusk", "notes": "Its riders hate each other", "count": "2" },
+            { "folk": "ogre", "icon": "wf-yhetees", "size": "band", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+              "name": "Yhetees", "commander": "Greyback Ushka", "wargear": "Ice clubs", "count": "10" },
+            { "folk": "goblin", "icon": "wf-gnoblar-trappers", "size": "file", "attachedto": "Long Road Tribe", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+              "name": "Gnoblar Trappers", "commander": "Snarefinger Pook", "wargear": "Snares", "count": "20",
+              "subordinates": [
+                { "folk": "goblin", "icon": "wf-gnoblar-trappers", "relation": "embedded", "fill": "custom", "colour": "#2f5673", "colourname": "Bearskin Tribe",
+                  "name": "Fettle", "notes": "Once caught Bruiser Yagg" }
+              ] }
+          ] }
+      ] },
+    { "folk": "ogre", "icon": "wf-slaughtermasters", "size": "army", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+      "name": "Plains Host", "commander": "Slaughtermaster Vorg Half-Arm", "notes": "Blocking the road to Zharr-Naggrund", "hqcount": "5",
+      "subordinates": [
+        { "folk": "goblin", "icon": "wf-gnoblars", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+          "name": "Morsel", "notes": "Tooth-gnoblar, spared so far" },
+        { "folk": "manling", "icon": "paymaster", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+          "name": "Master Liang", "notes": "Cathayan merchant, hired the host" },
+        { "folk": "ogre", "icon": "wf-maneaters", "size": "battle", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+          "name": "Long Road Tribe", "commander": "Captain Otho Three-Hats", "notes": "Served in Nuln and Cathay", "hqcount": "3",
+          "subordinates": [
+            { "folk": "goblin", "icon": "priest", "relation": "embedded", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+              "name": "Scratch", "notes": "Reads him his contracts" },
+            { "folk": "ogre", "icon": "wf-maneaters", "size": "band", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+              "name": "Maneaters", "wargear": "Foreign weapons", "count": "8",
+              "subordinates": [
+                { "folk": "ogre", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+                  "name": "Sir Bolgo", "notes": "Claims to be a knight" }
+              ] },
+            { "folk": "ogre", "icon": "wf-leadbelchers", "mod1": "blackpowder", "size": "file", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+              "name": "Leadbelchers", "commander": "Thunderfist Rubb", "wargear": "14 Cannon barrels", "count": "14",
+              "subordinates": [
+                { "folk": "ogre", "icon": "wf-firebellies", "relation": "embedded", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+                  "name": "Firebelly Ashgar", "notes": "Lights the fuses" }
+              ] },
+            { "folk": "ogre", "icon": "wf-ironblaster", "size": "band", "attachedto": "Cracked Bell Tribe", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+              "name": "Ironblaster Crew", "wargear": "1 Ironblaster", "notes": "To break the mine gate", "count": "3",
+              "subordinates": [
+                { "folk": "dwarf", "icon": "engineer", "relation": "embedded", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+                  "name": "Hargin Boltsson", "notes": "Captive gunsmith" }
+              ] },
+            { "folk": "ogre", "icon": "wf-ogre-bulls", "size": "file", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+              "name": "Bulls", "wargear": "Clubs, ironfists", "count": "24",
+              "subordinates": [
+                { "folk": "ogre", "icon": "wf-ogre-bulls", "relation": "embedded", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+                  "name": "Dagg", "notes": "Misses Altdorf pies" }
+              ] },
+            { "folk": "goblin", "icon": "baggage", "size": "troop", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+              "name": "Baggage Train", "wargear": "Handcarts", "count": "80",
+              "subordinates": [
+                { "folk": "goblin", "icon": "wf-gnoblars", "relation": "embedded", "fill": "custom", "colour": "#7a5a18", "colourname": "Long Road Tribe",
+                  "name": "Snikkit", "notes": "Steals from the baggage" }
+              ] }
+          ] },
+        { "folk": "ogre", "icon": "wf-butchers", "size": "battle", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+          "name": "Red Cleaver Tribe", "commander": "Butcher Grauth", "notes": "The Slaughtermaster's pupil", "hqcount": "3",
+          "subordinates": [
+            { "folk": "ogre", "icon": "wf-ironguts", "mod1": "greatweapons", "size": "file", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+              "name": "Ironguts", "commander": "Gutlord Marg", "wargear": "Great weapons", "count": "12" },
+            { "folk": "ogre", "icon": "wf-ogre-bulls", "size": "file", "stack": 2, "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+              "name": "Bulls", "commander": "Crusher Holb", "wargear": "Clubs, ironfists", "count": "18",
+              "subordinates": [
+                { "folk": "ogre", "icon": "wf-ogre-bulls", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+                  "name": "Mog and Gom", "notes": "Share one gut-plate" }
+              ] },
+            { "folk": "ogre", "icon": "wf-gorgers", "size": "band", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+              "name": "Gorgers", "notes": "Follow the smell of blood", "count": "4",
+              "subordinates": [
+                { "folk": "ogre", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+                  "name": "Blug Seven-Fingers", "notes": "Feeds them by hand" }
+              ] },
+            { "folk": "ogre", "icon": "wf-great-maw", "size": "band", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+              "name": "Mawpot Crew", "wargear": "1 Great mawpot", "count": "10",
+              "subordinates": [
+                { "folk": "halfling", "icon": "wf-master-chefs", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+                  "name": "Tilda Pottage", "notes": "The best-guarded captive" }
+              ] },
+            { "folk": "goblin", "icon": "wf-scraplauncher", "size": "band", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+              "name": "Scraplauncher Crew", "wargear": "1 Scraplauncher", "count": "7",
+              "subordinates": [
+                { "folk": "goblin", "icon": "wf-gnoblars", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red Cleaver Tribe",
+                  "name": "Fizz", "notes": "Once launched his cousin" }
+              ] }
+          ] }
+      ] }
+  ]
+}
