@@ -156,7 +156,9 @@ Under the chart, the page lists:
 - Echelon names, written as `company=Clan, regiment=Great clan`, renames echelons in the key and in
   the names of saved units. A pair that can't be read is ignored.
 - Wrap long labels draws every label smaller and breaks a label that is too wide into two lines,
-  which makes a wide chart narrower. A label holds up to 48 characters.
+  which makes a wide chart narrower. A label holds up to 240 characters. One of
+  more than 48 is broken onto as many lines as it needs, and the labels under it move down. A line
+  break in Equipment, Notes or Battle honours is kept.
 
 ### Size on the page
 

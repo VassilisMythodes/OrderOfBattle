@@ -337,7 +337,7 @@
       <!-- no name attribute: the chart's structure holds the parent unit, not a field of the unit; filled by the script -->
       <label>Parent unit <select id="parent" aria-describedby="hint-parent"></select> <small class="hint" id="hint-parent" aria-hidden="true">Moves this unit and its subordinates under another unit. None makes it a top unit.</small></label>
       <label>Command relationship <select name="relation" aria-describedby="hint-relation"><option value="">Organic</option></select> <small class="hint" id="hint-relation" aria-hidden="true">Relationship to the parent unit. Organic and attached units count towards its strength.</small></label>
-      <label>Attached to <input type="text" name="attachedto" maxlength="498" list="units" placeholder="e.g. Ironguard" data-g="e.g. 2nd Company" aria-describedby="hint-attachedto"> <small class="hint" id="hint-attachedto" aria-hidden="true">The deployment chart draws this unit under the unit named here. Leave blank to keep it under its parent unit.</small></label>
+      <label>Attached to <input type="text" name="attachedto" maxlength="2418" list="units" placeholder="e.g. Ironguard" data-g="e.g. 2nd Company" aria-describedby="hint-attachedto"> <small class="hint" id="hint-attachedto" aria-hidden="true">The deployment chart draws this unit under the unit named here. Leave blank to keep it under its parent unit.</small></label>
       <label>Reinforced or reduced <select name="adjust" aria-describedby="hint-adjust"><option value="">Automatic</option></select> <small class="hint" id="hint-adjust" aria-hidden="true">Automatic adds (+) for attached and (-) for detached subordinates.</small></label>
       <label>Subordinate layout <select name="layout" aria-describedby="hint-layout"><option value="">Same as the chart</option></select> <small class="hint" id="hint-layout" aria-hidden="true">Side by side (horizontal) or in a column (vertical), for the units directly under this one.</small></label>
       <div class="wide checks">
@@ -350,13 +350,13 @@
 
     <section class="part">
       <h2>Labels</h2>
-      <label>Designation <input type="text" name="name" maxlength="48" placeholder="e.g. Ironguard" data-g="e.g. Cadian 8th"></label>
-      <label>Higher formation <input type="text" name="throng" maxlength="48" placeholder="e.g. 3rd Throng" data-g="e.g. 4621st Army"></label>
-      <label>Commander <input type="text" name="commander" maxlength="48"></label>
-      <label>Equipment <input type="text" name="wargear" maxlength="48" placeholder="e.g. 3 war engines, axes" data-g="e.g. 3 Leman Russ"></label>
-      <label>Notes <input type="text" name="notes" maxlength="48"></label>
-      <label>Location <input type="text" name="location" maxlength="48"></label>
-      <label>Date-time group <input type="text" name="sighted" maxlength="48" placeholder="e.g. 0600"></label>
+      <label>Designation <input type="text" name="name" maxlength="240" placeholder="e.g. Ironguard" data-g="e.g. Cadian 8th"></label>
+      <label>Higher formation <input type="text" name="throng" maxlength="240" placeholder="e.g. 3rd Throng" data-g="e.g. 4621st Army"></label>
+      <label>Commander <input type="text" name="commander" maxlength="240"></label>
+      <label>Equipment <textarea name="wargear" rows="1" maxlength="240" placeholder="e.g. 3 war engines, axes" data-g="e.g. 3 Leman Russ"></textarea></label>
+      <label>Notes <textarea name="notes" rows="1" maxlength="240"></textarea></label>
+      <label>Location <input type="text" name="location" maxlength="240"></label>
+      <label>Date-time group <input type="text" name="sighted" maxlength="240" placeholder="e.g. 0600"></label>
       <label>Strength (personnel) <input type="text" name="count" maxlength="12" inputmode="numeric" placeholder="e.g. 250" data-g="e.g. 3,000" aria-describedby="hint-count"> <small class="hint" id="hint-count" aria-hidden="true">Leave blank on a formation to total its subordinate units.</small></label>
       <label>Direction of movement (°) <input type="number" name="direction" min="0" max="359" step="5" placeholder="0 = north"></label>
       <!-- what this unit states that does not match its total; filled by the script, and seen only while there is something to override -->
@@ -373,7 +373,7 @@
       <h2>Headquarters element</h2>
       <small class="hint wide" id="hint-hq" aria-hidden="true">Personnel and equipment held by the formation's headquarters, outside its subordinate units.</small>
       <label>HQ personnel <input type="text" name="hqcount" maxlength="12" inputmode="numeric" placeholder="e.g. 5" aria-describedby="hint-hq"></label>
-      <label>HQ equipment <input type="text" name="hqkit" maxlength="40" placeholder="e.g. 1 war altar" data-g="e.g. 1 Leman Russ" aria-describedby="hint-hq"></label>
+      <label>HQ equipment <input type="text" name="hqkit" maxlength="240" placeholder="e.g. 1 war altar" data-g="e.g. 1 Leman Russ" aria-describedby="hint-hq"></label>
     </section>
 
     <section class="part">
@@ -406,8 +406,8 @@
           <label>Text above the icon <input type="text" name="tag1" maxlength="4" placeholder="e.g. IX" data-g="e.g. 2" aria-describedby="hint-tag1"> <small class="hint" id="hint-tag1" aria-hidden="true">Shown when no modifier is set.</small></label>
           <label>Text below the icon <input type="text" name="tag2" maxlength="4" placeholder="e.g. 3" aria-describedby="hint-tag2"> <small class="hint" id="hint-tag2" aria-hidden="true">Shown when no modifier is set.</small></label>
           <label>Echelon as text <input type="text" name="sizetext" maxlength="6" placeholder="e.g. CLAN" data-g="e.g. COY"></label>
-          <label>Motto <input type="text" name="motto" maxlength="40" placeholder="e.g. Stone remembers" data-g="e.g. Death before dishonour"></label>
-          <label>Battle honours <input type="text" name="deeds" maxlength="40" placeholder="e.g. Hollow Pass, the Black Ford" data-g="e.g. Tanith, Hive Tarsis"></label>
+          <label>Motto <input type="text" name="motto" maxlength="240" placeholder="e.g. Stone remembers" data-g="e.g. Death before dishonour"></label>
+          <label>Battle honours <textarea name="deeds" rows="1" maxlength="240" placeholder="e.g. Hollow Pass, the Black Ford" data-g="e.g. Tanith, Hive Tarsis"></textarea></label>
           <label>Lettering <select name="hand"><option value="">Same as the chart</option></select></label>
         </div>
       </details>

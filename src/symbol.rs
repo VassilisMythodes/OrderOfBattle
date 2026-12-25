@@ -18,8 +18,10 @@ const RING: &str = "M8,0 L6.93,4 L4,6.93 L0,8 L-4,6.93 L-6.93,4 L-8,0 L-6.93,-4 
 const WAX: &str = "M0,-22 L6.03,-18.55 L12.93,-17.8 L15.78,-11.46 L20.92,-6.8 L19.5,0 L20.92,6.8 L15.78,11.46 L12.93,17.8 L6.03,18.55 L0,22 L-6.03,18.55 L-12.93,17.8 L-15.78,11.46 L-20.92,6.8 L-19.5,0 L-20.92,-6.8 L-15.78,-11.46 L-12.93,-17.8 L-6.03,-18.55 Z";
 /// The clear ground between a unit's honours and the size marks under them.
 const HONOURS: f64 = 18.0;
-/// The most letters a label is drawn with, however long the field that holds it.
+/// The most letters a line of lettering is drawn with, however long the field that holds it.
 pub const MAX_TEXT: usize = 48;
+/// The most letters a label of a unit or a person is drawn with, on as many lines as they take: what its field holds.
+pub const MAX_LABEL: usize = 240;
 /// Drawn for a character the lettering has no glyph for.
 const UNKNOWN: &str = "M1,1.5 L3,1.5 L3,4.5 L1,4.5 Z";
 /// ponytail: the accented Latin letters of European languages are written without their accents, and letters of other
@@ -99,6 +101,9 @@ pub const LAYOUTS: &[(&str, &str)] = &[("horizontal", "Horizontal"), ("vertical"
 /// How wide a label may be, in the canvas's units and at the small size, before a chart that asks for it
 /// (the look's `wrap`) breaks it onto two lines: some twenty block capitals.
 const WRAP: f64 = 160.0;
+/// How wide a line of a label may be that has more letters than one line is drawn with (`MAX_TEXT`), where labels are of
+/// the full size: some thirty capitals.
+const MEASURE: f64 = 400.0;
 
 pub const FILLS: &[(&str, &str)] = &[
     ("light", "Light"),
@@ -768,16 +773,16 @@ impl Canvas<'_> {
     /// A label on its row, its middle at `y`, as `text` sets it: capitals 20 tall, or with `wrap` in
     /// capitals 11 tall, every label of the mark alike, and on two lines broken where they come out most
     /// even if it is wider than `WRAP`. The two lines of a label stand 13 apart, nearer than one row
-    /// stands to the next, so that each label reads as one.
-    fn label(&mut self, t: &str, x: f64, y: f64, anchor: f64, wrap: bool) {
-        if !wrap {
-            return self.text(t, x, y, 20.0, anchor);
-        }
-        let (t, hand) = (t.trim().chars().take(MAX_TEXT).collect::<String>(), self.hand);
-        let lines = halve(&t, &|l| set(l, hand).1 * 11.0 / 6.0, WRAP);
+    /// stands to the next, so that each label reads as one. A label of more letters than a line has takes as many lines
+    /// as it needs: returns how much taller than a row that makes it, as all under it has to go down by so much.
+    fn label(&mut self, t: &str, x: f64, y: f64, anchor: f64, wrap: bool) -> f64 {
+        let (cap, pitch) = if wrap { (11.0, 13.0) } else { (20.0, 24.0) };
+        let lines = lines(t, self.hand, wrap);
+        let more = taller(lines.len(), wrap);
         for (k, line) in lines.iter().enumerate() {
-            self.text(line, x, y + (k as f64 - (lines.len() - 1) as f64 / 2.0) * 13.0, 11.0, anchor);
+            self.text(line, x, y + more / 2.0 + (k as f64 - (lines.len() - 1) as f64 / 2.0) * pitch, cap, anchor);
         }
+        more
     }
 
     /// Lettering in the canvas's hand, capitals `cap` tall with their middle at `y`.
@@ -905,6 +910,41 @@ fn lettered(get: &dyn Fn(&str) -> String) -> Hand {
     hand(&|k: &str| get(if k == "lettering" && own { "hand" } else { k }), false)
 }
 
+/// The lines that a label is drawn on: one or, small, up to two, if it has no more letters than a line is drawn with. One
+/// that has more is broken wherever it was in its field and where a line is full, and a word too long for a line is cut.
+fn lines(t: &str, hand: Hand, small: bool) -> Vec<String> {
+    let t: String = t.trim().chars().take(MAX_LABEL).collect();
+    let (cap, room) = if small { (11.0, WRAP) } else { (20.0, MEASURE) };
+    let width = |line: &str| if line.chars().count() > MAX_TEXT { f64::MAX } else { set(line, hand).1 * cap / 6.0 };
+    let broken = |t: &str| {
+        let words: Vec<char> = t.chars().collect();
+        let words: Vec<String> = words.split(|c| c.is_whitespace()).flat_map(|word| word.chunks(MAX_TEXT)).map(String::from_iter).collect();
+        wrap(&words.join(" "), &width, room)
+    };
+    match t.chars().count() > MAX_TEXT || t.contains('\n') {
+        true => t.split('\n').flat_map(broken).collect(),
+        _ if small => halve(&t, &width, room),
+        _ => vec![t],
+    }
+}
+
+/// How much taller than a row of labels one of so many `lines` is: a row has room for one, or for two small ones. One that
+/// is taller has some clear ground as well, so that two of them one under another read as two.
+fn taller(lines: usize, small: bool) -> f64 {
+    let (row, pitch) = if small { (2, 13.0) } else { (1, 24.0) };
+    if lines > row { (lines - row) as f64 * pitch + 8.0 } else { 0.0 }
+}
+
+/// The fields that are the labels of a unit, which take up to `MAX_LABEL` letters each.
+const LABELS: [&str; 9] = ["sighted", "location", "wargear", "name", "commander", "notes", "throng", "motto", "deeds"];
+
+/// Whether a chart's labels have more letters in all than those of `MAX_UNITS` units with a line in each: a picture of
+/// some 270 MB. A link is not to be trusted, and five times that is more than a browser gives a page.
+fn crowded(units: &[Unit]) -> bool {
+    let letters: usize = units.iter().flat_map(|u| LABELS.map(|k| u.1(k).trim().chars().take(MAX_LABEL).count())).sum();
+    letters > MAX_UNITS * LABELS.len() * MAX_TEXT
+}
+
 /// The labels a display leaves in of those with these keys.
 fn labelled(get: &dyn Fn(&str) -> String, keys: &[&'static str]) -> Vec<(usize, String)> {
     let display = get("display");
@@ -923,13 +963,16 @@ fn individual(get: &dyn Fn(&str) -> String, x: f64, y: f64) -> (String, [f64; 4]
     let ([left, top, w, h], colour, hand) = (viewbox(&symbol).map(|v| v * SMALL), get("colour"), lettered(get));
     let labels = labelled(get, &["name", "notes", "wargear", "commander", "throng", "location", "sighted", "motto", "deeds"]);
     let labels: Vec<String> = labels.into_iter().map(|l| l.1).filter(|t| !set(t, hand).0.is_empty()).collect();
-    let high = h.max(labels.len() as f64 * 28.0);
+    let small = get("wrap") == "1";
+    let rows = labels.len() as f64 * 28.0 + labels.iter().map(|l| taller(lines(l, hand, small).len(), small)).sum::<f64>();
+    let high = h.max(rows);
     let (dx, dy, frame) = (x - left, y + (high - h) / 2.0 - top, frame_of(get).0);
     let (middle, across) = (100.0 + frame.dy, points(frame.d).into_iter().map(|(x, y)| (y, x)).collect::<Vec<_>>());
     let out = format!("<g transform=\"translate({},{}) scale({SMALL})\">{}</g>", round(dx), round(dy), content(&symbol));
     let mut c = Canvas { out, bb: [x, y, x + w, y + high], ink: colours(style(get), frame_of(get).1, &get("fill"), &colour).1, hand, dry: false };
-    for (i, label) in labels.iter().enumerate() {
-        c.label(label, x + w + 6.0, y + high / 2.0 + (i as f64 - (labels.len() - 1) as f64 / 2.0) * 28.0, 1.0, get("wrap") == "1");
+    let mut row = y + (high - rows) / 2.0 + 14.0;
+    for label in &labels {
+        row += 28.0 + c.label(label, x + w + 6.0, row, 1.0, small);
     }
     (c.out, c.bb, (dx + span(&across, middle).0 * SMALL, dy + middle * SMALL))
 }
@@ -1142,7 +1185,8 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
         root = pts.iter().fold((f64::MAX, f64::MIN), |b, p| if p.1 > b.1 || (p.1 == b.1 && p.0 < b.0) { *p } else { b });
         c.stroke(&format!("M{},{} L{},{low}", root.0, root.1, root.0), 1.0, 0.0, 0.0, 5.0, "");
     }
-    if let Some(deg) = get("direction").trim().parse::<f64>().ok().filter(|d| d.is_finite() && !still) {
+    let march = get("direction").trim().parse::<f64>().ok().filter(|d| d.is_finite() && !still);
+    if let Some(deg) = march {
         let (sin, cos) = deg.to_radians().sin_cos();
         let (x1, y1) = (root.0 + 50.0 * sin, low - 50.0 * cos);
         // a cut corner at the foot: a mitred one would spike out past the edge of the picture
@@ -1164,22 +1208,30 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
     // Four rows either side, each field always in the same place, and on the right two more under them for
     // the motto and the deeds: the ground there is clear of the pole, the stacked copies and every bearing
     // of the arrow. A display may leave some out. The reinforced mark is a choice rather than a label, so it
-    // stays when the labels are switched off.
+    // stays when the labels are switched off. A label that takes more lines than its row has room for pushes those under it
+    // down: past the frame's foot, where the arrow can be, so all of that side then stand clear of it.
     let row = |i: usize| (fy0 + fy1) / 2.0 + (i as f64 - 1.5) * 28.0;
-    let right = fx1 + (stack - 1) as f64 * 9.0 + 12.0;
+    let wrap = get("wrap") == "1";
+    let (lefts, rights) = (labelled(get, &["sighted", "location", "wargear", "name"]), labelled(get, &["commander", "notes", "throng", "motto", "deeds"]));
+    let long = |side: &[(usize, String)]| side.iter().any(|l| taller(lines(&l.1, c.hand, wrap).len(), wrap) > 0.0);
+    let (left, right) = (fx0 - 12.0, fx1 + (stack - 1) as f64 * 9.0 + 12.0);
+    let left = if march.is_some() && long(&lefts) { left.min(root.0 - 72.0) } else { left };
+    let right = if march.is_some() && long(&rights) { right.max(root.0 + 72.0) } else { right };
     let adjust = get("adjust");
     c.text(ADJUST.iter().find(|a| a.0 == adjust).map_or("", |a| a.2), right, row(0), 20.0, 1.0);
     // the last row drawn on the right, the (+) mark's counted whether it is drawn or not
-    let (mut last, wrap) = (0, get("wrap") == "1");
-    for (i, label) in labelled(get, &["sighted", "location", "wargear", "name"]) {
-        c.label(&label, fx0 - 12.0, row(i), -1.0, wrap);
+    let (mut last, mut down) = (0, 0.0);
+    for (i, label) in lefts {
+        down += c.label(&label, left, row(i) + down, -1.0, wrap);
     }
-    for (i, label) in labelled(get, &["commander", "notes", "throng", "motto", "deeds"]) {
-        c.label(&label, right, row(i + 1), 1.0, wrap);
+    down = 0.0;
+    for (i, label) in rights {
+        down += c.label(&label, right, row(i + 1) + down, 1.0, wrap);
         if !set(&label, c.hand).0.is_empty() {
             last = i + 1;
         }
     }
+    let row = |i: usize| row(i) + down;
     // Its badge, the regiment's that all its units wear, on the two rows straight under the last on the right
     // that is drawn, or under the (+) row, beside the frame's middle, where none is: ground as clear as theirs,
     // and close to its own frame. In the mark's ink, as all that stands on the paper is.
@@ -1934,10 +1986,10 @@ fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
     with(&list, &view.iter().map(|v| v.1).collect::<Vec<_>>())
 }
 
-/// The items of a list of equipment, which commas stand between. One between thousands, "1,200 Spears", is left out.
+/// The items of a list of equipment, which commas or line breaks stand between. A comma between thousands, "1,200 Spears", is left out.
 fn items(t: &str) -> Vec<String> {
     let mut items: Vec<String> = vec![];
-    for part in t.split(',') {
+    for part in t.split([',', '\n']) {
         match items.last_mut() {
             Some(n) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) && part.bytes().take_while(u8::is_ascii_digit).count() == 3 => n.push_str(part.trim_end()),
             _ => items.push(part.trim().into()),
@@ -2681,7 +2733,7 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
                 let name = get("name").trim().to_string();
                 let staff = count_of(&get("hqcount")).map(|_| strength(&get("hqcount")));
                 let hq: Vec<String> = staff.into_iter().chain([listed(&kit_of(&get("hqkit")), most)]).filter(|t| !t.is_empty()).collect();
-                [vec![if name.is_empty() { describe(get) } else { name }], vec![tallies[i].pers()], wrap(&hq.join(", "), &width, 600.0), vec![]]
+                [if name.is_empty() { vec![describe(get)] } else { lines(&name, hand, false) }, vec![tallies[i].pers()], wrap(&hq.join(", "), &width, 600.0), vec![]]
             })
             .collect();
         let indent = |r: usize| (units[rows[r]].0 - shallow) as f64 * 24.0;
@@ -2749,6 +2801,8 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let look = style(top);
     let tallies = tallies(units);
     let shown: Vec<(String, &str)> = (0..units.len()).map(|i| shown(units, &tallies, i)).collect();
+    // in a chart with too much text, every label is cut to what one line is drawn with
+    let crowded = crowded(units);
     let gets: Vec<_> = units
         .iter()
         .zip(&shown)
@@ -2757,6 +2811,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
             move |k: &str| match k {
                 "count" => count.clone(),
                 "adjust" => adjust.to_string(),
+                _ if crowded && LABELS.contains(&k) => get(k).trim().chars().take(MAX_TEXT).collect(),
                 _ => get(k),
             }
         })
@@ -3226,8 +3281,8 @@ pub fn lean(link: &str) -> String {
 /// were packed, which starts with a field, is read as it stands.
 const PACKED: &str = "chart=";
 
-/// The most a packed link may unpack to: far more than a chart of 500 units holds without its pictures,
-/// and far short of what a link that unpacked without end would take of a browser's memory. The page
+/// The most a packed link may unpack to: more than a chart of 500 units holds without its pictures, unless nearly
+/// every label of it is full, and far short of what a link that unpacked without end would take of a browser's memory. The page
 /// writes no link that is longer.
 pub const MAX_UNPACKED: usize = 1 << 22;
 
@@ -4344,6 +4399,70 @@ mod tests {
         spots
     }
 
+    /// As much as a label's field holds, and a little more.
+    const LONG: &str = "The rearguard holds the lower gate until the last of the column is through, falls back by sections to the second line, and there relieves the engineers, who are to bring down the vault behind them; no gun is to be left on the road, and the wounded go first.";
+
+    /// A label of more letters than a line has is drawn whole, on as many lines as it takes, and what is under it goes down:
+    /// no label meets another, or the frame, the pole or the arrow at any bearing, on any frame. One that a line has room
+    /// for is drawn as it was before labels could be longer.
+    #[test]
+    fn long_labels_take_the_lines_they_need() {
+        let letters = |t: &str| t.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+        for (mode, lettering) in [("", "stonecraft"), ("", "military"), ("", "grenze"), ("", "norse"), ("40k", "imperial")] {
+            let hand = hand(&|k: &str| match k { "mode" => mode, "lettering" => lettering, _ => "" }.into(), false);
+            for small in [false, true] {
+                for t in [LONG, &"W".repeat(300), &"i ".repeat(200), "Two guns\nOne wagon", "\n\nOne\n\n\n", " ", ""] {
+                    let all = lines(t, hand, small);
+                    assert_eq!(letters(&all.concat()), letters(&t.trim().chars().take(MAX_LABEL).collect::<String>()), "{lettering} {t:?}");
+                    let (cap, room) = if small { (11.0, WRAP) } else { (20.0, MEASURE) };
+                    assert!(all.iter().all(|l| l.chars().count() <= MAX_TEXT && (!l.contains(' ') || set(l, hand).1 * cap / 6.0 <= room)), "{lettering}: {all:?}");
+                }
+                assert_eq!(lines("Two guns\nOne wagon", hand, small), ["Two guns", "One wagon"]);
+                let short = &LONG[..MAX_TEXT];
+                assert_eq!(lines(short, hand, small), if small { halve(short, &|l| set(l, hand).1 * 11.0 / 6.0, WRAP) } else { vec![short.to_string()] });
+                assert_eq!(taller(lines(short, hand, small).len(), small), 0.0);
+            }
+        }
+        let mut looks: Vec<Vec<(&str, &str)>> = FRAMES.iter().map(|f| vec![("folk", f.id)]).collect();
+        looks.extend(imperial::SERVICES.iter().map(|f| vec![("mode", "40k"), ("folk", f.id)]));
+        looks.extend(imperial::STANDINGS.iter().map(|s| vec![("mode", "40k"), ("style", "app6"), ("standing", s.0)]));
+        for (n, look) in looks.iter().enumerate() {
+            // the arrow to either side on every frame, and at one of the other bearings on each
+            let round = ["", "0", "45", "135", "180", "225", "315"][n % 7];
+            for (deg, small, long) in [("90", "", 1), ("270", "", 1), ("270", "1", 1), (round, "", 3), (round, "1", 2)] {
+                let plain = [&look[..], &[("labels", "1"), ("command", if n % 2 == 0 { "1" } else { "" }), ("stack", if n % 3 == 0 { "4" } else { "1" }), ("direction", deg)]].concat();
+                let untitled = |svg: &str| svg.split_once("</title>").unwrap().1.trim_end_matches("</svg>").to_string();
+                let bare = untitled(&mark(&plain));
+                let words: Vec<_> = LABELS.iter().enumerate().map(|(i, l)| (*l, if (i + n) % long == 0 { LONG } else { "Old Brokk" })).chain([("wrap", small), ("badge", "M0,0 L72,0 L72,48 L0,48 Z")]).collect();
+                let svg = mark(&[&plain[..], &words].concat());
+                check(&svg);
+                let svg = untitled(&svg);
+                let own = svg.strip_prefix(&bare).unwrap_or_else(|| panic!("{look:?}: the symbol itself is drawn otherwise"));
+                let around = |p: &Path<'_>| p.1.iter().flat_map(|s| &s.0).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |e, p| [e[0].min(p.0), e[1].min(p.1), e[2].max(p.0), e[3].max(p.1)]);
+                let (own, under): (Vec<_>, Vec<_>) = (paths(own).iter().map(around).collect(), paths(&bare).iter().map(around).collect());
+                // the tail of a comma may hang between the letters of the line under it
+                let meets = |a: &[f64; 4], b: &[f64; 4]| a[0] < b[2] && b[0] < a[2] && a[1] + 2.0 < b[3] && b[1] + 2.0 < a[3];
+                for (i, a) in own.iter().enumerate() {
+                    assert!(own[..i].iter().chain(&under).all(|b| !meets(a, b)), "{look:?} at {deg}, {long} {small}: line {i} at {a:?}");
+                }
+            }
+        }
+    }
+
+    /// A chart with far more text than one can show, as a crafted link can hold, draws no more letters than the largest
+    /// chart did before labels could be longer.
+    #[test]
+    fn a_crowded_chart_cuts_its_labels() {
+        let text = ".".repeat(MAX_LABEL);
+        let get = |k: &str| if LABELS.contains(&k) { text.clone() } else if k == "labels" { "1".into() } else { String::new() };
+        let letters = |n: usize| {
+            let units: Vec<Unit> = (0..n).map(|i| (usize::from(i > 0), &get as _)).collect();
+            paths(&chart(&units).0).iter().filter(|p| !p.0.contains("stroke")).map(|p| p.1.len()).sum::<usize>()
+        };
+        assert_eq!(letters(100), 100 * LABELS.len() * MAX_LABEL);
+        assert_eq!(letters(MAX_UNITS), MAX_UNITS * LABELS.len() * MAX_TEXT);
+    }
+
     /// An individual is drawn in the symbol of its unit, small, its labels beside it, and nothing of the unit's own
     /// changes: it stands clear of all of that, the stacked copies, every label, the badge, the pole and the arrow at any
     /// bearing, and of the next individual, on every frame. A dashed line ties it to the unit's frame, past every label.
@@ -4351,6 +4470,7 @@ mod tests {
     fn individuals_stand_clear_in_their_unit() {
         let hero = [("icon", "hero"), ("labels", "1"), ("name", "Old Brokk"), ("notes", "Hero of the Eastern Gate"), ("motto", "Not one step"), ("size", "lone"), ("command", "1"), ("direction", "90"), ("pips", "9")];
         let busy = [("labels", "1"), ("commander", "Thane Borri"), ("notes", "Oath-sworn"), ("throng", "3rd Throng"), ("motto", "Stone remembers"), ("deeds", "Hollow Pass"), ("badge", BADGE), ("stack", "4"), ("adjust", "both"), ("command", "1")];
+        let wordy = [&[("notes", LONG), ("deeds", LONG)], &busy[..]].concat();
         let mut looks: Vec<Vec<(&str, &str)>> = FRAMES.iter().map(|f| vec![("folk", f.id)]).collect();
         looks.extend(imperial::SERVICES.iter().map(|f| vec![("mode", "40k"), ("folk", f.id)]));
         looks.extend(imperial::STANDINGS.iter().map(|s| vec![("mode", "40k"), ("style", "app6"), ("standing", s.0)]));
@@ -4358,8 +4478,8 @@ mod tests {
             move |k| pairs.iter().flat_map(|p| p.iter()).find(|p| p.0 == k).map_or(String::new(), |p| p.1.to_string())
         }
         for look in &looks {
-            for (more, deg) in [&busy[..0], &busy[..]].into_iter().flat_map(|more| (0..360).step_by(45).map(move |d| (more, d.to_string()))) {
-                let (march, wrap) = ([("direction", deg.as_str())], [("wrap", if deg == "45" { "1" } else { "" })]);
+            for (more, deg) in [&busy[..0], &busy[..]].into_iter().flat_map(|more| (0..360).step_by(45).map(move |d| (more, d.to_string()))).chain([(&wordy[..], "90".into())]) {
+                let (march, wrap) = ([("direction", deg.as_str())], [("wrap", if deg == "45" { "1" } else { "" }), ("deeds", if deg == "90" { LONG } else { "" })]);
                 let (unit, first, second) = ([&look[..], more, &march], [&wrap[..], look, &hero], [&look[..], &hero[..3]]);
                 let (unit, first, second) = (read(&unit), read(&first), read(&second));
                 let (alone, (svg, boxes)) = (render(&unit), carry(&unit, &[&first, &second]));

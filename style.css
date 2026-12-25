@@ -114,8 +114,9 @@ input[type=color] { padding: var(--s-1); cursor: pointer; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
 input[type=color]::-webkit-color-swatch { border: 0; border-radius: var(--line); }
 input[type=color]::-moz-color-swatch { border: 0; border-radius: var(--line); }
-input:is([name=emblem], [name=badge], [name=crestown]), textarea { font-family: var(--mono); font-size: var(--t-2); }
-textarea { height: auto; padding: var(--s-2); resize: vertical; }
+input:is([name=emblem], [name=badge], [name=crestown]), #own-pad-paste { font-family: var(--mono); font-size: var(--t-2); }
+/* a field for a long label starts as tall as any other and grows with its text, where the browser can */
+textarea { height: auto; min-height: var(--h); padding: var(--s-2); resize: vertical; field-sizing: content; }
 ::placeholder { color: var(--ink-3); opacity: 1; }
 /* a label above its control and its hint under it. Each takes three rows of the form's grid, its words, its control and its
    hint, so across a row of fields the words, the controls and the hints each line up: the words sit on the control when a

@@ -934,7 +934,7 @@ fn fill(form: &HtmlFormElement, fields: &str) {
         } else if let (Some(v), "radio") = (saved.get(&name), kind.as_str()) {
             // only ever switches a tile on, so a value no tile carries leaves the default standing
             Reflect::set(&form.elements().named_item(&name).unwrap(), &"value".into(), &v.into()).unwrap();
-        } else if let Some(v) = saved.get(&name) {
+        } else if let Some(v) = saved.get(&name).map(|v| v.replace("\r\n", "\n")) {
             // a keyboard is held to a field's length, and a link or a file only here, where a stranger's
             // megabyte of notes would otherwise be kept fifty times over by Undo. Never shorter than any
             // label is drawn, so no chart draws otherwise; and a picture, in a field that may hold one, is

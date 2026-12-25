@@ -162,7 +162,7 @@ mod tests {
         let mut kept = HashMap::new();
         for (key, v) in object.iter().filter(|(k, _)| k != "subordinates") {
             let tag = form.iter().find(|f| f.0 == key).map(|f| f.1);
-            let kind = tag.and_then(|t| attr(t, "type")).or(tag.filter(|t| t.starts_with("select")).map(|_| "select"));
+            let kind = tag.and_then(|t| attr(t, "type")).or(tag.and_then(|t| [("select", "select"), ("textarea", "text")].iter().find(|k| t.starts_with(k.0)).map(|k| k.1)));
             let text = match (picks.iter().find(|c| c.0 == key), kind, v) {
                 (Some((_, ids)), _, Json::Str(id)) if tag.is_some() => {
                     assert!(ids.iter().any(|o| o.0 == id), "{what}: {key} has no {id:?}");
@@ -310,7 +310,7 @@ mod tests {
                     Some("checkbox") => if tag.contains(" checked") { "1" } else { "" },
                     Some(_) => attr(tag, "value").unwrap_or_default(),
                     None if own.starts_with("><option>1<") => "1",
-                    None if own.starts_with("><option value=\"\">") || own.starts_with("><label>") => "",
+                    None if own.starts_with("><option value=\"\">") || own.starts_with("><label>") || own.starts_with("></textarea>") => "",
                     None => ids.clone().next().unwrap(),
                 };
                 let always = name == "folk" || kind == Some("checkbox") && first == "1";
