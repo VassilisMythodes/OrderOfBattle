@@ -194,7 +194,6 @@ pub struct Kit {
     pips: &'static [Art],
     standings: &'static [(&'static str, &'static str)],
     sizes: &'static [(&'static str, &'static str, char, usize)],
-    statuses: &'static [(&'static str, &'static str)],
     looks: &'static [Style],
     crests: &'static [(&'static str, &'static str, &'static str)],
     letterings: &'static [(&'static str, &'static str)],
@@ -209,7 +208,7 @@ const MARKS: [&str; 6] = ["Headquarters (staff line)", "Task force (bracket)", "
 const HEADS: [&str; 4] = ["Formation", "Personnel", "HQ element", "Equipment"];
 
 #[rustfmt::skip]
-const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, icon_groups: ICON_GROUPS, mod1: MOD1, mod2: MOD2, pips: PIPS, standings: STANDINGS, sizes: SIZES, statuses: STATUSES, looks: LOOKS, crests: CRESTS, letterings: LETTERINGS, lettering: "stonecraft" };
+const FANTASY: Kit = Kit { frames: FRAMES, icons: ICONS, icon_groups: ICON_GROUPS, mod1: MOD1, mod2: MOD2, pips: PIPS, standings: STANDINGS, sizes: SIZES, looks: LOOKS, crests: CRESTS, letterings: LETTERINGS, lettering: "stonecraft" };
 const GRIM: Kit = Kit {
     frames: imperial::SERVICES,
     icons: imperial::ICONS,
@@ -219,7 +218,6 @@ const GRIM: Kit = Kit {
     pips: imperial::PIPS,
     standings: imperial::STANDINGS,
     sizes: imperial::SIZES,
-    statuses: STATUSES,
     looks: imperial::STYLES,
     crests: imperial::CRESTS,
     letterings: GRIM_LETTERINGS,
@@ -303,7 +301,7 @@ pub fn choices(mode: &str) -> Vec<(&'static str, Vec<(&'static str, &'static str
         ("mod1", art(kit.mod1)),
         ("mod2", art(kit.mod2)),
         ("size", kit.sizes.iter().map(|s| (s.0, s.1)).collect()),
-        ("status", kit.statuses.to_vec()),
+        ("status", STATUSES.to_vec()),
         ("adjust", ADJUST.iter().map(|a| (a.0, a.1)).collect()),
         ("fill", FILLS.to_vec()),
         ("style", kit.looks.iter().map(|s| (s.id, s.label)).collect()),
@@ -1209,11 +1207,15 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
 
     let [x0, y0, x1, y1] = c.bb;
     let (w, h, k) = (x1 - x0 + 8.0, y1 - y0 + 8.0, scale(get));
-    let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{}</title>{}</svg>",
-        round(x0 - 4.0), round(y0 - 4.0), round(w), round(h), (w * k).round(), (h * k).round(), esc(&describe(get)), c.out
-    );
-    (svg, boxes)
+    (document([x0 - 4.0, y0 - 4.0, w, h], k, &esc(&describe(get)), &c.out), boxes)
+}
+
+/// An SVG document: the box it shows, how many times that its size in pixels is, its title as markup, and what it draws.
+fn document([x, y, w, h]: [f64; 4], k: f64, title: &str, body: &str) -> String {
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{title}</title>{body}</svg>",
+        round(x), round(y), round(w), round(h), (w * k).round(), (h * k).round()
+    )
 }
 
 /// The export size asked for, as a factor: 100 percent unless the field says otherwise.
@@ -1409,10 +1411,7 @@ pub fn pair(charts: [&str; 2], names: [&str; 2], get: &dyn Fn(&str) -> String) -
     }
     let (w, h) = (left - APART, 100.0 + boxes[0][3].max(boxes[1][3]));
     let title = charts[0].split("<title>").nth(1).and_then(|t| t.split("</title>").next()).unwrap_or("");
-    format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{title}</title>{}</svg>",
-        round(w), round(h), (w * k).round(), (h * k).round(), c.out
-    )
+    document([0.0, 0.0, w, h], k, title, &c.out)
 }
 
 /// Two charts compared, in one picture to be saved: the rows of `compare` under the `names` of the forces, what is compared
@@ -1439,11 +1438,9 @@ pub fn facing(charts: [&str; 2], names: [&str; 2], rows: &[(&str, [String; 2])])
     let ([_, _, w, h], [x0, y0, x1, _]) = (viewbox(&below), c.bb);
     let (left, right) = (x0.min(-w / 2.0) - 40.0, x1.max(w / 2.0) + 40.0);
     let (top, bottom) = (y0 - 40.0, y + h + 40.0);
-    let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{} and {}: comparison of forces</title>{}<g transform=\"translate({},{})\">{}</g></svg>",
-        round(left), round(top), round(right - left), round(bottom - top), (right - left).round(), (bottom - top).round(), esc(names[0]), esc(names[1]), c.out, round(-w / 2.0), round(y), content(&below)
-    );
-    dress(&svg, &plain)
+    let _ = write!(c.out, "<g transform=\"translate({},{})\">{}</g>", round(-w / 2.0), round(y), content(&below));
+    let title = format!("{} and {}: comparison of forces", esc(names[0]), esc(names[1]));
+    dress(&document([left, top, right - left, bottom - top], 1.0, &title, &c.out), &plain)
 }
 
 /// Joining lines `d` in `colour`, drawn after `pattern`. A double rule is the line drawn wide and cut
@@ -2522,7 +2519,7 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
         }
     }
     // the statuses, then reinforced and reduced together, each in the order of its table
-    for s in kit.statuses.iter().skip(1) {
+    for s in &STATUSES[1..] {
         if let Some(i) = units.iter().position(|u| u.1("status") == s.0) {
             put(("", ""), sample(i, &[("status", s.0)]), s.1);
         }
@@ -2856,15 +2853,11 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.ink, hand: hand(top, true), dry: false };
     let m = decorate(&mut c, top, look);
     let [x0, y0, x1, y1] = [c.bb[0] - m, c.bb[1] - m, c.bb[2] + m, c.bb[3] + m];
-    let (w, h, k) = (x1 - x0, y1 - y0, scale(top));
+    let (w, h) = (x1 - x0, y1 - y0);
     for b in &mut boxes {
         (b[0], b[1]) = (b[0] - x0, b[1] - y0);
     }
-    let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{}</title>{}{wires}{body}</svg>",
-        round(x0), round(y0), round(w), round(h), (w * k).round(), (h * k).round(), esc(&describe_chart(units)), c.out
-    );
-    (svg, [w, h], boxes)
+    (document([x0, y0, w, h], scale(top), &esc(&describe_chart(units)), &(c.out + &wires + &body)), [w, h], boxes)
 }
 
 /// One step of building a chart: "add" puts a copy of unit `at` last under it, "sibling" puts one
@@ -3637,7 +3630,7 @@ mod tests {
         // every word a key may draw has its letters in every lettering: the labels of the tables, and the key's own
         for kit in [&FANTASY, &GRIM] {
             let arts = [kit.icons, kit.mod1, kit.mod2, kit.pips].into_iter().flatten().map(|a| a.label);
-            let tables = [kit.standings, kit.statuses, RELATIONS].into_iter().flatten().map(|t| t.1).chain(kit.crests.iter().map(|c| c.1));
+            let tables = [kit.standings, STATUSES, RELATIONS].into_iter().flatten().map(|t| t.1).chain(kit.crests.iter().map(|c| c.1));
             let words = arts.chain(tables).chain(kit.frames.iter().map(|f| f.label)).chain(kit.sizes.iter().map(|s| s.1.split_once(' ').unwrap().1));
             // and the words of what a unit makes its own, as the key puts them
             let own = [LIVERIES, RIMS, HATCHES].into_iter().flatten().map(|t| t.1).chain(READS.iter().map(|r| r.1)).chain(OWN).chain([READING, "Livery:", "outline", "hatching", "honours"]);
@@ -3794,7 +3787,7 @@ mod tests {
         assert_eq!((vb[2], vb[3], boxes.len()), (round(size[0]), round(size[1]), n));
         assert!(head.contains(&format!(" width=\"{}\" height=\"{}\" ", (size[0] / 2.0).round(), (size[1] / 2.0).round())), "{head}");
         assert!(head.ends_with("<title>Dwarf, Lord / General, XX Army / Throng, Throng of the Eastern Gate: order of battle, 15 units</title>"), "{head}");
-        let spots: Vec<(f64, f64)> = svg.split("<g transform=\"translate(").skip(1).map(|g| g.split(')').next().unwrap().split_once(',').unwrap()).map(|(x, y)| (x.parse().unwrap(), y.parse().unwrap())).collect();
+        let spots = stand_clear(&units, &svg, &boxes);
         assert_eq!(spots.len(), n);
         for (i, unit) in units.iter().enumerate() {
             let alone = render(unit.1);
@@ -3803,10 +3796,6 @@ mod tests {
             let moved = [at.0 + own[0] - vb[0], at.1 + own[1] - vb[1], own[2], own[3]];
             assert!((0..4).all(|k| (b[k] - moved[k]).abs() < 0.02), "unit {i} has the box {b:?}, its mark lies at {moved:?}");
             assert!(b[0] > -0.01 && b[1] > -0.01 && b[0] + b[2] < size[0] + 0.01 && b[1] + b[3] < size[1] + 0.01, "unit {i} is cut off: {b:?} in {size:?}");
-            for (j, a) in boxes[..i].iter().enumerate() {
-                let apart = a[0] + a[2] + GAP < b[0] + 0.01 || b[0] + b[2] + GAP < a[0] + 0.01 || a[1] + a[3] + DROP < b[1] + 0.01 || b[1] + b[3] + DROP < a[1] + 0.01;
-                assert!(apart, "units {j} and {i} are too close: {a:?} and {b:?}");
-            }
         }
 
         // the first path holds the lines, one for each unit that is under another
@@ -3842,13 +3831,6 @@ mod tests {
             assert!(line.len() == runs.len() && line.iter().zip(&runs).all(|(a, b)| (a.0 - b.0).abs() < 0.02 && (a.1 - b.1).abs() < 0.02), "the line of unit {i} runs {line:?}, not {runs:?}");
             assert!(turn < top - 20.0 && turn > foot + 20.0, "the line of unit {i} turns at {turn}, between {foot} and {top}");
             assert!(line.iter().all(|q| q.0 > vb[0] && q.0 < vb[0] + vb[2]), "the line of unit {i} runs out of the picture");
-            // no part of it crosses a mark, but for where it leaves the frame above
-            for s in line.windows(2) {
-                let (l, r, t, b) = (s[0].0.min(s[1].0), s[0].0.max(s[1].0), s[0].1.min(s[1].1), s[0].1.max(s[1].1));
-                for (k, m) in boxes.iter().enumerate().filter(|&(k, _)| k != p) {
-                    assert!(r < m[0] + vb[0] || l > m[0] + m[2] + vb[0] || b < m[1] + vb[1] || t > m[1] + m[3] + vb[1], "the line of unit {i} crosses unit {k}");
-                }
-            }
             let frame = FRAMES.iter().find(|f| f.id == maps[p].get("folk").copied().unwrap_or("dwarf")).unwrap();
             let end = line[0].1 - spots[p].1;
             assert!(inside(&points(frame.d), (100.0, end - 1.0)) && !inside(&points(frame.d), (100.0, end + 1.0)), "the line of unit {i} does not end at the foot of the frame above");
@@ -4777,6 +4759,17 @@ mod tests {
         }
     }
 
+    /// A heading of a gallery, and a mark in it on its paper.
+    fn head(words: &str) -> String {
+        format!("<p style='flex-basis:100%;margin:8px 0 0;font:14px sans-serif;color:#fff'>{words}</p>")
+    }
+
+    fn tile(pairs: &[(&str, &str)]) -> String {
+        let svg = mark(&[pairs, &[("scale", "50")]].concat());
+        check(&svg);
+        dress(&svg, &|k| pairs.iter().rfind(|p| p.0 == k).map_or(String::new(), |p| p.1.into()))
+    }
+
     /// `cargo test gallery -- --ignored` also writes target/own-colours.html: every livery, rim, charge
     /// and hatching on a spread of frames of both modes, the spirits' and the coalition's among them,
     /// alone and stacked four deep, filled and unfilled, in looks of colour, of black and white, of the
@@ -4785,14 +4778,6 @@ mod tests {
     #[ignore]
     fn gallery_colours() {
         let mut html = String::from("<body style='margin:8px;background:#777;display:flex;flex-wrap:wrap;gap:10px;align-items:center'>");
-        let head = |words: &str| format!("<p style='flex-basis:100%;margin:8px 0 0;font:14px sans-serif;color:#fff'>{words}</p>");
-        let tile = |pairs: &[(&str, &str)]| {
-            let m: HashMap<&str, &str> = pairs.iter().copied().chain([("scale", "50")]).collect();
-            let get = |k: &str| m.get(k).copied().unwrap_or("").to_string();
-            let svg = render(&get);
-            check(&svg);
-            dress(&svg, &get)
-        };
         let fantasy = ["dwarf", "goblin", "giant", "spirit", "coalition", "undead"].map(|f| vec![("folk", f), ("icon", "foot"), ("mod1", "shields"), ("mod2", "veteran")]);
         let grim = [vec![("folk", "guard")], vec![("folk", "astartes")], vec![("folk", "mechanicus")], vec![("style", "app6"), ("standing", "hostile")], vec![("style", "app6"), ("standing", "unknown")], vec![("style", "app6"), ("standing", "neutral")]]
             .map(|f| [&f[..], &[("mode", "40k"), ("icon", "mechinf"), ("mod1", "vox"), ("mod2", "veteran")]].concat());
@@ -4892,14 +4877,6 @@ mod tests {
     #[ignore]
     fn gallery_words() {
         let mut html = String::from("<body style='margin:8px;background:#777;display:flex;flex-wrap:wrap;gap:10px;align-items:center'>");
-        let head = |words: &str| format!("<p style='flex-basis:100%;margin:8px 0 0;font:14px sans-serif;color:#fff'>{words}</p>");
-        let tile = |pairs: &[(&str, &str)]| {
-            let m: HashMap<&str, &str> = pairs.iter().copied().chain([("scale", "50")]).collect();
-            let get = |k: &str| m.get(k).copied().unwrap_or("").to_string();
-            let svg = render(&get);
-            check(&svg);
-            dress(&svg, &get)
-        };
         let fantasy = ["dwarf", "goblin", "giant", "spirit", "coalition", "undead"].map(|f| vec![("folk", f), ("icon", "foot")]);
         let grim = [vec![("folk", "guard")], vec![("folk", "astartes")], vec![("style", "app6"), ("standing", "hostile")], vec![("style", "app6"), ("standing", "neutral")]].map(|f| [&f[..], &[("mode", "40k"), ("icon", "infantry")]].concat());
         let frames: Vec<Vec<(&str, &str)>> = fantasy.into_iter().chain(grim).collect();
@@ -5045,14 +5022,6 @@ mod tests {
     #[ignore]
     fn gallery_heraldry() {
         let mut html = String::from("<body style='margin:8px;background:#777;display:flex;flex-wrap:wrap;gap:10px;align-items:center'>");
-        let head = |words: &str| format!("<p style='flex-basis:100%;margin:8px 0 0;font:14px sans-serif;color:#fff'>{words}</p>");
-        let tile = |pairs: &[(&str, &str)]| {
-            let m: HashMap<&str, &str> = pairs.iter().copied().chain([("scale", "50")]).collect();
-            let get = |k: &str| m.get(k).copied().unwrap_or("").to_string();
-            let svg = render(&get);
-            check(&svg);
-            dress(&svg, &get)
-        };
         let fantasy = ["dwarf", "goblin", "giant", "spirit", "coalition", "undead"].map(|f| vec![("folk", f)]);
         let grim = [vec![("folk", "guard")], vec![("folk", "astartes")], vec![("style", "app6"), ("standing", "hostile")], vec![("style", "app6"), ("standing", "neutral")]].map(|f| [&f[..], &[("mode", "40k")]].concat());
         let spread: Vec<Vec<(&str, &str)>> = fantasy.into_iter().chain(grim).collect();
