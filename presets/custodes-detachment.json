@@ -1,0 +1,48 @@
+{
+  "mode": "40k",
+  "look": { "style": "mechanicus", "lines": "solid", "crest": "aquila", "title": "Adeptus Custodes", "sizenames": "platoon=Detachment, section=Cadre" },
+  "unit": {
+    "folk": "talons", "icon": "w40-shield-captain", "size": "platoon", "fill": "custom", "colour": "#d9ae3c", "charge": "custom", "chargecolour": "#4a0d0d", "colourname": "Dread Host",
+    "name": "Argive Spears", "commander": "Shield-Captain Idomenar", "notes": "Recapture an escaped prisoner", "throng": "Dread Host", "wargear": "1 Orion, 1 Coronus", "location": "Aboard the Clotis", "hqcount": "2", "hqkit": "1 Orion, 1 Coronus",
+    "subordinates": [
+      { "folk": "talons", "icon": "w40-vexilus-praetor", "relation": "embedded", "fill": "custom", "colour": "#d9ae3c", "charge": "custom", "chargecolour": "#4a0d0d", "colourname": "Dread Host",
+        "name": "Amphiaron", "notes": "Vexilus Praetor" },
+      { "folk": "talons", "icon": "w40-custodian-guard", "size": "squad", "fill": "custom", "colour": "#d9ae3c", "charge": "custom", "chargecolour": "#4a0d0d", "colourname": "Dread Host",
+        "name": "Custodian Guard", "wargear": "Guardian spears", "count": "5",
+        "subordinates": [
+          { "folk": "talons", "icon": "w40-blade-champion", "relation": "embedded", "fill": "custom", "colour": "#d9ae3c", "charge": "custom", "chargecolour": "#4a0d0d", "colourname": "Dread Host",
+            "name": "Rostamir", "notes": "Blade Champion", "wargear": "Vaultsword" },
+          { "folk": "talons", "icon": "w40-contemptor-dreadnought", "relation": "embedded", "fill": "custom", "colour": "#d9ae3c", "charge": "custom", "chargecolour": "#4a0d0d", "colourname": "Dread Host",
+            "name": "Utnapishtar", "notes": "Contemptor-Achillus", "wargear": "Dreadspear" }
+        ] },
+      { "folk": "talons", "icon": "w40-allarus-custodians", "size": "squad", "fill": "custom", "colour": "#d9ae3c", "charge": "custom", "chargecolour": "#4a0d0d", "colourname": "Dread Host",
+        "name": "Allarus Custodians", "wargear": "Balistus grenade launchers", "count": "4",
+        "subordinates": [
+          { "folk": "talons", "icon": "w40-shield-captain", "relation": "embedded", "fill": "custom", "colour": "#d9ae3c", "charge": "custom", "chargecolour": "#4a0d0d", "colourname": "Dread Host",
+            "name": "Shield-Captain Enkidar", "notes": "Second-in-command", "wargear": "Castellan axe" }
+        ] },
+      { "folk": "talons", "icon": "w40-vertus-praetors", "size": "squad", "fill": "custom", "colour": "#d9ae3c", "charge": "custom", "chargecolour": "#4a0d0d", "colourname": "Dread Host",
+        "name": "Vertus Praetors", "wargear": "3 Dawneagles", "count": "3",
+        "subordinates": [
+          { "folk": "talons", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#d9ae3c", "charge": "custom", "chargecolour": "#4a0d0d", "colourname": "Dread Host",
+            "name": "Bellerophane", "notes": "Leads the pursuit", "wargear": "Interceptor lance" }
+        ] },
+      { "folk": "talons", "icon": "w40-custodian-wardens", "size": "squad", "relation": "attached", "fill": "custom", "colour": "#19191c", "charge": "custom", "chargecolour": "#e0b94a", "colourname": "Shadowkeepers",
+        "name": "Custodian Wardens", "throng": "Shadowkeepers", "wargear": "Castellan axes", "count": "3",
+        "subordinates": [
+          { "folk": "talons", "icon": "w40-custodian-wardens", "relation": "embedded", "fill": "custom", "colour": "#19191c", "charge": "custom", "chargecolour": "#e0b94a", "colourname": "Shadowkeepers",
+            "name": "Hektorian", "notes": "Guarded the prisoner" }
+        ] },
+      { "folk": "talons", "icon": "w40-sisters-of-silence", "size": "section", "relation": "attached", "fill": "custom", "colour": "#8f2b20", "colourname": "Silent Sisterhood",
+        "name": "Null Maiden Cadre", "throng": "Silent Sisterhood", "commander": "Knight-Centura Dorr", "wargear": "1 Rhino", "hqcount": "2", "hqkit": "1 Rhino",
+        "subordinates": [
+          { "folk": "talons", "icon": "w40-sisters-of-silence", "relation": "embedded", "fill": "custom", "colour": "#8f2b20", "colourname": "Silent Sisterhood",
+            "name": "Tamsin Roe", "notes": "Novice, speaks for Dorr" },
+          { "folk": "talons", "icon": "w40-vigilators", "size": "squad", "fill": "custom", "colour": "#8f2b20", "colourname": "Silent Sisterhood",
+            "name": "Vigilators", "commander": "Sister Superior Ketura", "wargear": "Greatblades", "count": "5" },
+          { "folk": "talons", "icon": "w40-prosecutors", "size": "squad", "fill": "custom", "colour": "#8f2b20", "colourname": "Silent Sisterhood",
+            "name": "Prosecutors", "commander": "Sister Superior Maren", "wargear": "Boltguns", "count": "5" }
+        ] }
+    ]
+  }
+}

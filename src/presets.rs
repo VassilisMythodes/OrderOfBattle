@@ -1,14 +1,17 @@
 //! The example charts: each one a chart saved as JSON, just as Save chart writes one and Open… reads
 //! it. The page offers those of its own mode.
 
-/// (mode, as `symbol::choices` names it; the chart's name; the chart as a JSON file)
-pub const PRESETS: &[(&str, &str, &str)] = &[
-    ("", "3rd Middenland Halberdiers", include_str!("../presets/3rd-middenland-halberdiers.json")),
-    ("", "Karaz-a-Karak and Karak Kadrin", include_str!("../presets/karaz-a-karak-and-karak-kadrin.json")),
-    ("", "Grand Alliance", include_str!("../presets/grand-alliance.json")),
-    ("40k", "Ultramarines 1st Demi-Company", include_str!("../presets/ultramarines-1st-demi-company.json")),
-    ("40k", "Cadian 731st Infantry Regiment", include_str!("../presets/cadian-731st-infantry-regiment.json")),
-    ("40k", "Army Group Meridian", include_str!("../presets/army-group-meridian.json")),
+/// (mode, as `symbol::choices` names it; the heading it is listed under, if any; the chart's name; the chart as a JSON file)
+pub const PRESETS: &[(&str, &str, &str, &str)] = &[
+    ("", "", "3rd Middenland Halberdiers", include_str!("../presets/3rd-middenland-halberdiers.json")),
+    ("", "", "Karaz-a-Karak and Karak Kadrin", include_str!("../presets/karaz-a-karak-and-karak-kadrin.json")),
+    ("", "", "Grand Alliance", include_str!("../presets/grand-alliance.json")),
+    ("40k", "", "Ultramarines 1st Demi-Company", include_str!("../presets/ultramarines-1st-demi-company.json")),
+    ("40k", "", "Cadian 731st Infantry Regiment", include_str!("../presets/cadian-731st-infantry-regiment.json")),
+    ("40k", "", "Army Group Meridian", include_str!("../presets/army-group-meridian.json")),
+    ("40k", "Other", "Assassinorum Execution Force", include_str!("../presets/assassinorum-execution-force.json")),
+    ("40k", "Other", "Inquisitorial Kill Team", include_str!("../presets/inquisitorial-kill-team.json")),
+    ("40k", "Other", "Custodes Detachment", include_str!("../presets/custodes-detachment.json")),
 ];
 
 #[cfg(test)]
@@ -241,12 +244,12 @@ mod tests {
     fn examples_open_whole() {
         // every file of the folder is an example, and each is saved from the page under its own file's name
         let mut files: Vec<String> = std::fs::read_dir("presets").unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
-        let mut named: Vec<String> = PRESETS.iter().map(|p| format!("{}.json", slug(p.1))).collect();
+        let mut named: Vec<String> = PRESETS.iter().map(|p| format!("{}.json", slug(p.2))).collect();
         files.sort();
         named.sort();
         assert_eq!(files, named);
         let (mut wide, mut wrong) = (vec![], vec![]);
-        for (mode, name, text) in PRESETS {
+        for (mode, _, name, text) in PRESETS {
             assert_eq!(std::fs::read_to_string(format!("presets/{}.json", slug(name))).unwrap(), *text, "{name} is not its own file");
             let mut look = |list: &[Unit], _: &[Vec<usize>]| {
                 let (svg, [w, h], boxes) = chart(list);
@@ -354,7 +357,7 @@ mod tests {
     #[ignore]
     fn examples_gallery() {
         std::fs::create_dir_all("target/examples").unwrap();
-        for (mode, name, text) in PRESETS {
+        for (mode, _, name, text) in PRESETS {
             let svg = open(mode, name, text, |list| arrange(list, |list, _| dress(&chart(list).0, list[0].1)));
             std::fs::write(format!("target/examples/{}.svg", slug(name)), svg).unwrap();
         }
