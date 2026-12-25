@@ -2277,6 +2277,9 @@ pub fn checks(units: &[Unit]) -> Vec<(String, Option<usize>)> {
         // a ratio just under 3 to 1 shown as 2.9, never as 3.0
         out.extend(faint(units[i].1).into_iter().map(|(a, b, r)| (format!("{}: {a} is too faint on {b} (contrast {:.1}:1, needs 3:1).", who(i), r.min(2.9)), None)));
     }
+    if crowded(units, &LABELS) {
+        out.push((format!("This chart has too much text. Labels are cut to {MAX_TEXT} characters."), None));
+    }
     out
 }
 
@@ -4502,6 +4505,9 @@ pub(crate) mod tests {
         };
         assert_eq!(letters(100), 100 * LABELS.len() * MAX_LABEL);
         assert_eq!(letters(MAX_UNITS), MAX_UNITS * LABELS.len() * MAX_TEXT);
+        // and says so
+        let said = |n: usize| checks(&(0..n).map(|i| (usize::from(i > 0), &get as _)).collect::<Vec<Unit>>()).into_iter().map(|c| c.0).collect::<Vec<_>>();
+        assert_eq!((said(100), said(MAX_UNITS)), (vec![], vec!["This chart has too much text. Labels are cut to 48 characters.".to_string()]));
     }
 
     /// An individual is drawn in the symbol of its unit, small, its labels beside it, and nothing of the unit's own

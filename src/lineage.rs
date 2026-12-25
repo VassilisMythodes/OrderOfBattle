@@ -667,6 +667,9 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
         let names: Vec<&str> = odd.iter().map(String::as_str).collect();
         out.push(format!("Names in the key: {} {}.", listed(&names, "entries"), if odd.len() == 1 { "isn't a line or a mark" } else { "aren't lines or marks" }));
     }
+    if crowded(units, &LABELS.map(|l| l.0)) {
+        out.push(format!("This tree has too much text. Labels are cut to {MAX_TEXT} characters."));
+    }
     out
 }
 
@@ -1280,6 +1283,9 @@ mod tests {
         };
         assert_eq!(letters(50), 50 * LABELS.len() * MAX_LABEL);
         assert_eq!(letters(MAX_UNITS), MAX_UNITS * LABELS.len() * MAX_TEXT);
+        // and says so
+        let said = |n: usize| checks(&(0..n).map(|i| (usize::from(i > 0), &get as _)).collect::<Vec<Unit>>());
+        assert_eq!((said(50), said(MAX_UNITS)), (vec![], vec!["This tree has too much text. Labels are cut to 48 characters.".to_string()]));
     }
 
     /// A gallery's heading.
