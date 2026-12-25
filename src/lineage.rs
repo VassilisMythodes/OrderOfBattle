@@ -5,9 +5,9 @@
 //! belongs to whom is the order of that list and the `tie` of each person, and nothing else.
 
 use crate::art::{self, Art, Frame};
-use crate::imperial;
+use crate::imperial::{self, Style};
 use crate::packs::{pack, Pack, PACKS};
-use crate::symbol::{broken, contrast, crowded, dashes, decorate, document, esc, hand, hex, kit, layout, named, points, round, scale, span, style, tips, wire, Canvas, Unit, DROP, MAX_LABEL, MAX_TEXT, WRAP};
+use crate::symbol::{broken, contrast, crowded, dashes, decorate, document, draws, esc, grid, hand, hex, kit, knob, layout, named, over, picture, place, points, round, scale, sizename, span, style, tips, wire, Canvas, Item, Unit, DROP, MAX_LABEL, MAX_TEXT, ROW, WRAP};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
@@ -109,15 +109,32 @@ pub fn partner(units: &[Unit], i: usize) -> bool {
     family(&units[..=i]).1[i]
 }
 
-/// What the page calls a person: by name, or by title.
-pub fn called(get: &dyn Fn(&str) -> String) -> String {
-    let field = |k: &str| get(k).trim().chars().take(MAX_TEXT).collect::<String>();
-    [field("name"), field("role"), "Unnamed person".into()].into_iter().find(|t| !t.is_empty()).unwrap_or_default()
+/// A field as words on one line, shortened to a line's worth of letters, or none if it is blank.
+fn brief(get: &dyn Fn(&str) -> String, key: &str) -> Option<String> {
+    let text = get(key).chars().take(MAX_LABEL).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+    let short = || text.chars().take(MAX_TEXT - 1).collect::<String>().trim_end().to_string() + "\u{2026}";
+    Some(if text.chars().count() > MAX_TEXT { short() } else { text }).filter(|t| !t.is_empty())
 }
 
-/// A person in words: the title of their picture and the name of its file.
+/// What the page calls a person: by name, or by title.
+pub fn called(get: &dyn Fn(&str) -> String) -> String {
+    brief(get, "name").or_else(|| brief(get, "role")).unwrap_or_else(|| "Unnamed person".into())
+}
+
+/// What a tie or a mark is called, if `list` has it: as Names in the key has it, else as the preset does.
+fn term(get: &dyn Fn(&str) -> String, list: &[(&str, &str)], id: &str) -> Option<String> {
+    let own = list.iter().find(|t| t.0 == id)?.1;
+    Some(sizename(&|_: &str| get("keynames"), id).unwrap_or_else(|| own.into()))
+}
+
+/// A person in words: what their card shows, for the title of their picture and for a screen reader.
 pub fn describe(get: &dyn Fn(&str) -> String) -> String {
-    called(get)
+    let pack = preset(&get("mode"));
+    let group = pack.words.iter().find(|w| w.0 == "word-group").map_or("House or clan", |w| w.1);
+    let status = STATUSES.iter().find(|s| s.0 == get("status")).map(|s| s.1.to_string());
+    let role = brief(get, "name").and_then(|_| brief(get, "role"));
+    let parts = [role, brief(get, "dates"), status, term(get, pack.ranks, &get("rank")), brief(get, "group").map(|g| format!("{group}: {g}"))];
+    std::iter::once(called(get)).chain(parts.into_iter().flatten()).collect::<Vec<_>>().join(", ")
 }
 
 /// What the target of person `i` says after that: "generation 3", "partner of Aldo".
@@ -131,36 +148,82 @@ pub fn seat(units: &[Unit], i: usize) -> String {
 
 /// The tree in words: the title of its picture and the name of its files.
 pub fn describe_chart(units: &[Unit]) -> String {
-    let title = units[0].1("title").trim().chars().take(MAX_TEXT).collect::<String>();
-    let name = if title.is_empty() { called(units[0].1) } else { title };
+    let name = brief(units[0].1, "title").unwrap_or_else(|| called(units[0].1));
     format!("{name}: family tree, {} {}", units.len(), if units.len() == 1 { "person" } else { "persons" })
 }
 
-/// The fill and the ink of every person's frame. A group has the custom colour of the first person in it who gives one, else
-/// the next of the look's twelve: its four tones in the light shade, then the medium, then the dark. A person with no group
-/// has a custom colour or no fill. A look that draws outlines only draws them in that colour: in the dark shade, then the
-/// medium, as an outline in the light one cannot be seen on its paper.
+/// A group: its name as the list first has it, the persons in it, the custom colours that they give, each once, and the
+/// colour it is drawn in.
+struct Group {
+    name: String,
+    who: Vec<usize>,
+    own: Vec<String>,
+    colour: String,
+}
+
+/// The custom colour of a person, if they have one.
+fn custom(get: &dyn Fn(&str) -> String) -> Option<String> {
+    Some(get("colour").to_lowercase()).filter(|c| get("fill") == "custom" && hex(c).is_some())
+}
+
+/// The groups of a tree, in the order the list first names them, whatever the capitals of a name. A group has the first
+/// custom colour that a person in it gives, else the next of the look's: its four tones in the light shade, then the medium,
+/// then the dark, each once and none that is the paper's, and from the first again after the last. A look that draws
+/// outlines only has the dark shade, then the medium: an outline in the light one cannot be seen on its paper.
+fn houses(units: &[Unit]) -> Vec<Group> {
+    let look = style(units[0].1);
+    let mut tones: Vec<&str> = vec![];
+    for &shade in if look.outline { &[2, 1][..] } else { &[0, 1, 2] } {
+        for tone in look.tones {
+            if tone[shade] != look.paper && !tones.contains(&tone[shade]) {
+                tones.push(tone[shade]);
+            }
+        }
+    }
+    let (mut known, mut groups) = (HashMap::new(), Vec::<Group>::new());
+    for (i, unit) in units.iter().enumerate() {
+        let Some(name) = named(unit.1, "group") else { continue };
+        let n = *known.entry(name.to_lowercase()).or_insert(groups.len());
+        if n == groups.len() {
+            let colour = tones.get(n % tones.len().max(1)).unwrap_or(&look.ink).to_string();
+            groups.push(Group { name, who: vec![], own: vec![], colour });
+        }
+        let group = &mut groups[n];
+        group.who.push(i);
+        group.own.extend(custom(unit.1).filter(|c| !group.own.contains(c)));
+    }
+    for group in &mut groups {
+        group.colour = group.own.first().unwrap_or(&group.colour).clone();
+    }
+    groups
+}
+
+/// The fill and the ink of a frame in this colour, or in none. A look that draws outlines only draws them in the colour.
+fn dye(look: &Style, colour: Option<&str>) -> (String, String) {
+    match colour {
+        Some(colour) if look.outline => ("none".into(), colour.into()),
+        _ => (colour.unwrap_or("none").into(), look.ink.into()),
+    }
+}
+
+/// The colour of every person: that of their group, or with no group a custom one or none.
+fn coloured(units: &[Unit]) -> Vec<Option<String>> {
+    let mut colours: Vec<Option<String>> = units.iter().map(|u| custom(u.1)).collect();
+    for group in houses(units) {
+        group.who.iter().for_each(|&i| colours[i] = Some(group.colour.clone()));
+    }
+    colours
+}
+
+/// The fill and the ink of every person's frame.
 fn dyed(units: &[Unit]) -> Vec<(String, String)> {
     let look = style(units[0].1);
-    let own = |get: &dyn Fn(&str) -> String| Some(get("colour")).filter(|c| get("fill") == "custom" && hex(c).is_some());
-    let (mut known, mut colours) = (HashMap::new(), Vec::<Option<String>>::new());
-    let mut join = |unit: &Unit| {
-        let next = known.len();
-        let group = *known.entry(named(unit.1, "group")?.to_lowercase()).or_insert(next);
-        if group == next {
-            colours.push(None);
-        }
-        colours[group] = colours[group].take().or_else(|| own(unit.1));
-        Some(group)
-    };
-    let groups: Vec<Option<usize>> = units.iter().map(&mut join).collect();
-    let tone = |group: usize| look.tones[group % 4][if look.outline { 2 - group / 4 % 2 } else { group / 4 % 3 }].to_string();
-    let colour = |(unit, group): (&Unit, Option<usize>)| match group.map_or_else(|| own(unit.1), |g| Some(colours[g].clone().unwrap_or_else(|| tone(g)))) {
-        Some(colour) if look.outline => ("none".into(), colour),
-        Some(colour) => (colour, look.ink.into()),
-        None => ("none".into(), look.ink.into()),
-    };
-    units.iter().zip(groups).map(colour).collect()
+    coloured(units).iter().map(|c| dye(look, c.as_deref())).collect()
+}
+
+/// The colour of an icon on this fill: on one too dark or too light for the ink, that of the paper if it shows better.
+fn inked<'a>(look: &Style, fill: &str, ink: &'a str) -> &'a str {
+    if fill != "none" && contrast(ink, fill) < contrast(look.paper, fill).min(3.0) { look.paper } else { ink }
 }
 
 /// The fields written under a frame, each with the height of its capitals.
@@ -196,10 +259,7 @@ fn draw(get: &dyn Fn(&str) -> String, (fill, ink): &(String, String), most: usiz
         c.bb = [c.bb[0].min(x), c.bb[1].min(y), c.bb[2].max(x), c.bb[3].max(y)];
     }
     let (x, y) = (100.0, 100.0 + frame.dy);
-    // on a fill too dark or too light for the ink, the icon is in the colour of the paper if that shows better
-    if fill != "none" && contrast(ink, fill) < contrast(look.paper, fill).min(3.0) {
-        c.ink = look.paper;
-    }
+    c.ink = inked(look, fill, ink);
     if !c.device(&get("emblem"), x, y, (72.0, 48.0), 4.5, false) {
         if let Some(icon) = icon(&mode, &get("icon")) {
             c.art(icon, 1.0, x, y, 4.5, (frame.bx, frame.by), false);
@@ -244,9 +304,36 @@ pub fn card(units: &[Unit], i: usize) -> String {
 }
 
 /// The tree without what its collapsed persons hide, and which persons each symbol represents, itself first, as
-/// `symbol::arrange`.
+/// `symbol::arrange`. A collapsed person keeps their partners and hides all others below, the partners' children too; a
+/// collapsed partner hides their own. A group keeps the colour that it has in the whole tree.
 pub fn arrange<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[Vec<usize>]) -> T) -> T {
-    with(units, &(0..units.len()).map(|i| vec![i]).collect::<Vec<_>>())
+    let ((up, beside), mut colours) = (family(units), coloured(units));
+    let shut = |i: usize| units[i].1("collapsed") == "1";
+    // whose symbol each person is shown by
+    let mut by: Vec<usize> = vec![];
+    for i in 0..units.len() {
+        by.push(match up[i] {
+            Some(p) if by[p] != p => by[p],
+            Some(p) if !beside[i] => [up[p].filter(|_| beside[p]), Some(p)].into_iter().flatten().find(|&p| shut(p)).unwrap_or(i),
+            _ => i,
+        });
+    }
+    let mut places: Vec<Vec<usize>> = vec![vec![]; units.len()];
+    by.iter().enumerate().for_each(|(i, &p)| places[p].push(i));
+    places.retain(|p| !p.is_empty());
+    let gets: Vec<_> = places
+        .iter()
+        .map(|p| {
+            let (get, colour) = (units[p[0]].1, colours[p[0]].take());
+            move |k: &str| match (k, &colour) {
+                ("fill", Some(_)) => "custom".into(),
+                ("colour", Some(colour)) => colour.clone(),
+                _ => get(k),
+            }
+        })
+        .collect();
+    let list: Vec<Unit> = places.iter().zip(&gets).map(|(p, get)| (units[p[0]].0, get as _)).collect();
+    with(&list, &places)
 }
 
 /// A person and their partners, who stand in one row, and the children under them: one box of the tree. It is drawn with
@@ -318,6 +405,72 @@ fn levels(broods: &[(f64, f64, f64)]) -> Vec<usize> {
     left.into_iter().zip(right).map(|(l, r)| l.max(r)).collect()
 }
 
+/// Whether the children under a block stand in a column: several, all of the same parents, where one of these or the tree
+/// says so.
+fn column(units: &[Unit], block: &Block) -> bool {
+    let [(_, under)] = &block.broods[..] else { return false };
+    let own = [over(units, under[0]), Some(block.row[0].0)].into_iter().flatten().map(|i| knob(units[i].1, "layout", "", &WAYS));
+    under.len() > 1 && own.chain([knob(units[0].1, "flow", "", &WAYS)]).find(|way| !way.is_empty()) == Some(WAYS[1].0)
+}
+
+/// How person `i` is joined to the one above, as drawn: a partner who is not drawn beside that person is drawn as a child.
+fn joined(units: &[Unit], beside: &[bool], i: usize) -> usize {
+    Some(tie(units[i].1)).filter(|&k| beside[i] || !TIES[k].2).unwrap_or(0)
+}
+
+/// What the key of a tree shows, as `symbol::legend`: each thing that the tree shows, once. A tree that shows no more than
+/// one kind of frame and plain lines under their usual name has no key, as nobody in it differs from another. A custom icon
+/// and the colour of a person in no group have no name to give.
+fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
+    let top = units[0].1;
+    let (mode, (up, beside)) = (top("mode"), family(units));
+    let pack = preset(&mode);
+    let swatch = |g: Group| {
+        let (fill, ink) = dye(look, Some(&g.colour));
+        (format!("<path d=\"M0,0 L48,0 L48,32 L0,32 Z\" fill=\"{fill}\" stroke=\"{ink}\" stroke-width=\"4\"/>"), [-2.0, -2.0, 52.0, 36.0], 1.0, g.name)
+    };
+    let mut items: Vec<Item> = houses(units).into_iter().map(swatch).collect();
+    let ties: HashSet<usize> = (0..units.len()).filter(|&i| up[i].is_some()).map(|i| joined(units, &beside, i)).collect();
+    for (id, pattern, _) in (0..TIES.len()).filter(|k| ties.contains(k)).map(|k| TIES[k]) {
+        items.extend(term(top, pack.ties, id).map(|words| (wire("M0,0 L72,0", look.line, pattern, look.paper), [0.0, -10.0, 72.0, 20.0], 1.0, words)));
+    }
+    let plain = ties.is_empty() || ties.len() == 1 && ties.contains(&0) && sizename(&|_: &str| top("keynames"), TIES[0].0).is_none();
+    // a mark or an icon alone, and a frame without a colour, with a status or none, shrunk to a row
+    let alone = |paint: &dyn Fn(&mut Canvas)| {
+        let mut c = Canvas { out: String::new(), bb: [f64::MAX, f64::MAX, f64::MIN, f64::MIN], ink: look.ink, hand: hand(top, false), dry: false };
+        paint(&mut c);
+        let [x0, y0, x1, y1] = c.bb;
+        (c.out, [x0, y0, x1 - x0, y1 - y0], round((ROW / (y1 - y0)).min(0.8)))
+    };
+    let framed = |folk: &str, status: &str| {
+        let card = draw(&|k: &str| match k { "folk" => folk.into(), "status" => status.into(), "mode" => mode.clone(), "style" => top(k), _ => String::new() }, &dye(look, None), 0);
+        (card.out, card.area, round((ROW / card.area[3]).min(0.45)))
+    };
+    let shown = |key: &str| units.iter().filter(|u| key != "icon" || !draws(&u.1("emblem"))).map(|u| u.1(key)).collect::<HashSet<_>>();
+    let (ranks, statuses, icons) = (shown("rank"), shown("status"), shown("icon"));
+    let folks: HashSet<&str> = shown("folk").iter().map(|id| pack.frames.iter().find(|f| f.0 == id).unwrap_or(&pack.frames[0]).0).collect();
+    let mut put = |(picture, area, k): (String, [f64; 4], f64), words: String| items.push((picture, area, k, words));
+    for (id, mark) in RANKS.iter().zip(MARKS).filter(|r| ranks.contains(*r.0)) {
+        put(alone(&|c| c.solid(mark, 1.2, 0.0, 0.0)), term(top, pack.ranks, id).unwrap_or_default());
+    }
+    for (id, words) in STATUSES.iter().filter(|s| statuses.contains(s.0)) {
+        put(framed("", id), words.to_string());
+    }
+    for (id, words) in pack.frames.iter().filter(|f| folks.contains(f.0)) {
+        put(framed(id, ""), words.to_string());
+    }
+    let room = frame(&mode, "");
+    for (id, words) in pack.icons.iter().filter(|i| icons.contains(i.0)) {
+        if let Some(art) = icon(&mode, id) {
+            put(alone(&|c| c.art(art, 1.0, 0.0, 0.0, 4.5, (room.bx, room.by), false)), words.to_string());
+        }
+    }
+    if plain && items.len() == ties.len() + 1 {
+        items.clear();
+    }
+    items
+}
+
 /// The picture, its size and one box for each person, as `symbol::chart`.
 pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let top = units[0].1;
@@ -326,13 +479,17 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let most = if crowded(units, &LABELS.map(|l| l.0)) { MAX_TEXT } else { MAX_LABEL };
     let cards: Vec<Card> = units.iter().zip(dyed(units)).map(|(u, dye)| draw(u.1, &dye, most)).collect();
     let blocks = blocks(units, &cards);
+    let columns: Vec<usize> = blocks.iter().map(|b| usize::from(column(units, b))).collect();
+    // the block that each person stands in
+    let mut home = vec![0; units.len()];
+    blocks.iter().enumerate().for_each(|(b, block)| block.row.iter().for_each(|p| home[p.0] = b));
     let mut shapes: Vec<(usize, [f64; 4])> = blocks.iter().map(|b| (b.depth, b.area)).collect();
     // laid out twice: which levels the lines need shows once everybody has a place to the left and right, and a block with no
     // room for its levels in the ground under it is then made taller, which moves nobody to the left or right
     let (mut spots, mut turns) = (vec![], vec![]);
     let mut at = vec![(0.0, 0.0); units.len()];
     for _ in 0..2 {
-        spots = layout(&shapes, &vec![0; blocks.len()]);
+        spots = layout(&shapes, &columns);
         for (block, spot) in blocks.iter().zip(&spots) {
             block.row.iter().for_each(|&(i, x)| at[i] = (spot.0 + x, spot.1));
         }
@@ -349,20 +506,32 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
         let head = heads.entry(spot.3).or_insert(f64::MAX);
         *head = head.min(spot.1 + shape.1[1]);
     }
-    let mut lines = vec![String::new(); TIES.len()];
+    let (mut lines, mut taken, (_, beside)) = (vec![String::new(); TIES.len()], boxes.clone(), family(units));
     let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: look.ink, hand: hand(top, false), dry: false };
     for ((block, spot), turns) in blocks.iter().zip(&spots).zip(&turns) {
-        let head = heads.get(&(spot.3 .0, spot.3 .1 + 1)).copied().unwrap_or_default();
+        let head = block.broods.first().and_then(|b| heads.get(&spots[home[b.1[0]]].3)).copied().unwrap_or_default();
         let deepest = turns.iter().max().copied().unwrap_or(0);
         for (((x, y), under), turn) in block.broods.iter().zip(turns) {
             let (x, y, turn) = (round(spot.0 + x), round(spot.1 + y), round(head - FALL - (deepest - turn) as f64 * STEP));
-            // a partner of a partner is drawn as a child, and so is the line to them
-            let ties = under.iter().map(|&j| Some(tie(units[j].1)).filter(|&k| !TIES[k].2).unwrap_or(0));
-            let ends: Vec<(usize, f64, f64)> = under.iter().zip(ties).map(|(&j, tie)| (tie, round(at[j].0 + 100.0), round(boxes[j][1] - 5.0))).collect();
+            let ends: Vec<(usize, f64, f64)> = under.iter().map(|&j| (joined(units, &beside, j), round(at[j].0 + 100.0), round(boxes[j][1] - 5.0))).collect();
             // children who are all joined alike have the whole line in its pattern; others share a plain one, and only what
             // leads from that to each child is in the pattern of the child. What they share is drawn to the first and to the
             // last and not to each: a long row would draw it hundreds of times
             let shared = if ends.iter().all(|e| e.0 == ends[0].0) { ends[0].0 } else { 0 };
+            let last = home[under[under.len() - 1]];
+            let spine = spots[last].2.map(round);
+            let (left, right, low) = ends.iter().fold((spine.unwrap_or(x).min(x), x, y), |m, e| (m.0.min(e.1), m.1.max(e.1), m.2.max(e.2)));
+            taken.push([left - 6.0, y, right - left + 12.0, low - y]);
+            if let Some(s) = spine {
+                // in a column the line runs down the left of the children, and to each of them in the clear ground above
+                let above = |b: usize| round(spots[b].1 + shapes[b].1[1] - DROP / 2.0);
+                let _ = write!(lines[shared], "M{x},{y} L{x},{turn} L{s},{turn} L{s},{} ", above(last));
+                for (n, (&j, (tie, to, end))) in under.iter().zip(ends).enumerate() {
+                    let (from, low) = if n == 0 { (x.min(to), turn) } else { (s, above(home[j])) };
+                    let _ = write!(lines[tie], "M{from},{low} L{to},{low} L{to},{end} ");
+                }
+                continue;
+            }
             for (n, &(tie, to, end)) in ends.iter().enumerate() {
                 let outer = n == 0 || n == ends.len() - 1;
                 if outer {
@@ -390,8 +559,29 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     for (card, at) in cards.iter().zip(&at) {
         let _ = write!(body, "<g transform=\"translate({},{})\">{}</g>", round(at.0), round(at.1), card.out);
     }
-    // with a little more ground at the foot than the boxes keep: a seal pressed on the border reaches that far up
-    let bb = boxes.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |m, b| [m[0].min(b[0]), m[1].min(b[1]), m[2].max(b[0] + b[2]), m[3].max(b[1] + b[3] + 10.0)]);
+    let [mut x0, y0, mut x1, mut y1] = taken.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |m, b| [m[0].min(b[0]), m[1].min(b[1]), m[2].max(b[0] + b[2]), m[3].max(b[1] + b[3])]);
+    let items = if top("legend") == "1" { legend(units, look) } else { vec![] };
+    if !items.is_empty() {
+        // as wide and where it leaves the tree least tall, and of two as tall the narrower, as the key of a unit chart
+        let key = |wide: f64, dry: bool| {
+            let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: look.ink, hand: hand(top, false), dry };
+            let (right, bottom) = grid(&mut c, &items, wide);
+            (c.out, right.max(c.bb[2]), bottom.max(c.bb[3]))
+        };
+        let tried = [0.35, 0.5, 0.65, 0.8, 1.0].map(|share| {
+            let wide = (share * (x1 - x0)).max(1400.0);
+            let (_, kw, kh) = key(wide, true);
+            let (kx, ky) = place(&taken, x0, x1, kw, boxes[0][1] + boxes[0][3]);
+            (wide, kw, kx, ky, ky + kh)
+        });
+        let best = tried.into_iter().min_by(|a, b| a.4.max(y1).total_cmp(&b.4.max(y1)).then(a.1.total_cmp(&b.1)));
+        if let Some((wide, kw, kx, ky, foot)) = best {
+            let _ = write!(body, "<g transform=\"translate({},{})\">{}</g>", round(kx), round(ky), key(wide, false).0);
+            (x0, x1, y1) = (x0.min(kx), x1.max(kx + kw), y1.max(foot));
+        }
+    }
+    // with a little more ground at the foot: a seal pressed on the border reaches that far up
+    let bb = [x0, y0, x1, y1 + 10.0];
     let mut c = Canvas { out: String::new(), bb, ink: look.ink, hand: hand(top, true), dry: false };
     let m = decorate(&mut c, top, look);
     let [x0, y0, x1, y1] = [c.bb[0] - m, c.bb[1] - m, c.bb[2] + m, c.bb[3] + m];
@@ -408,14 +598,76 @@ fn more(turns: &[usize]) -> f64 {
 }
 
 /// The issues listed under the tree, each one sentence.
-pub fn checks(_units: &[Unit]) -> Vec<String> {
-    vec![]
+pub fn checks(units: &[Unit]) -> Vec<String> {
+    let (up, beside) = family(units);
+    let (look, groups) = (style(units[0].1), houses(units));
+    let mut out = vec![];
+    for i in (0..units.len()).filter(|&i| TIES[tie(units[i].1)].2 && !beside[i]) {
+        let (place, drawn) = if up[i].is_none() { ("at the top of the tree", "top person") } else { ("under another partner", "child") };
+        out.push(format!("{}: a partner can't be {place}. This person is drawn as a {drawn}.", called(units[i].1)));
+    }
+    for g in groups.iter().filter(|g| g.own.len() > 1) {
+        out.push(format!("{}: {} different custom colours in one group. The first one on the tree is used.", g.name, g.own.len()));
+    }
+    let mut colours: Vec<(&str, Vec<&str>)> = vec![];
+    for g in &groups {
+        match colours.iter_mut().find(|c| c.0 == g.colour) {
+            Some(c) => c.1.push(&g.name),
+            None => colours.push((&g.colour, vec![&g.name])),
+        }
+    }
+    for (_, names) in colours.iter().filter(|c| c.1.len() > 1) {
+        out.push(format!("{} have the same colour.", listed(names, "groups")));
+    }
+    // a custom colour is judged once for a group, and for each person in none
+    let alone = (0..units.len()).filter(|&i| named(units[i].1, "group").is_none()).filter_map(|i| Some((called(units[i].1), custom(units[i].1)?, vec![i])));
+    for (who, colour, persons) in groups.into_iter().filter(|g| !g.own.is_empty()).map(|g| (g.name, g.colour, g.who)).chain(alone) {
+        let icon = |&i: &usize| {
+            let (get, emblem) = (units[i].1, units[i].1("emblem"));
+            if draws(&emblem) { picture(&emblem).is_none() } else { icon(&get("mode"), &get("icon")).is_some() }
+        };
+        let (ratio, what) = if look.outline {
+            (contrast(&colour, look.paper), "the custom colour is too faint on the background")
+        } else if persons.iter().any(icon) {
+            (contrast(inked(look, &colour, look.ink), &colour), "the icon is too faint on the custom colour")
+        } else {
+            continue;
+        };
+        if ratio < 3.0 {
+            // a ratio just under 3 to 1 shown as 2.9, never as 3.0
+            out.push(format!("{who}: {what} (contrast {:.1}:1, needs 3:1).", ratio.min(2.9)));
+        }
+    }
+    let names = units[0].1("keynames");
+    let known = |id: &str| TIES.iter().map(|t| t.0).chain(RANKS.iter().copied()).any(|k| sizename(&|_: &str| format!("{id}=x"), k).is_some());
+    let mut odd: Vec<String> = vec![];
+    for id in names.split(',').filter_map(|p| p.split('=').next()).map(str::trim).filter(|id| !id.is_empty() && !known(id)) {
+        let id = format!("\"{}\"", id.chars().take(MAX_TEXT).collect::<String>());
+        // shortcut: past a thousand of them the rest are not counted, only a link written by hand has as many
+        if odd.len() < 1000 && !odd.contains(&id) {
+            odd.push(id);
+        }
+    }
+    if !odd.is_empty() {
+        let names: Vec<&str> = odd.iter().map(String::as_str).collect();
+        out.push(format!("Names in the key: {} {}.", listed(&names, "entries"), if odd.len() == 1 { "isn't a line or a mark" } else { "aren't lines or marks" }));
+    }
+    out
+}
+
+/// Names as a sentence lists them: "a", "a and b", "a, b and c", "a, b and 7 more groups".
+fn listed(names: &[&str], what: &str) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [first @ .., last] if first.len() < 3 => format!("{} and {last}", first.join(", ")),
+        _ => format!("{} and {} more {what}", names[..2].join(", "), names.len() - 2),
+    }
 }
 
 /// The names of the tree's groups, each once: what the group field suggests.
 pub fn groups(units: &[Unit]) -> Vec<String> {
-    let mut known = HashSet::new();
-    units.iter().filter_map(|u| named(u.1, "group")).filter(|g| known.insert(g.to_lowercase())).collect()
+    houses(units).into_iter().map(|g| g.name).collect()
 }
 
 /// The fields a new person starts with, added from the person with these `fields` by the button `what`: the frame, and for a
@@ -544,6 +796,8 @@ mod tests {
                     assert!(boxes.len() == 4 && size[0] < 9000.0 && size[1] < 9000.0, "{key}: text is capped: {size:?}");
                     check(&render(&get));
                     checks(&tree);
+                    arrange(&tree, |tree, _| drop(chart(tree)));
+                    assert!(describe(&get).chars().count() < 300);
                     for svg in [svg, card(&tree, 2)] {
                         // all but the title, where text is written as text, escaped
                         let drawing = svg.split_once("</title>").unwrap().1;
@@ -573,10 +827,21 @@ mod tests {
         let (dyes, _) = fills(&format!("mode=tree&style={}", ranger.id));
         assert!(dyes.iter().all(|d| d.0 == "none"));
         assert_eq!(dyes.iter().map(|d| d.1.as_str()).collect::<Vec<_>>(), [ranger.tones[0][2], "#abcdef", ranger.tones[0][2], ranger.ink, "#123456", "#abcdef", "#abcdef", ranger.tones[2][2]]);
-        // twelve in all, and then from the first again
+        // the look's twelve, and then from the first again; where its tones are alike each is there once, and never the paper's
         let many: Vec<String> = (0..13).map(|n| format!("group={n}")).collect();
-        let dyes = list("mode=tree", &many.iter().map(|g| (0, g.as_str())).collect::<Vec<_>>(), dyed);
-        assert!(dyes[..12].iter().map(|d| &d.0).collect::<HashSet<_>>().len() == 12 && dyes[12] == dyes[0]);
+        for pack in PACKS {
+            for look in kit(pack.mode).looks {
+                let dyes = list(&format!("mode={}&style={}", pack.mode, look.id), &many.iter().map(|g| (0, g.as_str())).collect::<Vec<_>>(), dyed);
+                let drawn: Vec<&str> = dyes.iter().map(|d| if look.outline { d.1.as_str() } else { d.0.as_str() }).collect();
+                let again = drawn.iter().skip(1).position(|d| *d == drawn[0]).unwrap() + 1;
+                let each: HashSet<&&str> = drawn[..again].iter().collect();
+                assert!(each.len() == again && !each.contains(&look.paper) && (0..13).all(|n| drawn[n] == drawn[n % again]), "{}: {drawn:?}", look.id);
+                let twelve: Vec<&str> = (0..12).map(|n| look.tones[n % 4][if look.outline { 2 - n / 4 % 2 } else { n / 4 }]).collect();
+                if look.tones[0] != look.tones[1] {
+                    assert!(drawn[..again] == twelve[..again] && again == if look.outline { 8 } else { 12 }, "{}: {again} {drawn:?}", look.id);
+                }
+            }
+        }
     }
 
     /// Checks the picture of a tree without a title, a crest or a border: a box for each person that holds what is drawn of
@@ -610,11 +875,26 @@ mod tests {
         }
         let up: Vec<Option<usize>> = (0..n).map(|i| crate::symbol::over(tree, i)).collect();
         let beside: Vec<bool> = (0..n).map(|i| partner(tree, i)).collect();
-        // rows: a partner stands in that of the person, and all of one generation in one
+        // the person whose partners and children stand with each, and the children who are to stand in a column: several, of the
+        // same parents, where the parent they are listed under, else the person, else the tree has them so
+        let head = |i: usize| if beside[i] { up[i].unwrap() } else { i };
+        let kids = |p: usize| (0..n).filter(|&i| !beside[i] && up[i].map(head) == Some(p)).collect::<Vec<_>>();
+        let way = |p: usize| [tree[up[p].unwrap()].1("layout"), tree[head(up[p].unwrap())].1("layout"), tree[0].1("flow")].into_iter().find(|w| ["horizontal", "vertical"].contains(&w.as_str()));
+        let columns: Vec<bool> = (0..n).map(|p| !beside[p] && Some(kids(p)).is_some_and(|k| k.len() > 1 && k.iter().all(|&i| up[i] == up[k[0]]) && way(k[0]).as_deref() == Some("vertical"))).collect();
+        // rows: a partner stands in that of the person, and all of one generation in one, or where some stand in columns all
+        // the children of a couple
         let mut rows = BTreeMap::new();
         for i in 0..n {
-            let who = if beside[i] { up[i].unwrap() } else { i };
-            assert_eq!(*rows.entry(seat(tree, who)).or_insert(at[i].1), at[i].1, "person {i} is not in the row of the generation");
+            let who = head(i);
+            let row = match up[who].map(head) {
+                Some(p) if columns[p] => who.to_string(),
+                Some(p) if columns.contains(&true) => format!("under {p}"),
+                _ => seat(tree, who),
+            };
+            assert_eq!(*rows.entry(row).or_insert(at[i].1), at[i].1, "person {i} is not in the row of the generation");
+        }
+        for w in (0..n).filter(|&p| columns[p]).flat_map(|p| kids(p).windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()) {
+            assert!(boxes[w.1][1] > boxes[w.0][3] + 39.9, "person {} is not below person {} in the column", w.1, w.0);
         }
         for p in 0..n {
             for (k, i) in (0..n).filter(|&i| beside[i] && up[i] == Some(p)).enumerate() {
@@ -627,7 +907,8 @@ mod tests {
             for w in subs.iter().flat_map(|s| s.0.windows(2)).filter(|w| w[0] != w[1]) {
                 assert!(w[0].0 == w[1].0 || w[0].1 == w[1].1, "a line is askew: {w:?}");
                 let piece = [w[0].0.min(w[1].0), w[0].1.min(w[1].1), w[0].0.max(w[1].0), w[0].1.max(w[1].1)];
-                let tie = piece[1] == piece[3] && rows.values().any(|y| (y - piece[1]).abs() < 0.02);
+                let between = |p: usize, i: usize| (at[i].1 - piece[1]).abs() < 0.02 && piece[0] > at[i].0.min(at[p].0) && piece[2] < at[i].0.max(at[p].0);
+                let tie = piece[1] == piece[3] && (0..n).any(|i| beside[i] && between(up[i].unwrap(), i));
                 if tie { &mut ties } else { &mut lines }.push(piece);
             }
         }
@@ -669,7 +950,7 @@ mod tests {
     }
 
     /// Random trees with partners of every kind, at any depths, a partner of a partner and one of nobody among them, with
-    /// labels of any length and every mark and status, stand as `stands` has it.
+    /// labels of any length and every mark and status, children in columns and collapsed persons, stand as `stands` has it.
     #[test]
     fn random_trees_stand_clear() {
         let mut throw = dice(11);
@@ -686,12 +967,19 @@ mod tests {
                 let tie = if many && throw(3) > 0 { TIES.len() - 2 + throw(2) } else { throw(TIES.len()) };
                 let folk = pack.frames[throw(pack.frames.len())].0;
                 tree.push((depth, format!("{word}&folk={folk}&tie={}&rank={}&status={}", TIES[tie].0, ["", "head", "heir", "regent"][throw(4)], ["", "deceased", "exiled", "uncertain"][throw(4)])));
+                // the trees of every third round are as they were before there were columns
+                if round % 3 > 0 {
+                    let more = format!("&layout={}&collapsed={}", ["", "", "vertical", "horizontal"][throw(4)], ["", "", "", "", "1"][throw(5)]);
+                    tree.last_mut().unwrap().1 += &more;
+                }
             }
+            let flow = ["", "", "vertical"][round % 3];
             let look = kit(pack.mode).looks.iter().find(|s| s.border == "none" && s.line != s.ink).unwrap();
-            list(&format!("mode={}&style={}&crest=none", pack.mode, look.id), &tree.iter().map(|p| (p.0, p.1.as_str())).collect::<Vec<_>>(), stands);
+            list(&format!("mode={}&style={}&crest=none&flow={flow}", pack.mode, look.id), &tree.iter().map(|p| (p.0, p.1.as_str())).collect::<Vec<_>>(), |tree| arrange(tree, |tree, _| stands(tree)));
         }
         for (_, tree) in SHAPES {
             list("mode=tree", tree, stands);
+            list("mode=tree&flow=vertical", tree, stands);
         }
     }
 
@@ -707,13 +995,215 @@ mod tests {
         ];
         for (words, at) in shapes {
             let tree: Vec<(usize, &str)> = (0..MAX_UNITS).map(at).enumerate().map(|(i, p)| (if i == 0 { 0 } else { p.0 }, p.1)).collect();
-            list("mode=tree", &tree, |tree| {
-                let started = std::time::Instant::now();
-                let size = chart(tree).0.len();
-                println!("{words}: {:?}, {size} letters of SVG", started.elapsed());
-                stands(tree);
+            for look in ["mode=tree", "mode=tree&flow=vertical"] {
+                list(&format!("{look}&legend=1"), &tree, |tree| {
+                    let started = std::time::Instant::now();
+                    let size = arrange(tree, |tree, _| chart(tree).0.len()) + checks(tree).len();
+                    println!("{words}, {look}: {:?}, {size} letters of SVG", started.elapsed());
+                });
+                list(look, &tree, stands);
+            }
+        }
+        // a key of 500 groups and every frame, icon, mark and status there is
+        let pack = &PACKS[0];
+        let all: Vec<String> = (0..MAX_UNITS).map(|i| format!("name=Aldo&group=House {i}&folk={}&icon={}&rank={}&status={}", pack.frames[i % pack.frames.len()].0, pack.icons[i % pack.icons.len()].0, RANKS[i % 3], STATUSES[i % 3].0)).collect();
+        list("mode=tree&legend=1", &all.iter().enumerate().map(|(i, p)| (i % 7, p.as_str())).collect::<Vec<_>>(), |tree| {
+            let started = std::time::Instant::now();
+            let size = arrange(tree, |tree, _| chart(tree).0.len()) + checks(tree).len();
+            println!("a key of everything: {:?}, {size} letters of SVG", started.elapsed());
+            assert_eq!(legend(tree, style(tree[0].1)).len(), MAX_UNITS + 1 + 3 + 3 + pack.frames.len() + pack.icons.len());
+        });
+    }
+
+    /// A random tree in a preset, with everything that a key can show, as the fields of each person.
+    fn mixed(throw: &mut dyn FnMut(usize) -> usize, pack: &Pack) -> Vec<(usize, HashMap<&'static str, String>)> {
+        let sparse = throw(3) == 0;
+        let mut tree: Vec<(usize, HashMap<&str, String>)> = vec![];
+        for _ in 0..1 + throw(14) {
+            let depth = tree.last().map_or(0, |last| throw(last.0 + 2));
+            let mut one = |key: &'static str, ids: Vec<&str>, odds: usize| (key, if throw(if sparse { 30 } else { odds }) == 0 { ids[throw(ids.len())].to_string() } else { String::new() });
+            tree.push((depth, HashMap::from([
+                one("folk", pack.frames.iter().map(|f| f.0).chain(["none such"]).collect(), 3),
+                one("icon", pack.icons.iter().map(|f| f.0).chain(["none such"]).collect(), 3),
+                one("emblem", vec!["M0,0 L9,0 L9,9 Z", "nothing drawn"], 5),
+                one("group", vec!["Brand", "BRAND", " Falk", "Lenz", "Stolz"], 2),
+                one("tie", TIES.iter().map(|t| t.0).chain(["none such"]).collect(), 2),
+                one("rank", RANKS.iter().copied().chain(["none such"]).collect(), 4),
+                one("status", STATUSES.iter().map(|s| s.0).chain(["none such"]).collect(), 4),
+                one("collapsed", vec!["1", "0"], 5),
+                one("fill", vec!["custom"], 4),
+                one("colour", vec!["#c9a227", "#123456", "red"], 2),
+            ])));
+        }
+        tree
+    }
+
+    /// Who stands beside the person above and who is hidden, read from the fields alone: a person is hidden by a collapsed
+    /// one anywhere above, unless they are that one's partner.
+    fn seen(tree: &[(usize, HashMap<&'static str, String>)]) -> (Vec<bool>, Vec<bool>) {
+        let above = |i: usize| (0..i).rev().find(|&p| tree[p].0 < tree[i].0);
+        let mut beside: Vec<bool> = vec![];
+        for (i, person) in tree.iter().enumerate() {
+            beside.push(["spouse", "consort"].contains(&person.1["tie"].as_str()) && above(i).is_some_and(|p| !beside[p]));
+        }
+        let hidden = |i: usize| std::iter::successors(above(i), |&p| above(p)).any(|p| tree[p].1["collapsed"] == "1" && !(beside[i] && above(i) == Some(p)));
+        let hidden = (0..tree.len()).map(hidden).collect();
+        (beside, hidden)
+    }
+
+    /// Hands `with` a random tree of `mixed`.
+    fn read<T>(look: &str, tree: &[(usize, HashMap<&'static str, String>)], with: impl FnOnce(&[Unit]) -> T) -> T {
+        let own: Vec<String> = tree.iter().map(|p| p.1.iter().map(|(k, v)| format!("{k}={}", v.replace('#', "%23"))).collect::<Vec<_>>().join("&")).collect();
+        list(look, &tree.iter().zip(&own).map(|(p, own)| (p.0, own.as_str())).collect::<Vec<_>>(), with)
+    }
+
+    /// The key names all that the tree shows and nothing else, each once and in order, by the names that the user gave; what
+    /// is hidden is not in it, and it stands clear of the tree.
+    #[test]
+    fn the_key_names_what_is_shown() {
+        let (mut throw, mut without) = (dice(5), 0);
+        for round in 0..400 {
+            let pack = &PACKS[round % PACKS.len()];
+            let tree = mixed(&mut throw, pack);
+            let (beside, hidden) = seen(&tree);
+            let shown: Vec<usize> = (0..tree.len()).filter(|&i| !hidden[i]).collect();
+            let renamed = round % 4 == 0;
+            let has = |key: &str, id: &str| shown.iter().any(|&i| tree[i].1[key] == id);
+            let mut words: Vec<String> = vec![];
+            for &i in &shown {
+                let name = tree[i].1["group"].trim().to_string();
+                if !name.is_empty() && !words.iter().any(|w| w.eq_ignore_ascii_case(&name)) {
+                    words.push(name);
+                }
+            }
+            for (id, label) in pack.ties {
+                let joins = |i: usize| match tree[i].1["tie"].as_str() {
+                    "spouse" | "consort" if !beside[i] => "child".to_string(),
+                    "" | "none such" => "child".into(),
+                    tie => tie.into(),
+                };
+                if shown.iter().any(|&i| (0..i).any(|p| tree[p].0 < tree[i].0) && joins(i) == *id) {
+                    words.push(if renamed && *id == "child" { "Reports to".into() } else { label.to_string() });
+                }
+            }
+            words.extend(pack.ranks.iter().filter(|r| has("rank", r.0)).map(|r| if renamed && r.0 == "head" { "Commanding officer".into() } else { r.1.to_string() }));
+            words.extend(STATUSES.iter().filter(|s| has("status", s.0)).map(|s| s.1.to_string()));
+            let first = |n: usize| n == 0 && (has("folk", "") || has("folk", "none such"));
+            words.extend(pack.frames.iter().enumerate().filter(|(n, f)| has("folk", f.0) || first(*n)).map(|f| f.1 .1.to_string()));
+            words.extend(pack.icons.iter().filter(|a| shown.iter().any(|&i| tree[i].1["icon"] == a.0 && !tree[i].1["emblem"].starts_with('M'))).map(|a| a.1.to_string()));
+            // one kind of frame, with or without the plain line
+            if words.len() == 1 || words.len() == 2 && words[0] == pack.ties[0].1 {
+                words.clear();
+                without += 1;
+            }
+            let look = format!("mode={}&crest=none&legend=1{}", pack.mode, if renamed { "&keynames=Child = Reports to, HEAD=Commanding officer, heir=" } else { "" });
+            read(&look, &tree, |tree| {
+                let whole = dyed(tree);
+                arrange(tree, |list, places| {
+                    let items = legend(list, style(list[0].1));
+                    assert_eq!(items.iter().map(|i| i.3.as_str()).collect::<Vec<_>>(), words, "round {round}");
+                    // a group has the colour in the key that its persons have in the whole tree
+                    for item in &items {
+                        for (_, p) in list.iter().zip(places).filter(|(u, _)| u.1("group").trim().eq_ignore_ascii_case(&item.3)) {
+                            assert!(item.0.contains(&format!("fill=\"{}\" stroke=\"{}\"", whole[p[0]].0, whole[p[0]].1)), "{}", item.3);
+                        }
+                    }
+                    assert_eq!(dyed(list), places.iter().map(|p| whole[p[0]].clone()).collect::<Vec<_>>());
+                    let (svg, size, boxes) = chart(list);
+                    assert!(!svg.contains("NaN") && !svg.contains("inf"));
+                    let keyed = svg.split("<g transform=\"translate(").nth(list.len() + 1);
+                    assert_eq!(keyed.is_some(), !words.is_empty());
+                    let Some(keyed) = keyed else { return };
+                    let vb = viewbox(&svg);
+                    let (x, y) = keyed.split(')').next().unwrap().split_once(',').map(|(x, y)| (x.parse::<f64>().unwrap() - vb[0], y.parse::<f64>().unwrap() - vb[1])).unwrap();
+                    assert!(x >= 0.0 && x < size[0] && y < size[1] - 100.0 && boxes.iter().all(|b| b[0] + b[2] < x || b[1] + b[3] + 60.0 < y || b[0] > x + 300.0), "the key stands on a person");
+                });
             });
         }
+        assert!((20..200).contains(&without), "{without} trees without a key");
+        // unticked, there is none
+        list("mode=tree", ALDO, |tree| assert_eq!(chart(tree).0.matches("<g transform").count(), ALDO.len()));
+    }
+
+    /// Everyone is in one place, shown or hidden, and whoever is shown leads the persons hidden under them.
+    #[test]
+    fn collapse_hides_whom_it_should() {
+        let mut throw = dice(3);
+        for round in 0..400 {
+            let tree = mixed(&mut throw, &PACKS[round % PACKS.len()]);
+            let hidden = seen(&tree).1;
+            read("mode=tree", &tree, |units| arrange(units, |list, places| {
+                assert_eq!(places.iter().map(|p| p[0]).collect::<Vec<_>>(), (0..tree.len()).filter(|&i| !hidden[i]).collect::<Vec<_>>());
+                assert_eq!(list.iter().map(|u| u.0).collect::<Vec<_>>(), places.iter().map(|p| tree[p[0]].0).collect::<Vec<_>>());
+                let mut all: Vec<usize> = places.concat();
+                all.sort();
+                assert_eq!(all, (0..tree.len()).collect::<Vec<_>>());
+                for p in places {
+                    let end = (p[0] + 1..tree.len()).find(|&i| tree[i].0 <= tree[p[0]].0).unwrap_or(tree.len());
+                    assert!(p[1..].iter().all(|&i| hidden[i] && i > p[0] && i < end), "a person is hidden under one who is not above them");
+                    assert!(p.len() == 1 || tree[p[0]].1["collapsed"] == "1");
+                }
+            }));
+        }
+        let of = |tree: &[(usize, &str)]| list("mode=tree", tree, |tree| arrange(tree, |_, places| places.to_vec()));
+        assert_eq!(of(&[(0, "collapsed=1"), (1, "tie=spouse"), (2, ""), (3, ""), (1, "")]), [vec![0, 2, 3, 4], vec![1]]);
+        assert_eq!(of(&[(0, ""), (1, "tie=spouse&collapsed=1"), (2, ""), (3, ""), (1, "")]), [vec![0], vec![1, 2, 3], vec![4]]);
+        // a group that is first named by a hidden person keeps its colour, and the one after it too
+        list("mode=tree", &[(0, "collapsed=1"), (1, "group=Brand&fill=custom&colour=%23c9a227"), (0, "group=Falk"), (0, "group=Brand")], |tree| {
+            let whole = dyed(tree);
+            arrange(tree, |list, _| assert_eq!(dyed(list), [&whole[0], &whole[2], &whole[3]].map(Clone::clone)));
+        });
+    }
+
+    /// Each issue is listed once, in one sentence, and a sound tree lists none.
+    #[test]
+    fn issues_are_listed() {
+        let (many, name) = ((0..25).map(|n| format!("name=N{n}&group=G{n}")).collect::<Vec<_>>(), "A".repeat(60));
+        for (look, tree, issues) in ISSUES {
+            assert_eq!(list(look, tree, checks), *issues, "{look} {tree:?}");
+        }
+        for (_, tree) in SHAPES.iter().filter(|s| !s.0.starts_with("Several top")) {
+            for pack in PACKS {
+                assert_eq!(list(&format!("mode={}&keynames=child=Reports to, Head = Commanding officer", pack.mode), tree, checks), [""; 0]);
+            }
+        }
+        // twelve colours for 25 groups: one sentence for each colour, not for each group
+        let issues = list("mode=tree", &many.iter().map(|g| (0, g.as_str())).collect::<Vec<_>>(), checks);
+        assert!(issues.len() == 12 && issues[0] == "G0, G12 and G24 have the same colour." && issues[1] == "G1 and G13 have the same colour.");
+        let issues = list("mode=tree&style=mono", &many.iter().map(|g| (0, g.as_str())).collect::<Vec<_>>(), checks);
+        assert!(issues.len() == 2 && issues[0] == "G0, G2 and 11 more groups have the same colour.", "{issues:?}");
+        let issues = list(&format!("mode=tree&keynames={}", "x=1,y=2,".repeat(3000) + "z,z , w w=,"), &[(0, "")], checks);
+        assert_eq!(issues, ["Names in the key: \"x\", \"y\" and 2 more entries aren't lines or marks."]);
+        assert_eq!(list("mode=tree", &[(0, ""), (0, &format!("name={name}&tie=spouse"))], checks), [format!("{}\u{2026}: a partner can't be at the top of the tree. This person is drawn as a top person.", "A".repeat(47))]);
+    }
+
+    /// Trees with issues, as the settings, the persons and the sentences.
+    #[rustfmt::skip]
+    const ISSUES: &[(&str, &[(usize, &str)], &[&str])] = &[
+        ("mode=tree", &[(0, "name=Aldo"), (0, "name=Berta&tie=spouse")], &["Berta: a partner can't be at the top of the tree. This person is drawn as a top person."]),
+        ("mode=tree", &[(0, "name=Aldo"), (1, "name=Berta&tie=spouse"), (2, "role=Baron&tie=consort")], &["Baron: a partner can't be under another partner. This person is drawn as a child."]),
+        ("mode=tree", &[(0, "name=Aldo&group=Brand&fill=custom&colour=%23c9a227"), (1, "group=brand&fill=custom&colour=%23a0c0e0"), (1, "group=Brand&fill=custom&colour=%23C9A227")], &["Brand: 2 different custom colours in one group. The first one on the tree is used."]),
+        ("mode=tree", &[(0, "name=Aldo&group=Brand&fill=custom&colour=%23c9a227"), (1, "group=Falk&fill=custom&colour=%23c9a227")], &["Brand and Falk have the same colour."]),
+        ("mode=tree&style=mono", &[(0, "group=Brand"), (1, "group=Falk"), (1, "group=Lenz")], &["Brand and Lenz have the same colour."]),
+        ("mode=tree&style=ranger", &[(0, "name=Aldo&fill=custom&colour=%23f0e080"), (1, "group=Falk&fill=custom&colour=%23f0e080"), (1, "group=Falk")], &[
+            "Falk: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1).", "Aldo: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1)."]),
+        ("mode=tree-40k&style=krieg", &[(0, "name=Aldo&icon=command&fill=custom&colour=%236b6860"), (1, "group=Falk&fill=custom&colour=%236b6858"), (1, "group=Falk&icon=command"), (1, "fill=custom&colour=%236b6860")], &[
+            "Falk: the icon is too faint on the custom colour (contrast 2.8:1, needs 3:1).", "Aldo: the icon is too faint on the custom colour (contrast 2.8:1, needs 3:1)."]),
+        ("mode=tree&keynames=foster=Foster child, adopted=Ward", &[(0, "name=Aldo")], &["Names in the key: \"foster\" isn't a line or a mark."]),
+    ];
+
+    /// The words for a person tell what their card shows, in the preset's terms or the user's, and a name that is cut says so.
+    #[test]
+    fn a_person_in_words() {
+        let of = |fields: &str| list(fields, &[(0, "")], |tree| (called(tree[0].1), describe(tree[0].1)));
+        let person = "name=Aldo&role=Baron%0Aof+Brandt&dates=2302 to 2379&status=deceased&rank=head&group=Brand";
+        assert_eq!(of(&format!("mode=tree&{person}")).1, "Aldo, Baron of Brandt, 2302 to 2379, Deceased, Head of the house or clan, House or clan: Brand");
+        assert_eq!(of(&format!("mode=tree-40k&{person}")).1, "Aldo, Baron of Brandt, 2302 to 2379, Deceased, Head of the house or dynasty, House or dynasty: Brand");
+        assert_eq!(of(&format!("mode=tree-free&keynames=head=Commanding officer&{person}")).1, "Aldo, Baron of Brandt, 2302 to 2379, Deceased, Commanding officer, Group: Brand");
+        assert_eq!(of("mode=tree&role=Baron"), ("Baron".into(), "Baron".into()));
+        assert_eq!(of("mode=tree&rank=heir&name= "), ("Unnamed person".into(), "Unnamed person, Heir".into()));
+        let long = |n: usize| of(&format!("mode=tree&name={}", "a".repeat(n))).0;
+        assert_eq!((long(48), long(49)), ("a".repeat(48), "a".repeat(47) + "\u{2026}"));
     }
 
     /// A tree with far more text than a picture can hold draws a line's worth of each label.
@@ -773,12 +1263,27 @@ mod tests {
             }
             for (words, tree) in SHAPES {
                 html += &head(words);
-                html += &draw("title=House Brand&footer=Stone remembers&scale=60", tree);
+                html += &draw("title=House Brand&footer=Stone remembers&scale=60&legend=1", tree);
+            }
+            for (words, tree) in SHAPES.iter().filter(|s| s.1.len() > 4) {
+                html += &head(&format!("{words}, in columns"));
+                html += &draw("flow=vertical&crest=none&scale=50&legend=1", tree);
+            }
+            html += &head("Collapsed: Cuno, who has a partner; then Berta, a partner; then all but Aldo and Berta. Lines and marks renamed in the key");
+            for (cut, more) in [(2, ""), (1, ""), (0, "&keynames=child=Reports to, sworn=Household guard, head=Commanding officer")] {
+                let tree: Vec<(usize, String)> = SHAPES[0].1.iter().enumerate().map(|(n, p)| (p.0, format!("{}&collapsed={}", p.1, u8::from(n == cut)))).collect();
+                let tree: Vec<(usize, &str)> = tree.iter().map(|p| (p.0, p.1.as_str())).collect();
+                html += &list(&format!("mode={}&crest=none&scale=50&legend=1{more}", pack.mode), &tree, |tree| arrange(tree, |tree, _| crate::symbol::dress(&chart(tree).0, tree[0].1)));
             }
             for style in kit(pack.mode).looks {
                 html += &head(style.label);
-                html += &draw(&format!("style={}&title=House Brand&scale=50", style.id), SHAPES[0].1);
+                html += &draw(&format!("style={}&title=House Brand&scale=50&legend=1", style.id), SHAPES[0].1);
             }
+        }
+        html += "<h1>Issues</h1>";
+        for (look, tree, issues) in ISSUES {
+            html += &head(&esc(&issues.join(" ")));
+            html += &picture(&format!("{look}&scale=60&legend=1"), tree);
         }
         std::fs::create_dir_all("target").unwrap();
         std::fs::write("target/tree-gallery.html", html).unwrap();
