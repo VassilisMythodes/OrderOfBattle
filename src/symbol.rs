@@ -493,7 +493,7 @@ fn letters(t: &str, caps: bool) -> Vec<char> {
 /// The letters of `t` in `hand`, each with where it starts along the line, and the length of the line,
 /// all in font grid units. A typeface gives each letter the room it was cut for. The pen gives every
 /// letter its own width, so that an I does not stand in a gap.
-pub(crate) fn set(t: &str, hand: Hand) -> (Vec<(&'static str, f64)>, f64) {
+fn set(t: &str, hand: Hand) -> (Vec<(&'static str, f64)>, f64) {
     let (mut run, mut x) = (vec![], 0.0);
     if let Hand::Type(face, caps) = hand {
         for ch in letters(t, caps) {
@@ -788,7 +788,7 @@ impl Canvas<'_> {
     /// even if it is wider than `WRAP`. The two lines of a label stand 13 apart, nearer than one row
     /// stands to the next, so that each label reads as one. A label of more letters than a line has takes as many lines
     /// as it needs: returns how much taller than a row that makes it, as all under it has to go down by so much.
-    pub(crate) fn label(&mut self, t: &str, x: f64, y: f64, anchor: f64, wrap: bool) -> f64 {
+    fn label(&mut self, t: &str, x: f64, y: f64, anchor: f64, wrap: bool) -> f64 {
         let (cap, pitch) = if wrap { (11.0, 13.0) } else { (20.0, 24.0) };
         let lines = lines(t, self.hand, wrap);
         let more = taller(lines.len(), wrap);
@@ -866,7 +866,7 @@ fn strength(count: &str) -> String {
 
 /// A mark's fill and its ink in `look`, at its standing `rank`, from its fill and its custom colour fields:
 /// "none" where it is not filled. `faint` judges the very pair that `render` draws.
-pub(crate) fn colours<'a>(look: &Style, rank: usize, fill: &str, colour: &'a str) -> (&'a str, &'a str) {
+fn colours<'a>(look: &Style, rank: usize, fill: &str, colour: &'a str) -> (&'a str, &'a str) {
     let (tones, base) = (look.tones[rank], look.ink);
     // a look in one colour has nothing to tell the standings apart by, so an unfilled mark keeps its ink
     let mono = look.tones.iter().all(|t| *t == look.tones[0]);
@@ -1000,7 +1000,7 @@ fn individual(get: &dyn Fn(&str) -> String, x: f64, y: f64) -> (String, [f64; 4]
 }
 
 /// What a picture of `render` or `chart` holds, its title first.
-pub(crate) fn content(svg: &str) -> &str {
+fn content(svg: &str) -> &str {
     &svg[svg.find('>').map_or(0, |at| at + 1)..svg.len() - "</svg>".len()]
 }
 
@@ -1299,10 +1299,10 @@ pub(crate) fn scale(get: &dyn Fn(&str) -> String) -> f64 {
 pub type Unit<'a> = (usize, &'a dyn Fn(&str) -> String);
 
 /// Clear ground kept between neighbouring marks of a chart, and between one row and the next.
-pub(crate) const GAP: f64 = 40.0;
+const GAP: f64 = 40.0;
 pub(crate) const DROP: f64 = 60.0;
 /// And between one top unit, with all that is under it, and the next, so that each command reads as one.
-pub(crate) const APART: f64 = 120.0;
+const APART: f64 = 120.0;
 
 /// The most units a chart holds. A link is not to be trusted: a hundred thousand empty units in one
 /// kept a browser busy for over a minute. Long before this many, a chart is too wide to read.
@@ -2451,7 +2451,7 @@ pub(crate) fn contrast(a: &str, b: &str) -> f64 {
 
 /// Whether two colours, `#rrggbb` each, are of different hues: more than 30 degrees apart round the colour
 /// wheel, or one grey and the other not.
-pub(crate) fn hues_differ(a: &str, b: &str) -> bool {
+fn hues_differ(a: &str, b: &str) -> bool {
     let hue = |c: &str| {
         let [r, g, b] = [1, 3, 5].map(|k| u8::from_str_radix(c.get(k..k + 2).unwrap_or("00"), 16).unwrap_or(0) as f64 / 255.0);
         let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
@@ -2485,7 +2485,7 @@ fn wrap(t: &str, width: &dyn Fn(&str) -> f64, room: f64) -> Vec<String> {
 
 /// Text on one line if `width` finds it no wider than `room`, else in two, broken at the space that leaves
 /// them most even: the words of a key's picture, never more than two lines to a row.
-pub(crate) fn halve(t: &str, width: &dyn Fn(&str) -> f64, room: f64) -> Vec<String> {
+fn halve(t: &str, width: &dyn Fn(&str) -> f64, room: f64) -> Vec<String> {
     let words: Vec<&str> = t.split_whitespace().collect();
     let two = |k: usize| [words[..k].join(" "), words[k..].join(" ")];
     let wider = |k: usize| two(k).iter().map(|l| width(l)).fold(0.0, f64::max);
@@ -3413,7 +3413,7 @@ pub(crate) mod tests {
 
     /// How far the paint of a drawing reaches, as left, top, right, bottom: its points and half the
     /// stroke width around them, plus the tips of the mitred corners of its first `tipped` paths.
-    pub(crate) fn painted(svg: &str, tipped: usize) -> [f64; 4] {
+    fn painted(svg: &str, tipped: usize) -> [f64; 4] {
         let mut e = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
         let mut grow = |x: f64, y: f64, r: f64| e = [e[0].min(x - r), e[1].min(y - r), e[2].max(x + r), e[3].max(y + r)];
         let unit = |v: (f64, f64)| (v.0 / v.0.hypot(v.1), v.1 / v.0.hypot(v.1));

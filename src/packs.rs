@@ -149,6 +149,8 @@ mod tests {
         let modes: Vec<&str> = PACKS.iter().map(|p| p.mode).collect();
         assert!(!modes.iter().any(|m| ["", "40k", "opposition"].contains(m)), "{modes:?}");
         once("a mode", modes);
+        // `lineage::describe` says this of a preset that has no word for it
+        assert!(forms.contains("id=\"word-group\">House or clan<"));
         for pack in PACKS {
             for list in [pack.frames, pack.icons, pack.ties, pack.ranks, pack.words] {
                 once(pack.mode, list.iter().map(|x| x.0).collect());

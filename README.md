@@ -223,10 +223,13 @@ The Family tree tab draws a tree of persons: a family, a noble house, a dynasty,
 which each person stands under another. Each person has a frame, an icon or a picture, a name, a title
 or office, dates and notes. A tree can hold 500 persons, and can have several top persons.
 
-- Add child adds a person under the selected person, Add sibling a person beside them, and Add partner
-  a partner. A new person is blank, but has the frame of the selected person. A new child or sibling
-  also has the same group.
-- Drag a person to move them together with everyone under them, or change Placed under in the form.
+- Add child adds a person under the selected person. If that person has partners, the new person is a
+  child of that person and the last partner. Add sibling adds a person under the same person or couple,
+  and Add partner adds a spouse. A new person is blank, but has the frame of the selected person. A new
+  child or sibling also has the same group.
+- Drag a person to move them together with their partners and everyone below them, or change Placed
+  under in the form. Delete removes the same persons. On a partner, both include the children of that
+  couple.
 - Name, Title or office, Dates and Notes take up to 240 characters each. Long text is drawn on several
   lines.
 - Status marks a person as deceased, disowned or uncertain. Mark above the frame marks the head of a
@@ -238,7 +241,7 @@ or office, dates and notes. A tree can hold 500 persons, and can have several to
 
 ### Presets
 
-The three presets above the tree have different frames, icons and terms. Choosing another preset starts
+The presets above the tree have different frames, icons and terms. Choosing another preset starts
 a new tree.
 
 - **Warhammer Fantasy**: 12 frames for the peoples of the Old World and beyond, and 33 icons such as
@@ -246,8 +249,9 @@ a new tree.
 - **Warhammer 40,000**: 11 frames for the services of the Imperium, Chaos and the xenos, and 32 icons
   such as Rogue Trader, Navigator or Inquisitor. It has the themes of the 40K tab.
 - **Free-form**: 12 plain shapes and 31 icons named by what they show, for a tree of any kind. It has
-  the themes of the Fantasy tab. Lines and marks are named by how they look, and Names in the key gives
-  them other names. A chain of command can be drawn this way.
+  the themes of the Fantasy tab. Lines are named by how they look and marks are numbered (`head`, `heir`
+  and `regent`, in that order). Names in the key gives them other names. A chain of command can be drawn
+  this way.
 
 ### Partners and children
 
@@ -278,7 +282,8 @@ a new tree.
 ### Key
 
 - The key under the tree shows the groups with their colours, and the lines, marks, statuses, frames and
-  icons that the tree shows. A tree with only one kind of frame and plain lines has no key.
+  icons that the tree shows. A tree that shows nothing but one kind of frame and solid
+  lines has no key.
 - Names in the key, written as `child=Reports to, head=Director`, renames lines and marks in the key.
   The names that can be changed are `child`, `adopted`, `natural`, `sworn`, `successor`, `spouse`,
   `consort`, `head`, `heir` and `regent`.
@@ -476,7 +481,7 @@ more charts under the heading Other. Each preset of the Family tree tab has one 
 - The three family trees have 12 persons each. All of the persons, houses and places in them are
   invented.
 - Clan Quernstone has members of four clans, each in one of the theme's colours, with an adopted child,
-  a Slayer and a Runesmith who took over the forge of the last one.
+  a Slayer, and a Runesmith who took over the forge of the clan's Runelord.
 - In the Rogue Trader dynasty, the first holder of the warrant has children by a spouse and by a
   consort. The present holder is lost in the warp, so a brother is regent for the heir. The house has a
   custom colour and a crest.

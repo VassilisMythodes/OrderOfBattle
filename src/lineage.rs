@@ -142,13 +142,16 @@ fn term(get: &dyn Fn(&str) -> String, list: &[(&str, &str)], id: &str) -> Option
     Some(sizename(&|_: &str| get("keynames"), id).unwrap_or_else(|| own.into()))
 }
 
-/// A person in words: what their card shows, for the title of their picture and for a screen reader.
+/// A person in words: the labels, the icon, the status, the mark and the group that their card shows, for the title of their
+/// picture and for a screen reader.
 pub fn describe(get: &dyn Fn(&str) -> String) -> String {
     let pack = preset(&get("mode"));
     let group = pack.words.iter().find(|w| w.0 == "word-group").map_or("House or clan", |w| w.1);
     let status = STATUSES.iter().find(|s| s.0 == get("status")).map(|s| s.1.to_string());
     let role = brief(get, "name").and_then(|_| brief(get, "role"));
-    let parts = [role, brief(get, "dates"), status, term(get, pack.ranks, &get("rank")), brief(get, "group").map(|g| format!("{group}: {g}"))];
+    let icon = pack.icons.iter().find(|i| i.0 == get("icon") && !draws(&get("emblem"))).map(|i| i.1.to_string());
+    let group = brief(get, "group").map(|g| format!("{group}: {g}"));
+    let parts = [role, brief(get, "dates"), icon, status, term(get, pack.ranks, &get("rank")), group, brief(get, "notes")];
     std::iter::once(called(get)).chain(parts.into_iter().flatten()).collect::<Vec<_>>().join(", ")
 }
 
@@ -161,10 +164,12 @@ pub fn seat(units: &[Unit], i: usize) -> String {
     }
 }
 
-/// The tree in words: the title of its picture and the name of its files.
+/// The tree in words: the title of its picture and the name of its files. A symbol that stands for hidden persons too counts
+/// them all.
 pub fn describe_chart(units: &[Unit]) -> String {
     let name = brief(units[0].1, "title").unwrap_or_else(|| called(units[0].1));
-    format!("{name}: family tree, {} {}", units.len(), if units.len() == 1 { "person" } else { "persons" })
+    let n: usize = units.iter().map(|u| u.1("units").parse().unwrap_or(1)).sum();
+    format!("{name}: family tree, {n} {}", if n == 1 { "person" } else { "persons" })
 }
 
 /// A group: its name as the list first has it, the persons in it, the custom colours that they give, each once, and the
@@ -343,6 +348,7 @@ pub fn arrange<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[Vec<usize>]) -> T
             move |k: &str| match (k, &colour) {
                 ("fill", Some(_)) => "custom".into(),
                 ("colour", Some(colour)) => colour.clone(),
+                ("units", _) => p.len().to_string(),
                 _ => get(k),
             }
         })
@@ -399,7 +405,7 @@ fn blocks(units: &[Unit], cards: &[Card]) -> Vec<Block> {
 const BOND: f64 = 56.0;
 
 /// The clear ground between two levels that lines turn at, and how near one another two lines may pass.
-const STEP: f64 = 18.0;
+const STEP: f64 = 28.0;
 
 /// How far above the next row the lowest level is: the line down to each child is long enough to tell its pattern.
 const FALL: f64 = 50.0;
@@ -753,7 +759,6 @@ mod tests {
         ("One person", &[(0, "name=Aldo&group=Brand&rank=head")]),
     ];
 
-    /// A new person is blank but for the frame, and the group of the person that a child or a sibling was added from.
     /// Move left and Move right take a partner one place that way in the row, past the partner drawn there, and a child past
     /// the next child of the same parents.
     #[test]
@@ -786,6 +791,13 @@ mod tests {
         });
     }
 
+    /// The line to one partner has no number, and the lines to several each have one.
+    #[test]
+    fn several_partners_are_numbered() {
+        let numbers = |tree: &[(usize, &str)]| list("mode=tree", tree, |tree| paths(&chart(tree).0).iter().filter(|p| !p.0.contains("stroke")).count());
+        assert_eq!([numbers(&[(0, ""), (1, "tie=spouse")]), numbers(&[(0, ""), (1, "tie=spouse"), (1, "tie=spouse")])], [0, 2]);
+    }
+
     /// A drop on the edge of a child puts a person beside that child, also where a partner of the parent stands over the child:
     /// the two are no column.
     #[test]
@@ -802,6 +814,7 @@ mod tests {
         }
     }
 
+    /// A new person is blank but for the frame, and the group of the person that a child or a sibling was added from.
     #[test]
     fn a_new_person_is_blank() {
         let aldo = "name=Aldo&folk=manling&group=House+Aldo&tie=adopted&collapsed=1";
@@ -888,6 +901,7 @@ mod tests {
         assert_eq!(names, ["Brand", "Falk", "Lenz"]);
         assert_eq!(dyes.iter().map(|d| d.0.as_str()).collect::<Vec<_>>(), [plain.tones[0][0], "#abcdef", plain.tones[0][0], "none", "#123456", "#abcdef", "#abcdef", plain.tones[2][0]]);
         assert!(dyes.iter().all(|d| d.1 == plain.ink));
+        assert_eq!(["#000000", "#ffffff", "none"].map(|fill| inked(plain, fill, plain.ink)), [plain.paper, plain.ink, plain.ink]);
         // in a look of outlines, the colour is the outline's
         let ranger = kit("").looks.iter().find(|s| s.outline).unwrap();
         let (dyes, _) = fills(&format!("mode=tree&style={}", ranger.id));
@@ -989,7 +1003,7 @@ mod tests {
         let mut group: Vec<usize> = (0..lines.len()).collect();
         for i in 0..lines.len() {
             for j in 0..i {
-                if apart(&lines[i], &lines[j]) < 15.0 && group[i] != group[j] {
+                if apart(&lines[i], &lines[j]) < 25.0 && group[i] != group[j] {
                     let (from, to) = (group[i], group[j]);
                     group.iter_mut().filter(|g| **g == from).for_each(|g| *g = to);
                 }
@@ -1214,6 +1228,9 @@ mod tests {
         let of = |tree: &[(usize, &str)]| list("mode=tree", tree, |tree| arrange(tree, |_, places| places.to_vec()));
         assert_eq!(of(&[(0, "collapsed=1"), (1, "tie=spouse"), (2, ""), (3, ""), (1, "")]), [vec![0, 2, 3, 4], vec![1]]);
         assert_eq!(of(&[(0, ""), (1, "tie=spouse&collapsed=1"), (2, ""), (3, ""), (1, "")]), [vec![0], vec![1, 2, 3], vec![4]]);
+        // the name of the tree's file counts the hidden persons, as the file holds them too
+        let named = |tree: &[(usize, &str)]| list("mode=tree&title=Aldo", tree, |tree| arrange(tree, |list, _| describe_chart(list)));
+        assert_eq!(named(&[(0, "collapsed=1"), (1, ""), (2, ""), (0, "units=9")]), "Aldo: family tree, 4 persons");
         // a group that is first named by a hidden person keeps its colour, and the one after it too
         list("mode=tree", &[(0, "collapsed=1"), (1, "group=Brand&fill=custom&colour=%23c9a227"), (0, "group=Falk"), (0, "group=Brand")], |tree| {
             let whole = dyed(tree);
@@ -1268,6 +1285,8 @@ mod tests {
         assert_eq!(of(&format!("mode=tree-free&keynames=head=Commanding officer&{person}")).1, "Aldo, Baron of Brandt, 2302 to 2379, Deceased, Commanding officer, Group: Brand");
         assert_eq!(of("mode=tree&role=Baron"), ("Baron".into(), "Baron".into()));
         assert_eq!(of("mode=tree&rank=heir&name= "), ("Unnamed person".into(), "Unnamed person, Heir".into()));
+        assert_eq!(of("mode=tree&name=Aldo&icon=thane&group=Brand&notes=Lost%0Aat+sea").1, "Aldo, Thane, House or clan: Brand, Lost at sea");
+        assert_eq!(of("mode=tree&name=Aldo&icon=thane&emblem=M0,0 L9,9 L0,9 Z").1, "Aldo");
         let long = |n: usize| of(&format!("mode=tree&name={}", "a".repeat(n))).0;
         assert_eq!((long(48), long(49)), ("a".repeat(48), "a".repeat(47) + "\u{2026}"));
     }

@@ -5,7 +5,7 @@
     "name": "Octave Ambrevault", "role": "Rogue Trader", "dates": "702.M41 to 921.M41", "group": "House Ambrevault", "status": "deceased",
     "folk": "friend", "icon": "w40-rogue-trader", "fill": "custom", "colour": "#6b3fa0",
     "subordinates": [
-      { "name": "Philippa Corrigaunt", "role": "Daughter of the Governor of Karsine", "dates": "731.M41 to 884.M41", "group": "House Corrigaunt", "status": "deceased",
+      { "name": "Philippa Corrigaunt", "role": "Governor of Karsine", "dates": "731.M41 to 884.M41", "group": "House Corrigaunt", "status": "deceased",
         "tie": "spouse", "folk": "friend", "icon": "w40-planetary-governor",
         "subordinates": [
           { "name": "Lucerne Ambrevault", "role": "Rogue Trader", "dates": "Born 779.M41", "group": "House Ambrevault", "status": "uncertain",

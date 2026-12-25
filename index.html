@@ -71,7 +71,7 @@
     <button type="button" id="twin" class="unit-only" title="Duplicate the selected unit and its subordinates"><svg class="icon" aria-hidden="true"><use href="#i-duplicate"/></svg>Duplicate</button>
     <button type="button" id="left" title="Move left, or up in a column"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg>Move left</button>
     <button type="button" id="right" title="Move right, or down in a column"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg>Move right</button>
-    <button type="button" id="cut" title="Delete the selected unit and its subordinates" data-t="Delete the selected person and everyone under them"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg>Delete</button>
+    <button type="button" id="cut" title="Delete the selected unit and its subordinates" data-t="Delete the selected person, their partners and everyone below them"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg>Delete</button>
   </div>
   <div class="group" role="group" aria-label="History">
     <button type="button" id="undo" title="Undo (Ctrl+Z)"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
@@ -204,7 +204,7 @@
     <li>Command relationship can be organic, attached, in support or detached. Each is drawn with a different connecting line.</li>
     <li>A unit with attached subordinates is marked reinforced (+). A unit with detached subordinates is marked reduced (-).</li>
     <li>To show losses, set Status to Understrength.</li>
-    <li>Most labels, such as Designation, Equipment and Notes, take up to 240 characters. A long label is drawn on several lines.</li>
+    <li>Most labels, such as Designation, Equipment and Notes, take up to 240 characters. A long label is drawn on several lines. In Equipment, Notes and Battle honours, press <kbd>Enter</kbd> to start a new line.</li>
   </ul>
   <h3>Assigned and attached units</h3>
   <ul>
@@ -278,7 +278,7 @@
     <li>A new person is blank, but has the frame of the selected person. A new child or sibling also has the same group.</li>
     <li>Name, Title or office, Dates and Notes take up to 240 characters each. Long text is drawn on several lines. In Title or office and Notes, press <kbd>Enter</kbd> to start a new line.</li>
     <li>A tree can have several top persons. To add one, select a top person and choose Add sibling, or set a person's Placed under to None.</li>
-    <li>Delete removes a person and everyone under them. If the tree has only one top person, that person can't be moved or deleted.</li>
+    <li>Delete removes a person, their partners and everyone below them. On a partner, it also removes the children of that couple. To keep the children, first choose another person in Placed under for each of them. If the tree has only one top person, that person can't be moved or deleted.</li>
     <li>A tree can hold 500 persons.</li>
   </ul>
   <h3>Partners and their children</h3>
@@ -292,10 +292,10 @@
   </ul>
   <h3>Move a person</h3>
   <ul>
-    <li>Drag a person to move them together with everyone under them. Drop them on another person to put them under that person, or on the edge of another person to put them beside that person.</li>
-    <li>Drop a person on a partner to make them a child of that couple. Drop a partner on another person to make them a partner of that person.</li>
+    <li>Drag a person to move them together with their partners and everyone below them. Drop them on another person to put them under that person, or on the edge of another person to put them before or after that person, under the same person or couple.</li>
+    <li>Drop a person anywhere on a partner to make them a child of that couple. Drop a partner on another person to make them a partner of that person. The children of that couple move with them.</li>
     <li>To move a person without dragging, change Placed under in the Place in the tree section.</li>
-    <li>Move left and Move right change places with the next sibling. A partner changes places with the next partner.</li>
+    <li>Move left and Move right change places with the next sibling. A partner changes places with the next partner on that side.</li>
   </ul>
   <h3>Lines and marks</h3>
   <ul>
@@ -303,11 +303,11 @@
     <li>A child has a solid line, an adopted child a dashed line and an illegitimate child a dotted line. A retainer has a dash-dot line and a successor a line with crosses. A spouse has a double line and a consort a dashed line.</li>
     <li>Mark above the frame shows the head of a house, the heir or the regent.</li>
     <li>Status draws a slash across the frame of a deceased person and crosses out a disowned or exiled person. An uncertain or legendary person has a dashed frame.</li>
-    <li>The key under the tree explains the groups, lines, marks, statuses, frames and icons that the tree shows. Custom icons aren't listed. A tree with only one kind of frame and plain lines has no key.</li>
+    <li>The key under the tree explains the groups, lines, marks, statuses, frames and icons that the tree shows. Custom icons aren't listed. A tree that shows nothing but one kind of frame and solid lines has no key.</li>
   </ul>
   <h3>Groups and colours</h3>
   <ul>
-    <li>A group is a house, clan, dynasty or any other name you enter in the Person section. Persons of the same group have the same colour.</li>
+    <li>A group is a house, clan, dynasty or any other name you enter in House or clan (House or dynasty in Warhammer 40,000, Group in Free-form). Persons of the same group have the same colour.</li>
     <li>To choose the colour of a group, set Colour to Custom colour for one person of that group. The colour applies to the whole group.</li>
     <li>If several persons of a group have a custom colour, the first one on the tree is used.</li>
     <li>A person without a group has no fill. A custom colour then applies to that person alone.</li>
@@ -316,14 +316,14 @@
   <ul>
     <li>Layout, above the tree, draws children side by side or in a column. Children, in the Place in the tree section, sets this for one person.</li>
     <li>Children are drawn in a column only if they all have the same parents. Otherwise they are side by side.</li>
-    <li>Collapse hides everyone below a person, but not the person's partners. On a partner, it hides the children of that couple. Hidden persons are still saved with the tree. The number of hidden persons, such as "9 persons hidden", appears on the page but not in exports.</li>
+    <li>Collapse hides everyone below a person, but not the person's partners. On a partner, it hides the children of that couple. Hidden persons are still saved with the tree. The number of hidden persons, such as "9 hidden", appears on the page but not in exports.</li>
   </ul>
   <h3>Presets and settings</h3>
   <ul>
-    <li>Warhammer Fantasy, Warhammer 40,000 and Free-form, above the tree, are presets. Each has a different set of frames, icons and terms. Free-form names lines and marks by how they look, for trees of any kind.</li>
+    <li>The presets, such as Warhammer Fantasy or Free-form, are above the tree. Each has a different set of frames, icons and terms. Free-form names lines by how they look and numbers the marks, for trees of any kind.</li>
     <li>Choosing another preset starts a new tree. Your browser's Back button returns to the previous tree.</li>
     <li>Theme sets the background, colours and border of the whole tree. More settings changes the lettering, crest, motto and key.</li>
-    <li>Names in the key renames lines and marks in the key, for example child=Reports to, head=Commanding officer. The names you can change are child, adopted, natural (illegitimate child), sworn (retainer), successor, spouse, consort, head, heir and regent.</li>
+    <li>Names in the key renames lines and marks in the key, for example child=Reports to, head=Commanding officer. The names you can change are child, adopted, natural (illegitimate child), sworn (retainer), successor, spouse, consort, head, heir and regent. In Free-form, the first mark is head, the second heir and the third regent.</li>
     <li>Max width and Max height scale the tree down on screen, to no less than a quarter size. Beyond that, the tree scrolls. They're saved in this browser only, not in the tree.</li>
   </ul>
   <h3>Icons and pictures</h3>
@@ -335,7 +335,8 @@
   <ul>
     <li>Issues are listed under the tree. A partner can't be at the top of the tree or under another partner, so such a person is drawn as a top person or as a child.</li>
     <li>Groups are listed if two of them have the same colour, or if one has several custom colours.</li>
-    <li>Custom colours with too little contrast to the icon are listed too, or to the background in themes that draw outlines only. So are entries in Names in the key that aren't a line or a mark.</li>
+    <li>A custom colour is listed if the icon is hard to see on it. In themes that draw outlines only, it is listed if it is hard to see on the background.</li>
+    <li>Entries in Names in the key are listed if they aren't a line or a mark.</li>
   </ul>
   <h3>Save, share and export</h3>
   <ul>
@@ -578,7 +579,7 @@
     <section class="part">
       <h2>Place in the tree</h2>
       <!-- no name attribute: the order of the tree holds the person above, not a field of the person; filled by the script -->
-      <label>Placed under <select id="parent" aria-describedby="hint-parent"></select> <small class="hint" id="hint-parent" aria-hidden="true">Moves this person and everyone under them. Choose a partner to make this person a child of that couple.</small></label>
+      <label>Placed under <select id="parent" aria-describedby="hint-parent"></select> <small class="hint" id="hint-parent" aria-hidden="true">Moves this person, their partners and everyone below them. Choose a partner to make this person a child of that couple.</small></label>
       <label>Joined to the person above as <select name="tie" aria-describedby="hint-tie"></select> <small class="hint" id="hint-tie" aria-hidden="true">Partners are drawn beside the person above, all others below.</small></label>
       <label>Children <select name="layout" aria-describedby="hint-layout"><option value="">Same as the tree</option></select> <small class="hint" id="hint-layout" aria-hidden="true">In a column applies only if all the children have the same parents.</small></label>
       <div class="wide checks">

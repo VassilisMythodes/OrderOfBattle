@@ -998,7 +998,7 @@ fn fill(form: &HtmlFormElement, fields: &str) {
             let worn = symbol::DEVICES.contains(&name.as_str()) && symbol::picture(&v).is_some();
             let most = Reflect::get(&el, &"maxLength".into()).ok().and_then(|m| m.as_f64()).filter(|m| *m >= 0.0 && !worn);
             let v: String = match most {
-                Some(m) => v.chars().take((m as usize).max(symbol::MAX_TEXT)).collect(),
+                Some(m) => v.chars().take((m as usize).max(symbol::MAX_LABEL)).collect(),
                 None => v,
             };
             Reflect::set(&el, &"value".into(), &v.as_str().into()).unwrap();
@@ -1419,7 +1419,8 @@ impl Page {
                 b[1] / h * 100.0,
                 b[2] / w * 100.0,
                 b[3] / h * 100.0,
-                if more.is_empty() { String::new() } else { format!(" data-units=\"{more}\"") },
+                // the cards of a tree stand too near one another for "12 persons hidden"
+                if more.is_empty() { String::new() } else { format!(" data-units=\"{}\"", more.replace(" persons", "").replace(" person", "")) },
                 if flag { " data-flag" } else { "" },
                 places[i][0],
                 symbol::esc(&if tree { lineage::describe(list[i].1) } else { symbol::describe(list[i].1) }),
