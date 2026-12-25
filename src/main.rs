@@ -164,7 +164,6 @@ fn main() {
         page.draw();
         page.keep();
         page.show(None);
-        page.examples();
         page.record(&page.now());
         page.shelve(false);
         page.ruled();
@@ -240,7 +239,11 @@ fn main() {
     on("look", "change", |page| page.shelve(false));
     // another tab of this page has kept or forgotten a unit or a mark: this one takes it up, or would write over it
     let win = PAGE.with(|page| page.win.clone());
-    hear(&win, "storage", |page, _| {
+    hear(&win, "storage", |page, event| {
+        // none is named when all was cleared
+        if Reflect::get(&event, &"key".into()).ok().and_then(|key| key.as_string()).is_some_and(|key| key != KEPT && key != MARKS) {
+            return;
+        }
         *page.kept.borrow_mut() = stored(&page.win);
         *page.marks.borrow_mut() = kept_marks(&page.win);
         page.shelve(false);
@@ -297,6 +300,11 @@ fn main() {
             page.changed(at);
         });
     }
+    on("examples-menu", "toggle", |page| {
+        if !page.doc.get_element_by_id("examples").unwrap().has_child_nodes() {
+            page.examples();
+        }
+    });
     on("parent", "change", |page| {
         page.assign(&[(page.at.get(), page.held("parent").parse().map_or(Spot::Top, Spot::Under))]);
     });
@@ -1800,10 +1808,10 @@ impl Page {
     /// unit of the chart's look wearing it as its icon, to be worn again or forgotten.
     fn rack(&self, store: bool) {
         let marks = self.marks.borrow();
-        if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
-            let list: Array = marks.iter().map(|m| JsValue::from(m.as_str())).collect();
-            if JSON::stringify(&list).and_then(|text| storage.set_item(MARKS, &String::from(text))).is_err() {
-                self.say("Browser storage is full. Your saved drawings will be lost when this page closes.");
+        if store {
+            let (storage, list) = (self.win.local_storage().ok().flatten(), marks.iter().map(|m| JsValue::from(m.as_str())).collect::<Array>());
+            if storage.is_none_or(|s| JSON::stringify(&list).and_then(|text| s.set_item(MARKS, &String::from(text))).is_err()) {
+                self.say("Browser storage is full or blocked. Your saved drawings will be lost when this page closes.");
             }
         }
         let look = self.settings();
@@ -2033,11 +2041,12 @@ impl Page {
     /// this mode's, drawn as it would be added to the chart now, and the file of them all.
     fn shelve(&self, store: bool) {
         let kept = self.kept.borrow();
-        if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
+        if store {
+            let storage = self.win.local_storage().ok().flatten();
             match JSON::stringify(&kept).map(String::from) {
                 // a browser without room for them keeps them only while the page is open, which is worth knowing
-                Ok(text) if storage.set_item(KEPT, &text).is_err() => {
-                    self.say("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
+                Ok(text) if storage.is_none_or(|s| s.set_item(KEPT, &text).is_err()) => {
+                    self.say("Browser storage is full or blocked. Your library will be lost when this page closes. Use Export library to save it as a file.");
                 }
                 Ok(_) => {}
                 // units that cannot be written as text leave what the browser holds as it is

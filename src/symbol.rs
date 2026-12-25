@@ -457,14 +457,14 @@ fn sizename(get: &dyn Fn(&str) -> String, id: &str) -> Option<String> {
 
 /// An echelon's label without the marks it starts with: "II Battalion" is "Battalion".
 fn echelon(label: &str) -> &str {
-    label.split_once(' ').filter(|w| !w.0.chars().any(char::is_lowercase)).map_or(label, |w| w.1)
+    label.split_once(' ').map_or(label, |w| w.1)
 }
 
 /// The characters a label is drawn with: in capitals if `caps`, the curly quotes and long dashes that
 /// phones type as their plain forms, and never more than `MAX_TEXT` of them. An accent typed after its
 /// letter, a soft hyphen and a character of no width are left out.
 fn letters(t: &str, caps: bool) -> Vec<char> {
-    let t = if caps { t.trim().to_uppercase() } else { t.trim().to_string() };
+    let t = if caps { t.trim().to_uppercase() } else { t.trim().replace('ß', "ss") };
     t.chars()
         .filter(|c| !matches!(c, '\u{300}'..='\u{36f}' | '\u{ad}' | '\u{200b}'..='\u{200d}'))
         .map(|c| match c {
@@ -1859,6 +1859,8 @@ fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
     let list: Vec<Unit> = gets.iter().map(|(depth, get)| (*depth, get as _)).collect();
     let many = many(units);
     let (one, mut held, mut told) = (tallies(units), vec![Tally::default(); view.len()], vec![vec![]; view.len()]);
+    // the units that each strength has its mark from: those that leave it open, +, or make it an estimate, ?
+    let mut marks: Vec<Vec<(usize, char)>> = vec![vec![]; view.len()];
     for n in (0..view.len()).rev() {
         let i = view[n].1;
         // a symbol stands for those of its units that are in one of the nearest above it that they are assigned under
@@ -1866,22 +1868,35 @@ fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
         let each = over.map_or(1, |p| many[p]);
         let drawn = many[i] / each;
         let get = multiplied(list[n].1, drawn);
-        let mut all = under(&list, n).filter(|&j| commands(&list, n, j)).fold(holds(units, i).each(|n| n.saturating_mul(many[i])), |t, j| t.and(&held[j]));
+        let mut all = holds(units, i).each(|n| n.saturating_mul(many[i]));
+        let mut from: Vec<(usize, char)> = [(all.floor, '+'), (all.rough, '?')].into_iter().filter(|m| m.0).map(|m| (i, m.1)).collect();
+        for j in under(&list, n).filter(|&j| commands(&list, n, j)) {
+            all = all.and(&held[j]);
+            from.extend(&marks[j]);
+        }
         // a unit that joins one of several: what it adds to each is an estimate, but no equipment comes to none
         let mut now = all.clone().each(|n| n.div_ceil(each));
-        (now.pers, now.rough) = (all.pers / each, now.rough || all.pers % each != 0);
+        let uneven = !all.pers.is_multiple_of(each);
+        (now.pers, now.rough) = (all.pers / each, now.rough || uneven);
+        // a strength that is stated covers what its own units leave open, but not what those that join it do
+        let own = i..branch(units, i);
+        let joined = |mark: char| from.iter().any(|m| m.1 == mark && !own.contains(&m.0));
         // the strength and the equipment that so many of it state, where they and all under them now hold `now`
-        let states = |times: u64, now: &Tally| {
+        let states = |times: u64, now: &Tally, uneven: bool| {
             let (get, was) = (multiplied(list[n].1, times), adds_up(units, i, &one).each(|n| n.saturating_mul(times)));
             let (mut count, mut wargear) = (get("count"), get("wargear"));
-            if (was.pers, was.floor, was.rough) != (now.pers, now.floor, now.rough) {
-                let stated = if leads(units, i) && count.trim().is_empty() { Some((was.pers, None)) } else { count_of(&count) };
-                if let Some((n, mark)) = stated {
-                    let pers = n.saturating_add(now.pers).saturating_sub(was.pers);
-                    let now = Tally { pers, floor: now.floor || mark == Some('+'), rough: now.rough || mark == Some('?'), kit: vec![] };
-                    // where as many have left it as it states, or more, the calculated strength counts, overridden or not
-                    count = if pers == 0 { String::new() } else { now.pers() };
-                }
+            let blank = count.trim().is_empty() && leads(units, i);
+            // the strength that it states, and its marks, + and ?, as they were and as they are now
+            let (stated, old, new) = if blank {
+                (Some((was.pers, None)), (was.floor, was.rough), (now.floor, now.rough))
+            } else {
+                (count_of(&count), (false, false), (joined('+'), joined('?') || uneven))
+            };
+            if let Some((n, mark)) = stated.filter(|_| (was.pers, old) != (now.pers, new)) {
+                let pers = n.saturating_add(now.pers).saturating_sub(was.pers);
+                let [figure, _] = Tally { pers, floor: new.0 || mark == Some('+'), rough: new.1 || mark == Some('?'), kit: vec![] }.told();
+                // where as many have left it as it states, or more, the calculated strength counts, overridden or not
+                count = if pers == 0 && (blank || now.pers < was.pers) { String::new() } else { figure };
             }
             if was.kit != now.kit {
                 let held = |t: &Tally, kind: &str| t.kit.iter().find(|k| k.0 == kind).map_or(0, |k| k.2);
@@ -1893,12 +1908,18 @@ fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
             }
             (count, wargear)
         };
-        let (count, wargear) = states(drawn, &now);
+        let (count, wargear) = states(drawn, &now, uneven);
         if overridden(units, i) {
             // the totals above it count what all of them state, as the share of one is rounded
-            let every = states(many[i], &all);
+            let every = states(many[i], &all, false);
             (now, all) = (now.stated(&count, &wargear), all.stated(&every.0, &every.1));
+            // from here up it leaves open only what it says itself, and what joined it
+            if let (Some(_), Some((_, mark))) = (count_of(&every.0), count_of(&get("count"))) {
+                from.retain(|m| !own.contains(&m.0));
+                from.extend(mark.map(|mark| (i, mark)));
+            }
         }
+        marks[n] = from;
         let [sum, sumkit] = now.told();
         held[n] = all;
         // the HQ element of a unit that has none under it but those attached to it is what it holds itself
@@ -1933,10 +1954,10 @@ fn kit_of(t: &str) -> Vec<(String, String, u64)> {
     for item in items(t) {
         let at = item.find(|c: char| !c.is_ascii_digit()).unwrap_or(item.len());
         let (Ok(n), Some(name)) = (item[..at].parse::<u64>(), item[at..].strip_prefix(' ')) else { continue };
-        let name = name.trim();
-        let kind = name.strip_suffix('s').filter(|_| !name.ends_with("ss")).unwrap_or(name).to_lowercase();
+        let name: String = name.trim().chars().take(MAX_TEXT).collect();
+        let kind = name.strip_suffix('s').filter(|_| !name.ends_with("ss")).unwrap_or(&name).to_lowercase();
         if !kind.is_empty() {
-            add(&mut kit, &[(kind, name.to_string(), n)]);
+            add(&mut kit, &[(kind, name, n)]);
         }
     }
     kit
@@ -2088,8 +2109,7 @@ fn shown(units: &[Unit], tallies: &[Tally], i: usize) -> (String, &'static str) 
 
 /// What a message calls a unit: its designation, or what it is if it has none.
 pub fn who(get: &dyn Fn(&str) -> String) -> String {
-    let name = get("name");
-    if name.trim().is_empty() { describe(get) } else { name.trim().to_string() }
+    named(get, "name").unwrap_or_else(|| describe(get))
 }
 
 /// What unit `i` states that differs from all held under its command, `t`, in words: its strength and its equipment in
@@ -3578,7 +3598,7 @@ mod tests {
                     assert_eq!(set(&c.to_string(), hand), set(&plain, hand), "{c}");
                 }
             }
-            for (name, plain) in [("Dvořák", "Dvorak"), ("Škoda", "Skoda"), ("Łódź", "Lodz"), ("Erdős", "Erdos"), ("İstanbul", "Istanbul"), ("Cafe\u{301}", "Cafe"), ("Iron\u{ad}\u{200b}\u{200c}\u{200d}guard", "Ironguard")] {
+            for (name, plain) in [("Dvořák", "Dvorak"), ("Straße", "Strasse"), ("Škoda", "Skoda"), ("Łódź", "Lodz"), ("Erdős", "Erdos"), ("İstanbul", "Istanbul"), ("Cafe\u{301}", "Cafe"), ("Iron\u{ad}\u{200b}\u{200c}\u{200d}guard", "Ironguard")] {
                 assert_eq!(set(name, hand), set(plain, hand), "{name}");
                 assert!(set(name, hand).0.iter().all(|g| g.0 != UNKNOWN), "{name} has a box");
             }
@@ -4513,6 +4533,51 @@ mod tests {
         // and no unit above it where it needs none: they may be renamed before it is a unit again, and has its mortars back
         left[5].1 = "name=Voss";
         assert_eq!(to(&left), "Kell");
+    }
+
+    /// A force has one strength in both views: a battalion that states 500 covers a company that gives none, and only what
+    /// joins it can leave its strength open.
+    #[test]
+    fn a_stated_strength_covers_its_own_units() {
+        for (joins, total) in [("20", "520"), ("20+", "520+"), ("", "500+")] {
+            let tree = [(0, "name=Regiment".into()), (1, "name=Battalion&count=500&override=1".into()), (2, "name=Rifles".into()), (1, format!("name=Mortars&count={joins}&attachedto=Battalion"))];
+            for view in ["", "view=deployment"] {
+                assert_eq!(list(view, &tree, |units| arrange(units, |list, _| shown(list, &tallies(list), 0).0)), total, "{view}");
+            }
+        }
+        let reads = |tree: &[(usize, &str)], i: usize, reads: &str| assert_eq!(list("mode=40k&view=deployment", tree, |units| arrange(units, |list, _| shown(list, &tallies(list), i).0)), reads, "{tree:?}");
+        // an individual is in no total, so it adds no mark, to a stated strength or a calculated one
+        reads(&[(0, "name=A&count=100"), (0, "name=B"), (1, "attachedto=A&relation=embedded")], 0, "100");
+        reads(&[(0, "name=A"), (1, "count=100"), (0, "name=B"), (1, "count=30?&attachedto=A&relation=embedded")], 0, "100");
+        // one that joins with a strength it states covers its own units too, wherever they are under it
+        reads(&[(0, "name=A&count=100"), (0, "name=B&count=100&override=1&attachedto=A"), (1, "name=C"), (1, "attachedto=C")], 0, "200");
+        reads(&[(0, "name=A&count=100"), (0, "name=B&count=100+&override=1&attachedto=A"), (1, "count=100")], 0, "200+");
+        // a unit of its own has not joined it, whether it moves within it or comes with one that has
+        reads(&[(0, "name=A&count=100"), (1, "count=100&override=1"), (2, "count=30?&attachedto=A")], 0, "100");
+        reads(&[(0, "name=A&count=100"), (1, "attachedto=B"), (0, "name=B&count=20&attachedto=A")], 0, "120");
+        // 7 that join one of two are 3 and a half for each
+        reads(&[(0, "stack=2"), (1, "name=A&count=100"), (2, "count=30?"), (0, "count=7&attachedto=A")], 1, "103?");
+        // a strength of 0 that is stated stays, but where as many have left as it states, what remains is counted
+        reads(&[(0, "name=A&count=0&override=1"), (1, "count=20+"), (0, "attachedto=A")], 0, "0+");
+        reads(&[(0, "name=A&count=50"), (1, "count=80&attachedto=B"), (1, "count=20"), (0, "name=B")], 0, "20");
+    }
+
+    /// Deleting the unit before a host keeps the attachment, and a name means the nearest unit called so.
+    #[test]
+    fn attachments_keep_to_the_nearest() {
+        assert_eq!(shift(&[None, None, None, Some(2)], 1..2, 0), [None, None, Some(1)]);
+        let tree = [(0, "name=Div"), (1, "name=1st Regt"), (2, "name=A Coy"), (1, "name=2nd Regt"), (2, "name=A Coy"), (2, "name=1st Bn"), (3, "name=Guns&attachedto= A Coy ")];
+        assert_eq!(list("", &tree, hosts)[6], Some(4));
+    }
+
+    /// The key says that a list of equipment was cut short, keeps the HQ of a unit that has only attached units under it, and
+    /// explains stacked frames where the only stack is of two.
+    #[test]
+    fn the_key_leaves_nothing_out() {
+        assert_eq!(listed(&kit_of("1 a, 2 b, 3 c"), 2), "1 a, 2 b, and more");
+        let guard = [(0, "name=Guard&hqcount=5"), (0, "name=Battalion"), (1, "name=Mortars&count=30&attachedto=Guard")];
+        assert_eq!(list("view=deployment", &guard, |units| arrange(units, |list, _| list[0].1("hqcount"))), "5");
+        assert!(list("mode=40k&style=app6&legend=1", &[(0, "folk=guard&icon=infantry&stack=2")], |u| legend(u, style(u[0].1)).0.iter().any(|i| i.3 == MARKS[3])));
     }
 
     /// On the deployment chart a unit is attached to the unit it is dropped on, by a name that means no other, each of a
@@ -5468,6 +5533,7 @@ mod tests {
             (1, "size=battalion&relation=support&count=900".into()),
             (2, format!("size=company&icon=mortar&count=50{mortars}")),
             (1, "size=company&standing=hostile&count=70".into()),
+            (1, "size=company&relation=detached&count=60".into()),
             (0, "size=company&name=2nd&commander=Thale&icon=armour&count=30&wargear=9 Leman Russ".into()),
             (1, "size=squad&relation=support&icon=infantry&count=8".into()),
             (0, "size=regiment&command=1&feint=1&icon=armour&inscription=RHQ, rear&count=5".into()),
@@ -5496,6 +5562,12 @@ mod tests {
         // a battery of the battalion in support that is attached to the 2nd is part of the force where the chart shows it there
         assert_eq!((rows("", "&attachedto=2nd").2[1].1[0].as_str(), rows("deployment", "&attachedto=2nd").2[1].1[0].as_str()), ("655 PERS", "705 PERS"));
         assert_eq!(rows("deployment", "&attachedto=2nd").2[3], ("Units", ["12".to_string(), "1".into()]));
+        // no ratio to a force of unknown strength
+        assert!(list("mode=40k", &theirs[..1], |a| list("mode=40k", &[(0, "name=Z")], |b| compare([a, b]))).iter().all(|r| r.0 != "Force ratio"));
+        // what a link holds is not to be trusted: a name and equipment longer than the form lets them be are cut
+        let long = "W".repeat(1000);
+        assert_eq!(list("", &[(0, format!("name={long}"))], force).len(), MAX_TEXT);
+        assert_eq!(kit_of(&format!("1 {long}"))[0].1.len(), MAX_TEXT);
         // an echelon that both modes have is one row, among those of each mode in their order
         let sizes = |mode: &str, sizes: &[&str], other: &[Unit]| list(mode, &sizes.iter().map(|s| (0, format!("size={s}"))).collect::<Vec<_>>(), |a| compare([a, other]));
         let mixed = list("mode=40k", &["team", "battalion", "army", "regiment"].map(|s| (0, format!("size={s}"))), |b| sizes("", &["band", "regiment", "regiment", "host"], b));
@@ -5540,6 +5612,16 @@ mod tests {
         for a in lines.iter().chain(&places) {
             assert!(sheet[0] < a[0] && sheet[1] < a[1] && a[2] < sheet[2] && a[3] < sheet[3], "{a:?} on {sheet:?}");
         }
+    }
+
+    /// Two charts wider than the table over them are whole on the sheet, and no line has more letters than it is drawn with.
+    #[test]
+    fn a_comparison_has_room_for_wide_charts_and_long_lines() {
+        let tree: Vec<_> = (0..12).map(|i| (usize::from(i > 0), "name=A&labels=1")).collect();
+        let wide = list("mode=40k", &tree, |units| arrange(units, |list, _| dress(&chart(list).0, list[0].1)));
+        let [x, _, w, _] = viewbox(&facing([&wide, &wide], ["A", "B"], &[]));
+        assert!(x + w > viewbox(&wide)[2] && -x > viewbox(&wide)[2]);
+        assert_eq!(wrap("aaaa bbbb cccc", &|t| t.len() as f64, 9.0), ["aaaa bbbb", "cccc"]);
     }
 
     /// Both views in one picture, to be saved: each chart whole, under its name, clear of the other.

@@ -219,7 +219,7 @@ fieldset > .grid { grid-template-columns: repeat(auto-fit, minmax(var(--col), 1f
 
 /* ---- editor ---- */
 /* the selected unit's name and type, over the preview and the form */
-#unit-name { grid-column: 1 / -1; font-size: var(--t-5); }
+#unit-name { grid-column: 1 / -1; overflow-wrap: anywhere; font-size: var(--t-5); }
 /* a hint under a field: what it needs said, smaller and fainter than its label */
 .hint { display: block; color: var(--ink-3); font-size: var(--t-1); font-weight: var(--w-1); line-height: var(--lh-tight); }
 #preview { display: flex; height: var(--preview-h); padding: var(--s-4); background: var(--paper); color: var(--paper-ink); outline: var(--line) solid var(--sheet-edge); outline-offset: calc(-1 * var(--line)); }
