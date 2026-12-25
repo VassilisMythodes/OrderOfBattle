@@ -263,12 +263,14 @@ a new tree.
 - Children are drawn side by side or in a column. Layout, in the tree settings, sets this for the whole
   tree, and Children, in the form, for one person. A column is used only if all the children have the
   same parents.
-- Collapse hides everyone below a person. Hidden persons stay in the tree's link and file.
+- Collapse hides everyone below a person, but not the person's partners. On a partner, it hides the
+  children of that couple. Hidden persons stay in the tree's link and file.
 
 ### Groups and colours
 
-- A group is a house, a clan, a dynasty or any other name. All persons of a group have the same colour,
-  and the theme gives each group a different one, for up to 12 groups.
+- A group is a house, a clan, a dynasty or any other name. All persons of a group have the same colour.
+  The theme gives each group a different one, and starts again after the last: after 12 groups in most
+  themes, 8 in themes that draw outlines only, and 2 in black and white and other themes of one colour.
 - A custom colour set for one person of a group applies to the whole group. If several persons of the
   group have one, the first on the tree is used.
 - A person without a group has no fill, or a custom colour that applies to that person alone.
@@ -276,7 +278,7 @@ a new tree.
 ### Key
 
 - The key under the tree shows the groups with their colours, and the lines, marks, statuses, frames and
-  icons that the tree uses.
+  icons that the tree shows. A tree with only one kind of frame and plain lines has no key.
 - Names in the key, written as `child=Reports to, head=Director`, renames lines and marks in the key.
   The names that can be changed are `child`, `adopted`, `natural`, `sworn`, `successor`, `spouse`,
   `consort`, `head`, `heir` and `regent`.
@@ -326,9 +328,10 @@ file opens only on the Family tree tab, and a chart file only on the Fantasy and
 
 A preset is one `Pack` in the list `PACKS` in `src/packs.rs`: a mode, a label, the tab whose themes it
 uses, and lists of frames, icons, lines, marks and captions with their labels. Frames and icons are
-named by their ids in `src/art.rs` and `src/imperial.rs`. The page builds the preset's link, lists and
-tiles from it. `cargo test` checks that every id exists. An example tree
-for the preset is optional.
+named by their ids in `src/art.rs` and `src/imperial.rs`. The list of lines and the list of marks name
+every one that `src/lineage.rs` draws. The page builds the preset's link, lists and tiles from the
+`Pack`, and `cargo test` checks that every id exists. Without an example tree in `src/presets.rs`, the
+Examples menu of the preset is empty.
 
 ## Customising a unit
 

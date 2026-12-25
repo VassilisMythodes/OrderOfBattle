@@ -13,9 +13,9 @@ pub struct Pack {
     pub frames: &'static [(&'static str, &'static str)],
     /// (icon id, label for a person).
     pub icons: &'static [(&'static str, &'static str)],
-    /// (id in `lineage::TIES`, label), in the order of the list, `child` the first.
+    /// (id, label) of each of `lineage::TIES`, in the order of the list on the page, `child` the first.
     pub ties: &'static [(&'static str, &'static str)],
-    /// (id in `lineage::RANKS`, label).
+    /// (id, label) of each of `lineage::RANKS`.
     pub ranks: &'static [(&'static str, &'static str)],
     /// (id of an element of the tree's forms, its text or its placeholder): the captions that differ by preset.
     pub words: &'static [(&'static str, &'static str)],

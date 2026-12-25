@@ -1277,7 +1277,7 @@ impl Page {
         let get = |k: &str| data.get(k).as_string().or_else(|| look.get(k).as_string()).unwrap_or_default();
         let (svg, name, words) = match self.tree {
             // a person's colour is that of their group, which the tree has to say
-            Some(_) => (read_in(&self.units.borrow(), &self.settings(), |list| lineage::card(list, self.at.get())), lineage::called(&get), lineage::describe(&get)),
+            Some(_) => (read_in(&self.units.borrow(), &self.settings(), |list| lineage::card(list, self.at.get())), lineage::called(&get), lineage::called(&get)),
             None => (symbol::render(&get), called(&get), symbol::describe(&get)),
         };
         let preview = self.doc.get_element_by_id("preview").unwrap();
