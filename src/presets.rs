@@ -21,8 +21,11 @@ pub const PRESETS: &[(&str, &str, &str, &str)] = &[
     ("40k", "Other", "Death Guard Vectorium", include_str!("../presets/death-guard-vectorium.json")),
     ("40k", "Other", "Rogue Trader Expedition", include_str!("../presets/rogue-trader-expedition.json")),
     ("40k", "Other", "Hostile Ork Waaagh!", include_str!("../presets/hostile-ork-waaagh.json")),
+    ("tree", "", "Dwarf Clan Copperlamp", include_str!("../presets/dwarf-clan-copperlamp.json")),
     ("tree", "", "Dwarf Clan Quernstone", include_str!("../presets/dwarf-clan-quernstone.json")),
+    ("tree", "", "Noble House of Tessenau", include_str!("../presets/noble-house-of-tessenau.json")),
     ("tree-40k", "", "Rogue Trader Dynasty", include_str!("../presets/rogue-trader-dynasty.json")),
+    ("tree-40k", "", "Imperial Guard Command", include_str!("../presets/imperial-guard-command.json")),
     ("tree-free", "", "Harbour Rescue Service", include_str!("../presets/harbour-rescue-service.json")),
 ];
 
@@ -342,7 +345,7 @@ mod tests {
             open(mode, name, text, |list| {
                 let set = |i: usize, key: &str| !list[i].1(key).is_empty();
                 let up = |i| symbol::over(list, i);
-                assert!((10..=16).contains(&list.len()) && looks.insert(list[0].1("style")) && set(0, "title") && set(0, "footer"), "{name}");
+                assert!(looks.insert(list[0].1("style")) && set(0, "title") && set(0, "footer"), "{name}");
                 assert_eq!((0..list.len()).map(|i| list[i].1("name")).collect::<HashSet<_>>().len(), list.len(), "{name}: a person without a name, or two with one");
                 let mut colours = HashMap::new();
                 for i in 0..list.len() {

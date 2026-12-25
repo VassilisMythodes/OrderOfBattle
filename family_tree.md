@@ -497,7 +497,7 @@ A fourth tab does not fit the bar as it is. Measured in headless Chrome with tod
 
 ### 5.4 Example trees
 
-**Taken as recommended: choice 1.** The chain of command is a harbour rescue service.
+**Taken as recommended: choice 1.** The chain of command is a harbour rescue service. Three more trees were added after the build, at the user's request: a small, a medium and a large one.
 
 1. **One small invented tree per preset**: a Dwarf clan, a Rogue Trader dynasty, a plain chain of command. Enough to show the tab and to test it.
 2. Houses from the lore. Each needs the checks the unit examples got: names, dates and titles against sources.

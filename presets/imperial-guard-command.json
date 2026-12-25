@@ -1,0 +1,74 @@
+{
+  "mode": "tree-40k",
+  "look": { "style": "munitorum", "title": "Vostroyan 417th, Chain of Command", "footer": "The first son serves", "keynames": "child=Under command,sworn=Attached,adopted=In support,successor=Successor,heir=Second-in-command,regent=Acting commander" },
+  "unit": {
+    "name": "Evander Maskell", "role": "General, commanding XIV Corps", "dates": "Since 979.M41", "group": "XIV Corps",
+    "folk": "guard", "icon": "aquila",
+    "subordinates": [
+      { "name": "Rodion Tverdin", "role": "Colonel", "dates": "Since 984.M41", "group": "Regimental Headquarters",
+        "notes": "Landed on Tolmeda in 987.M41 with six companies. Four are left.", "folk": "guard", "icon": "command", "emblem": "M-35,0 L-27,-24 L-19,0 L-27,24 Z M-17,0 L-9,-24 L-1,0 L-9,24 Z M1,0 L9,-24 L17,0 L9,24 Z M19,0 L27,-24 L35,0 L27,24 Z",
+        "subordinates": [
+          { "name": "Pavel Merkulin", "role": "Captain, Adjutant", "dates": "Since 988.M41", "group": "Regimental Headquarters",
+            "folk": "guard", "icon": "command", "emblem": "M-17,0 L-9,-24 L-1,0 L-9,24 Z M1,0 L9,-24 L17,0 L9,24 Z" },
+          { "name": "Osip Gorshen", "role": "Captain, Quartermaster", "dates": "Since 981.M41", "group": "Regimental Headquarters",
+            "notes": "The winter coats arrived in 990.M41. Tolmeda has no winter.", "folk": "guard", "icon": "command", "emblem": "M-17,0 L-9,-24 L-1,0 L-9,24 Z M1,0 L9,-24 L17,0 L9,24 Z" },
+          { "name": "Anatol Zhelnov", "role": "Major, 1st Battalion", "dates": "Since 986.M41", "group": "1st Battalion",
+            "folk": "guard", "icon": "command", "rank": "heir", "emblem": "M-26,0 L-18,-24 L-10,0 L-18,24 Z M-8,0 L0,-24 L8,0 L0,24 Z M10,0 L18,-24 L26,0 L18,24 Z",
+            "subordinates": [
+              { "name": "Yegor Karpukhin", "role": "Captain, 1st Company", "dates": "Since 985.M41", "group": "1st Battalion",
+                "folk": "guard", "icon": "command", "emblem": "M-17,0 L-9,-24 L-1,0 L-9,24 Z M1,0 L9,-24 L17,0 L9,24 Z",
+                "subordinates": [
+                  { "name": "Luka Brodnik", "role": "Lieutenant, 1st Platoon", "dates": "Since 987.M41", "group": "1st Battalion",
+                    "folk": "guard", "icon": "command", "emblem": "M-8,0 L0,-24 L8,0 L0,24 Z" },
+                  { "name": "Taras Obrastov", "role": "Lieutenant, 2nd Platoon", "dates": "Since 990.M41", "group": "1st Battalion",
+                    "folk": "guard", "icon": "command", "emblem": "M-8,0 L0,-24 L8,0 L0,24 Z" }
+                ] },
+              { "name": "Miron Stavrin", "role": "Captain, 2nd Company", "dates": "983.M41 to 989.M41", "group": "1st Battalion", "status": "deceased",
+                "notes": "Killed holding the Ustrel bridge until the 1st Company was across", "folk": "guard", "icon": "command", "emblem": "M-17,0 L-9,-24 L-1,0 L-9,24 Z M1,0 L9,-24 L17,0 L9,24 Z",
+                "subordinates": [
+                  { "name": "Vadim Lazhev", "role": "Captain, 2nd Company", "dates": "Since 989.M41", "group": "1st Battalion",
+                    "tie": "successor", "folk": "guard", "icon": "command", "emblem": "M-17,0 L-9,-24 L-1,0 L-9,24 Z M1,0 L9,-24 L17,0 L9,24 Z",
+                    "subordinates": [
+                      { "name": "Semyon Yudkin", "role": "Lieutenant, 1st Platoon", "dates": "Since 986.M41", "group": "1st Battalion",
+                        "folk": "guard", "icon": "command", "emblem": "M-8,0 L0,-24 L8,0 L0,24 Z" },
+                      { "name": "Fadei Polzin", "role": "Lieutenant, 2nd Platoon", "dates": "Since 989.M41", "group": "1st Battalion",
+                        "folk": "guard", "icon": "command", "emblem": "M-8,0 L0,-24 L8,0 L0,24 Z" }
+                    ] }
+                ] }
+            ] },
+          { "name": "Gleb Voronets", "role": "Major, 2nd Battalion", "dates": "982.M41 to 991.M41", "group": "2nd Battalion", "status": "deceased",
+            "notes": "Killed by Ork artillery at breakfast", "folk": "guard", "icon": "command", "emblem": "M-26,0 L-18,-24 L-10,0 L-18,24 Z M-8,0 L0,-24 L8,0 L0,24 Z M10,0 L18,-24 L26,0 L18,24 Z",
+            "subordinates": [
+              { "name": "Timur Ryabkin", "role": "Captain, 4th Company\nCommands 2nd Battalion", "dates": "Acting since 991.M41", "group": "2nd Battalion",
+                "notes": "Corps has been asked for a new Major and has not replied", "tie": "successor", "folk": "guard", "icon": "command", "rank": "regent", "emblem": "M-17,0 L-9,-24 L-1,0 L-9,24 Z M1,0 L9,-24 L17,0 L9,24 Z",
+                "subordinates": [
+                  { "name": "Kirill Dubrasov", "role": "Lieutenant, 1st Platoon\nCommands 4th Company", "dates": "Acting since 991.M41", "group": "2nd Battalion",
+                    "notes": "Leads the 3rd Platoon as well, which has no officer left", "folk": "guard", "icon": "command", "rank": "regent", "emblem": "M-8,0 L0,-24 L8,0 L0,24 Z",
+                    "subordinates": [
+                      { "name": "Nestor Telyagin", "role": "Lieutenant, 2nd Platoon", "dates": "Since 990.M41", "group": "2nd Battalion",
+                        "folk": "guard", "icon": "command", "emblem": "M-8,0 L0,-24 L8,0 L0,24 Z" }
+                    ] },
+                  { "name": "Arseny Kolvin", "role": "Captain, 5th Company", "dates": "Since 986.M41", "group": "2nd Battalion",
+                    "folk": "guard", "icon": "command", "emblem": "M-17,0 L-9,-24 L-1,0 L-9,24 Z M1,0 L9,-24 L17,0 L9,24 Z",
+                    "subordinates": [
+                      { "name": "Stepan Ozerny", "role": "Lieutenant, 1st Platoon", "dates": "Since 988.M41", "group": "2nd Battalion",
+                        "folk": "guard", "icon": "command", "emblem": "M-8,0 L0,-24 L8,0 L0,24 Z" },
+                      { "name": "Ilarion Mishkov", "role": "Lieutenant, 2nd Platoon", "dates": "Since 991.M41", "group": "2nd Battalion",
+                        "folk": "guard", "icon": "command", "emblem": "M-8,0 L0,-24 L8,0 L0,24 Z" }
+                    ] }
+                ] }
+            ] },
+          { "name": "Livia Harcastle", "role": "Commissar\nOfficio Prefectus", "dates": "Since 989.M41",
+            "tie": "sworn", "folk": "guard", "icon": "commissar" },
+          { "name": "Gideon Marl", "role": "Preacher\nAdeptus Ministorum", "dates": "Since 986.M41",
+            "notes": "Blesses the Chimeras before every advance. The Enginseer has complained in writing.", "tie": "sworn", "folk": "ministorum", "icon": "priest" },
+          { "name": "Ysmene Quorl", "role": "Primaris Psyker\nAstra Telepathica", "dates": "Since 990.M41",
+            "notes": "Quartered next to the Commissar on the Colonel's order", "tie": "sworn", "folk": "telepathica", "icon": "psyker" },
+          { "name": "Honor Tremayle", "role": "Lieutenant, Imperial Navy\nLiaison officer", "dates": "Since 987.M41",
+            "notes": "Has called for air support 31 times and received it nine times", "tie": "sworn", "folk": "navy", "icon": "w40-officer-of-the-fleet" },
+          { "name": "Dravo Kest-11", "role": "Enginseer\nAdeptus Mechanicus", "dates": "Since 987.M41",
+            "tie": "adopted", "folk": "mechanicus", "icon": "w40-tech-priest-dominus" }
+        ] }
+    ]
+  }
+}

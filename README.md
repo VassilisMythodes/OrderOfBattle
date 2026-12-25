@@ -410,7 +410,8 @@ The Customise section of the form changes the selected unit only.
 The examples at the top of the page each replace the current chart with a finished one. The
 download icon beside an example saves it as a chart file. Each mode has a small, a medium and a
 large chart. The larger the chart, the more labels and notes its units have. Each mode also has six
-more charts under the heading Other. Each preset of the Family tree tab has one small tree.
+more charts under the heading Other. The Family tree tab has six trees: four small ones, a medium one
+and a large one.
 
 | Example | Mode | Size | Theme |
 | --- | --- | --- | --- |
@@ -432,8 +433,11 @@ more charts under the heading Other. Each preset of the Family tree tab has one 
 | Death Guard Vectorium | Warhammer 40,000, Other | Small | Krieg trench map |
 | Rogue Trader Expedition | Warhammer 40,000, Other | Medium | Green dataslate |
 | Hostile Ork Waaagh! | Warhammer 40,000, Other | Medium | Chinagraph overlay |
+| Dwarf Clan Copperlamp | Family tree, Warhammer Fantasy | Small | Runestone |
 | Dwarf Clan Quernstone | Family tree, Warhammer Fantasy | Small | Grudge ledger |
+| Noble House of Tessenau | Family tree, Warhammer Fantasy | Large | Illuminated manuscript, blackletter |
 | Rogue Trader Dynasty | Family tree, Warhammer 40,000 | Small | Mechanicus noosphere |
+| Imperial Guard Command | Family tree, Warhammer 40,000 | Medium | Munitorum parchment |
 | Harbour Rescue Service | Family tree, Free-form | Small | Plain |
 
 - The small charts have six or seven symbols, and the five under Other 15 to 23. Each unit shows its
@@ -478,14 +482,22 @@ more charts under the heading Other. Each preset of the Family tree tab has one 
 - The Cadian regiment has a headquarters with its staff, battalions under Majors, companies under
   Captains, and a repair company directly under the regiment. Only the headquarters unit has the staff
   line, with the echelon of the formation it commands.
-- The three family trees have 12 persons each. All of the persons, houses and places in them are
-  invented.
+- The small family trees have 8 to 12 persons, the medium one 24 and the large one 45. All of the
+  persons, clans, houses and regiments in them are invented.
+- Clan Copperlamp is the simplest: three generations and two marriages, with a name, an office and dates
+  for each person and no notes.
 - Clan Quernstone has members of four clans, each in one of the theme's colours, with an adopted child,
   a Slayer, and a Runesmith who took over the forge of the clan's Runelord.
 - In the Rogue Trader dynasty, the first holder of the warrant has children by a spouse and by a
   consort. The present holder is lost in the warp, so a brother is regent for the heir. The house has a
   custom colour and a crest.
-- The Harbour Rescue Service is a chain of command. Names in the key names its lines Reports to,
+- Imperial Guard Command is the chain of command of a Vostroyan regiment, from the General above it down
+  to the Lieutenants. Custom icons show the rank of each officer. Two posts are held by acting
+  commanders, and lines to a successor show who replaced a dead officer. Names in the key names the other
+  lines Under command, Attached and In support.
+- The Noble House of Tessenau has six generations and ten families, each in one colour. Its second baron
+  had two wives and a mistress. The younger line disputes the title, and the notes say on what ground.
+- The Harbour Rescue Service is a civilian chain of command. Names in the key names its lines Reports to,
   Seconded to and Advises.
 - Between them the examples use most of the form's fields, so their files show the names and values
   of those fields.
@@ -499,7 +511,7 @@ opens every one and fails if an example has:
   colour with too little contrast;
 - a chart too wide to fit a window about 1220 pixels wide without scrolling.
 
-It also fails if the three trees together leave out a line, a mark or a status.
+It also fails if the trees together leave out a line, a mark or a status.
 
 ## Run it
 
