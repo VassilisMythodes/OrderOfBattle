@@ -414,12 +414,16 @@ pub fn describe(get: &dyn Fn(&str) -> String) -> String {
     // an echelon is called as the chart's setting calls it
     let size = get("size");
     let echelon = kit.sizes.iter().find(|s| s.0 == size).map(|s| sizename(get, s.0).unwrap_or_else(|| s.1.to_string()));
-    // an inscription is drawn in place of the icon, its own device too, and an echelon written out in place of
-    // its marks, so each takes that place here too: a device by its name, or by none, since it is no icon
-    let icon = if emblem(get) { written("emblemname") } else { kind(get).map(str::to_string) };
-    let parts = [folk, written("inscription").or(icon), written("sizetext").or(echelon), written("name")];
+    // an echelon written out is drawn in place of its marks, and takes that place here too
+    let parts = [folk, icon_words(get), written("sizetext").or(echelon), written("name")];
     let parts: Vec<String> = parts.into_iter().flatten().collect();
     if parts.is_empty() { "Unit symbol".into() } else { parts.join(", ") }
+}
+
+/// What a unit shows in its frame, in words. An inscription is drawn in place of the icon, its own device too, so each takes
+/// that place here too: a device by its name, or by none, since it is no icon.
+fn icon_words(get: &dyn Fn(&str) -> String) -> Option<String> {
+    named(get, "inscription").or(if emblem(get) { named(get, "emblemname") } else { kind(get).map(str::to_string) })
 }
 
 /// What a unit writes in field `key`, trimmed and capped as a label is, if it writes anything: a name it
@@ -451,6 +455,11 @@ fn sizename(get: &dyn Fn(&str) -> String, id: &str) -> Option<String> {
     let names = get("sizenames");
     let pair = names.split(',').filter_map(|p| p.split_once('=')).find(|p| bare(p.0) == id && !p.1.trim().is_empty())?;
     Some(pair.1.trim().chars().take(MAX_TEXT).collect())
+}
+
+/// An echelon's label without the marks it starts with: "II Battalion" is "Battalion".
+fn echelon(label: &str) -> &str {
+    label.split_once(' ').filter(|w| !w.0.chars().any(char::is_lowercase)).map_or(label, |w| w.1)
 }
 
 /// The characters a label is drawn with: in capitals if `caps`, the curly quotes and long dashes that
@@ -859,7 +868,16 @@ fn colours<'a>(look: &Style, rank: usize, fill: &str, colour: &'a str) -> (&'a s
 
 /// How many identical units a symbol stands for, as its unit's `stack` field says: so many frames are drawn for it.
 fn copies(get: &dyn Fn(&str) -> String) -> u64 {
-    get("stack").parse().unwrap_or(1).clamp(1, 4)
+    get("stack").parse().ok().filter(|n| (1..=4).contains(n)).unwrap_or(1)
+}
+
+/// How many units there are of each in all: as many as it is stacked, in each of those that the unit above it is stacked.
+fn many(units: &[Unit]) -> Vec<u64> {
+    let mut many: Vec<u64> = vec![];
+    for (i, unit) in units.iter().enumerate() {
+        many.push(copies(unit.1).saturating_mul(over(units, i).map_or(1, |p| many[p])));
+    }
+    many
 }
 
 /// A unit's fields with its figures, which it states for one unit, those of `n`: for three, 100 is 300, "3 Leman Russ, axes"
@@ -1377,12 +1395,12 @@ pub fn dress(svg: &str, get: &dyn Fn(&str) -> String) -> String {
     format!("{}<path d=\"M{x0},{y0} L{x1},{y0} L{x1},{y1} L{x0},{y1} Z\" fill=\"{}\"/>{}", &svg[..at], paper(get), &svg[at..])
 }
 
-/// The administrative and the deployment chart of the look `get`, pictures of `chart` both, side by side in one picture
-/// to be saved, each under its name.
-pub fn pair(charts: [&str; 2], get: &dyn Fn(&str) -> String) -> String {
+/// Two charts, pictures of `chart` or of `dress`, side by side in one picture to be saved, each under its name, lettered in
+/// the look `get`.
+pub fn pair(charts: [&str; 2], names: [&str; 2], get: &dyn Fn(&str) -> String) -> String {
     let (boxes, k, mut left) = (charts.map(viewbox), scale(get), 0.0);
     let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: style(get).ink, hand: hand(get, true), dry: false };
-    for ((svg, name), [x, y, w, _]) in charts.iter().zip(["Administrative chart", VIEWS[0].1]).zip(boxes) {
+    for ((svg, name), [x, y, w, _]) in charts.iter().zip(names).zip(boxes) {
         // a chart narrower than its name has the room of that
         let room = w.max(set(name, c.hand).1 * 6.0 + 40.0);
         c.text(name, left + room / 2.0, 40.0, 36.0, 0.0);
@@ -1395,6 +1413,37 @@ pub fn pair(charts: [&str; 2], get: &dyn Fn(&str) -> String) -> String {
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{title}</title>{}</svg>",
         round(w), round(h), (w * k).round(), (h * k).round(), c.out
     )
+}
+
+/// Two charts compared, in one picture to be saved: the rows of `compare` under the `names` of the forces, what is compared
+/// down the middle and each force on the side of its chart, and under them the charts, pictures of `dress` both. These may be
+/// of different looks, so the sheet they lie on is plain.
+pub fn facing(charts: [&str; 2], names: [&str; 2], rows: &[(&str, [String; 2])]) -> String {
+    let plain = |k: &str| if k == "lettering" { LETTERINGS[0].0.to_string() } else { String::new() };
+    let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: style(&plain).ink, hand: hand(&plain, false), dry: false };
+    // a line has no more letters than `text` draws
+    let lines = |t: &str| wrap(t, &|line| line.chars().count() as f64, MAX_TEXT as f64);
+    let half = rows.iter().map(|r| set(r.0, c.hand).1 * 28.0 / 12.0).fold(0.0, f64::max) + 60.0;
+    let mut y = 0.0;
+    for (what, cells, cap) in std::iter::once(("", names, 40.0)).chain(rows.iter().map(|r| (r.0, r.1.each_ref().map(String::as_str), 28.0))) {
+        let cells = cells.map(lines);
+        c.text(what, 0.0, y, cap, 0.0);
+        for (side, cell) in [-1.0, 1.0].into_iter().zip(&cells) {
+            for (k, line) in cell.iter().enumerate() {
+                c.text(line, side * half, y + k as f64 * cap * 1.5, cap, side);
+            }
+        }
+        y += cells.iter().map(Vec::len).fold(1, usize::max) as f64 * cap * 1.5 + 20.0;
+    }
+    let below = pair(charts, names, &plain);
+    let ([_, _, w, h], [x0, y0, x1, _]) = (viewbox(&below), c.bb);
+    let (left, right) = (x0.min(-w / 2.0) - 40.0, x1.max(w / 2.0) + 40.0);
+    let (top, bottom) = (y0 - 40.0, y + h + 40.0);
+    let svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" stroke-linejoin=\"miter\" stroke-miterlimit=\"4\"><title>{} and {}: comparison of forces</title>{}<g transform=\"translate({},{})\">{}</g></svg>",
+        round(left), round(top), round(right - left), round(bottom - top), (right - left).round(), (bottom - top).round(), esc(names[0]), esc(names[1]), c.out, round(-w / 2.0), round(y), content(&below)
+    );
+    dress(&svg, &plain)
 }
 
 /// Joining lines `d` in `colour`, drawn after `pattern`. A double rule is the line drawn wide and cut
@@ -1811,11 +1860,7 @@ fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
     };
     let gets: Vec<_> = view.iter().enumerate().map(attach).collect();
     let list: Vec<Unit> = gets.iter().map(|(depth, get)| (*depth, get as _)).collect();
-    // how many units there are of each in all: as many as it is stacked, in each of those that the unit above it is stacked
-    let mut many: Vec<u64> = vec![];
-    for (i, unit) in units.iter().enumerate() {
-        many.push(copies(unit.1).saturating_mul(over(units, i).map_or(1, |p| many[p])));
-    }
+    let many = many(units);
     let (one, mut held, mut told) = (tallies(units), vec![Tally::default(); view.len()], vec![vec![]; view.len()]);
     for n in (0..view.len()).rev() {
         let i = view[n].1;
@@ -2150,6 +2195,101 @@ pub fn checks(units: &[Unit]) -> Vec<(String, Option<usize>)> {
     out
 }
 
+/// What the force of a chart is called: as the chart is titled, else as its top unit is, with how many more top units it has.
+pub fn force(units: &[Unit]) -> String {
+    deploy(units, |units, _| {
+        let more = units.iter().filter(|u| u.0 == 0 && frame_of(u.1).1 == frame_of(units[0].1).1).count() - 1;
+        named(units[0].1, "title").unwrap_or_else(|| who(units[0].1) + &if more > 0 { format!(" and {more} more") } else { String::new() })
+    })
+}
+
+/// What `compare` calls the echelon of a unit that has none.
+const NO_ECHELON: &str = "Echelon unspecified";
+
+/// Whether two echelons are the same one, as the "Regiment" of the one mode is the "Regiment / Chapter" of the other.
+fn alike(a: &str, b: &str) -> bool {
+    a.split(" / ").next() == b.split(" / ").next()
+}
+
+/// A label without what it says in brackets or after a comma: "Infantry (line, rifle, shock troops)" is infantry.
+fn brief(label: &str) -> &str {
+    label.split([',', '(']).next().map(str::trim_end).filter(|t| !t.is_empty()).unwrap_or(label)
+}
+
+/// The personnel of a chart's force, and its rows of `compare`, one for each of the `echelons` among them. The force is what
+/// the chart's strength counts, its top units and all under their command, in the chart's view: no unit that is in support,
+/// detached or of another affiliation than the first top unit is part of it.
+fn muster(units: &[Unit], echelons: &[&'static str]) -> (u64, Vec<(&'static str, String)>) {
+    // who commands it, what it comes to, how many there are of each unit, none of one that is no part of it, and which have
+    // units of it under them
+    let (commanders, sum, many, leads) = deploy(units, |list, places| {
+        let (tallies, mut many, mut leads) = (tallies(list), many(units), vec![false; units.len()]);
+        let (mut commanders, mut sum) = (vec![], Tally::default());
+        for (n, &i) in places.iter().enumerate() {
+            let own = frame_of(list[n].1).1 == frame_of(list[0].1).1;
+            match over(list, n) {
+                None if own => {
+                    commanders.extend(named(list[n].1, "commander"));
+                    sum = sum.and(&tallies[n]);
+                }
+                Some(p) if own && many[places[p]] > 0 && !matches!(relation(list, n), 2 | 3) => leads[places[p]] |= !embedded(list, n),
+                _ => many[i] = 0,
+            }
+        }
+        (commanders, sum, many, leads)
+    });
+    let part = || (0..units.len()).filter(|&i| many[i] > 0);
+    let count = |which: &dyn Fn(usize) -> bool| thousands(part().filter(|&i| which(i)).fold(0, |n, i| n.saturating_add(many[i])));
+    let person = |i: usize| embedded(units, i);
+    // a headquarters has the echelon of the formation that it commands, and is not one more of those
+    let size = |i: usize| match kit(&units[i].1("mode")).sizes.iter().find(|s| s.0 == units[i].1("size")) {
+        _ if units[i].1("command") == "1" => brief(MARKS[0]),
+        found => found.map_or(NO_ECHELON, |s| echelon(s.1)),
+    };
+
+    let mut rows = vec![("Commander", commanders.join(", ")), ("Strength", strength(&sum.pers())), ("Units", count(&|i| !person(i)))];
+    rows.extend(echelons.iter().map(|words| (*words, count(&|i| !person(i) && alike(size(i), words)))));
+    rows.push(("Embedded individuals", count(&person)));
+    rows.extend(STATUSES[1..].iter().map(|s| (brief(s.1), count(&|i| !person(i) && units[i].1("status") == s.0))));
+    rows.push((brief(MARKS[2]), count(&|i| !person(i) && units[i].1("feint") == "1")));
+    // the types of the units that have none under them: the others are made up of these
+    let mut types = vec![];
+    for i in part().filter(|&i| !person(i) && !leads[i]) {
+        let kind = icon_words(units[i].1);
+        let kind = kind.as_deref().map_or("Type unspecified", brief);
+        add(&mut types, &[(kind.into(), format!("\u{d7} {kind}"), many[i])]);
+    }
+    rows.extend([("Units without subordinates", listed(&types, MAX_KINDS)), ("Equipment", listed(&sum.kit, MAX_KINDS))]);
+    (sum.pers, rows)
+}
+
+/// Two forces, each the units of a chart, compared: a row for each thing that either has, what it is and what each has of it.
+pub fn compare(forces: [&[Unit]; 2]) -> Vec<(&'static str, [String; 2])> {
+    // the echelons by the words for them, whatever a chart calls them: largest first, as each force's mode has them
+    let mut echelons: Vec<&str> = vec![];
+    for units in forces {
+        let mut at = 0;
+        for words in kit(&units[0].1("mode")).sizes.iter().rev().map(|s| echelon(s.1)) {
+            at = 1 + echelons.iter().position(|e| alike(e, words)).unwrap_or_else(|| {
+                echelons.insert(at, words);
+                at
+            });
+        }
+    }
+    echelons.extend([brief(MARKS[0]), NO_ECHELON]);
+    let [(a, left), (b, right)] = forces.map(|units| muster(units, &echelons));
+    let mut rows: Vec<(&str, [String; 2])> = left.into_iter().zip(right).map(|(l, r)| (l.0, [l.1, r.1])).collect();
+    if a.min(b) > 0 {
+        // to one decimal, after the strengths
+        rows.insert(2, ("Force ratio", [a, b].map(|n| ((n as f64 / a.min(b) as f64 * 10.0).round() / 10.0).to_string())));
+    }
+    rows.retain(|r| r.1.iter().any(|cell| !cell.is_empty() && cell != "0"));
+    for cell in rows.iter_mut().flat_map(|r| &mut r.1).filter(|cell| cell.is_empty()) {
+        *cell = "\u{2013}".into();
+    }
+    rows
+}
+
 /// The colours a unit was given that stand too close to what lies behind them to be read, about 3 to 1 in
 /// contrast or less, each as (what, on what, the contrast): what is drawn inside its frame on its field and on
 /// the second colour of its livery, its field on that second colour where the two are of one hue, and in an
@@ -2349,7 +2489,7 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
     // its marks as the first unit that draws them draws them, and each way a unit writes it out instead
     for s in kit.sizes.iter().rev() {
         // or as the chart's setting calls it
-        let words = sizename(top, s.0).unwrap_or_else(|| s.1.split_once(' ').filter(|w| !w.0.chars().any(char::is_lowercase)).map_or(s.1, |w| w.1).to_string());
+        let words = sizename(top, s.0).unwrap_or_else(|| echelon(s.1).to_string());
         for (i, u) in units.iter().enumerate().filter(|u| u.1 .1("size") == s.0) {
             let written = u.1("sizetext").trim().to_string();
             put(("size", &written), sample(i, &[("size", s.0), ("sizetext", &written)]), &words);
@@ -2376,7 +2516,7 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
         }
     }
     for (n, (key, value)) in [("command", "1"), ("warband", "1"), ("feint", "1"), ("stack", "2")].into_iter().enumerate() {
-        let shows = |u: &Unit| if key == "stack" { u.1(key).parse::<usize>().is_ok_and(|s| s > 1) } else { u.1(key) == "1" };
+        let shows = |u: &Unit| if key == "stack" { copies(u.1) > 1 } else { u.1(key) == "1" };
         if let Some(i) = units.iter().position(shows) {
             put(("", ""), sample(i, &[(key, value)]), MARKS[n]);
         }
@@ -5327,6 +5467,92 @@ mod tests {
         assert_eq!((form(2, &told).0.as_str(), form(4, &told).0.as_str()), ("Strength of one unit. 3 units: 300 PERS.", ""));
     }
 
+    /// Two forces are compared by what the strength of each chart counts: every unit as often as it is there, and none that is in
+    /// support, detached or of another affiliation, nor what is under one. What neither force has anything of is left out.
+    #[test]
+    fn forces_are_compared() {
+        let ours = |mortars: &str| [
+            (0, "size=regiment&name=1st&commander=Varn&hqcount=20".to_string()),
+            (1, "size=battalion&stack=2&icon=infantry".into()),
+            (2, "size=company&stack=3&icon=infantry&count=100&wargear=2 Chimeras&status=bloodied".into()),
+            (3, "relation=embedded&name=Hero&size=company&status=destroyed".into()),
+            (1, "size=battalion&relation=support&count=900".into()),
+            (2, format!("size=company&icon=mortar&count=50{mortars}")),
+            (1, "size=company&standing=hostile&count=70".into()),
+            (0, "size=company&name=2nd&commander=Thale&icon=armour&count=30&wargear=9 Leman Russ".into()),
+            (1, "size=squad&relation=support&icon=infantry&count=8".into()),
+            (0, "size=regiment&command=1&feint=1&icon=armour&inscription=RHQ, rear&count=5".into()),
+        ];
+        let theirs = [(0, "title=Waaagh!&name=Orks&count=200?"), (0, "size=company&standing=hostile&commander=Skarmog&count=40")];
+        let rows = |view: &str, mortars: &str| list(&format!("mode=40k&view={view}"), &ours(mortars), |a| list("mode=40k", &theirs, |b| (force(a), force(b), compare([a, b]))));
+        let (a, b, told) = rows("", "");
+        assert_eq!((a.as_str(), b.as_str()), ("1st and 2 more", "Waaagh!"));
+        let told: Vec<_> = told.iter().map(|(what, [a, b])| (*what, a.as_str(), b.as_str())).collect();
+        assert_eq!(told, [
+            ("Commander", "Varn, Thale", "\u{2013}"),
+            ("Strength", "655 PERS", "200? PERS"),
+            ("Force ratio", "3.3", "1"),
+            ("Units", "11", "1"),
+            ("Regiment / Chapter", "1", "0"),
+            ("Battalion", "2", "0"),
+            ("Company / battery", "7", "0"),
+            ("Headquarters", "1", "0"),
+            ("Echelon unspecified", "0", "1"),
+            ("Embedded individuals", "6", "0"),
+            ("Understrength", "6", "0"),
+            ("Feint or dummy", "1", "0"),
+            ("Units without subordinates", "6 \u{d7} Infantry, 1 \u{d7} Armour, 1 \u{d7} RHQ", "1 \u{d7} Type unspecified"),
+            ("Equipment", "12 Chimeras, 9 Leman Russ", "\u{2013}"),
+        ]);
+        // a battery of the battalion in support that is attached to the 2nd is part of the force where the chart shows it there
+        assert_eq!((rows("", "&attachedto=2nd").2[1].1[0].as_str(), rows("deployment", "&attachedto=2nd").2[1].1[0].as_str()), ("655 PERS", "705 PERS"));
+        assert_eq!(rows("deployment", "&attachedto=2nd").2[3], ("Units", ["12".to_string(), "1".into()]));
+        // an echelon that both modes have is one row, among those of each mode in their order
+        let sizes = |mode: &str, sizes: &[&str], other: &[Unit]| list(mode, &sizes.iter().map(|s| (0, format!("size={s}"))).collect::<Vec<_>>(), |a| compare([a, other]));
+        let mixed = list("mode=40k", &["team", "battalion", "army", "regiment"].map(|s| (0, format!("size={s}"))), |b| sizes("", &["band", "regiment", "regiment", "host"], b));
+        let mixed: Vec<_> = mixed.iter().skip(1).map(|(what, [a, b])| (*what, a.as_str(), b.as_str())).collect();
+        assert_eq!(mixed[..6], [("Great host", "1", "0"), ("Army / Throng", "0", "1"), ("Regiment", "2", "1"), ("Battalion", "0", "1"), ("Fire team / crew", "0", "1"), ("Band", "1", "0")]);
+        // a force is called after the top unit that its chart draws first, under the commanders of those that it draws at the
+        // top, and has no top unit of another affiliation
+        let led = |view: &str, tree: &[(usize, &str)]| list(&format!("mode=40k&view={view}"), tree, |a| [force(a), compare([a, a])[0].1[0].clone()]);
+        let tops = [(0, "name=1st&commander=Varn&attachedto=2nd"), (0, "name=2nd&commander=Thale"), (0, "name=Camp&commander=Skarmog&standing=hostile")];
+        assert_eq!([led("", &tops), led("deployment", &tops)], [["1st and 1 more", "Varn, Thale"], ["2nd", "Thale"]]);
+    }
+
+    /// A comparison in one picture, to be saved: no line of its table is over another, and both charts are whole under it, all on
+    /// the sheet.
+    #[test]
+    fn a_comparison_is_saved_in_one_picture() {
+        let of = |mode: &str, tree: &[(usize, &str)]| list(&format!("mode={mode}"), tree, |units| arrange(units, |list, _| dress(&chart(list).0, list[0].1)));
+        let charts = [of("40k", &[(0, "name=A&labels=1"), (1, "name=B&labels=1"), (1, "name=C&labels=1")]), of("", &[(0, "name=D&labels=1")])];
+        let rows = [("Commander", ["Varn".to_string(), "\u{2013}".into()]), ("Platoon / squadron of vehicles", ["1".into(), "4".into()]), ("Equipment", ["28 Chimeras, ".repeat(9), "W".repeat(MAX_TEXT)])];
+        let svg = facing(charts.each_ref().map(String::as_str), ["Taros <1st>", &"Waaagh! ".repeat(12)], &rows);
+        assert!(svg.contains("<title>Taros &lt;1st&gt; and Waaagh!") && svg.matches("<svg ").count() == 1);
+        let (first, rest) = svg.split_once(content(&charts[0])).unwrap();
+        let ((table, _), (second, _)) = (first.split_once("<g ").unwrap(), rest.split_once(content(&charts[1])).unwrap());
+        // the sheet, and every line of the table
+        let mut lines = paths(table).into_iter().map(|p| p.1.iter().flat_map(|s| s.0.clone()).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |e, p| [e[0].min(p.0), e[1].min(p.1), e[2].max(p.0), e[3].max(p.1)]));
+        let (sheet, lines) = (lines.next().unwrap(), lines.collect::<Vec<_>>());
+        let apart = |a: &[f64; 4], b: &[f64; 4], by: f64| a[2] + by < b[0] || b[2] + by < a[0] || a[3] + by < b[1] || b[3] + by < a[1];
+        // where each chart is: moved with its group, and that with the group of both
+        let moved = |part: &str| part.rsplit("translate(").next().unwrap().split(')').next().unwrap().split(',').map(|n| n.parse().unwrap()).collect::<Vec<f64>>();
+        let both = moved(first.rsplit_once("<g ").unwrap().0);
+        let places = [(first, &charts[0]), (second, &charts[1])].map(|(part, chart)| {
+            let (at, [x, y, w, h]) = (moved(part), viewbox(chart));
+            let (x, y) = (both[0] + at[0] + x, both[1] + at[1] + y);
+            [x, y, x + w, y + h]
+        });
+        // the names on one line and two, and rows of three lines, of three, and of a label with three lines and one beside it
+        assert_eq!(lines.len(), 3 + 3 + 3 + 5);
+        assert!(apart(&places[0], &places[1], 100.0));
+        for (i, a) in lines.iter().enumerate() {
+            assert!(lines[..i].iter().all(|b| apart(a, b, 8.0)) && a[3] < places[0][1].min(places[1][1]), "line {i}: {a:?} in {lines:?} over {places:?}");
+        }
+        for a in lines.iter().chain(&places) {
+            assert!(sheet[0] < a[0] && sheet[1] < a[1] && a[2] < sheet[2] && a[3] < sheet[3], "{a:?} on {sheet:?}");
+        }
+    }
+
     /// Both views in one picture, to be saved: each chart whole, under its name, clear of the other.
     #[test]
     fn both_views_are_saved_in_one_picture() {
@@ -5337,7 +5563,7 @@ mod tests {
             let of = |view: &str| list(&format!("mode={mode}&view={view}"), &tree, |units| arrange(units, |list, _| dress(&chart(list).0, list[0].1)));
             let (charts, get) = ([of("both"), of("deployment")], |k: &str| match k { "scale" => "50".into(), "mode" => mode.to_string(), _ => String::new() });
             assert!(charts[0] != charts[1]);
-            let svg = pair([&charts[0], &charts[1]], &get);
+            let svg = pair([&charts[0], &charts[1]], ["Administrative chart", VIEWS[0].1], &get);
             assert!(svg.contains(&format!("<title>Taros &lt;1st&gt;: order of battle and deployment, {} units</title>", 3 + more)) && svg.matches("<svg ").count() == 1);
             let ([a, b], [x, y, w, h]) = ([viewbox(&charts[0]), viewbox(&charts[1])], viewbox(&svg));
             // what comes before each chart: its name, and where it is moved to
@@ -5376,6 +5602,7 @@ mod tests {
     /// device in place of the icon.
     #[test]
     fn key_knows_its_own() {
+        assert!(!keyed("", &[(0, "folk=dwarf&stack=9")]).0.iter().any(|i| i.3 == MARKS[3]), "more units in one than the form offers are one");
         let device = "M0,0 L30,0 L30,20 Z";
         let dressed = "folk=dwarf&icon=lord&size=army&fill=custom&colour=#2a3f7e&colourname=Clan Ironhand&livery=perpale&colour2=#c0392b&rim=double&hatch=crossed&charge=custom&chargecolour=#f4ecd8";
         let anvil = format!("folk=dwarf&icon=foot&size=regiment&sizetext=CLAN&pips=3&pip=rune&emblem={device}&emblemname=The Anvil");

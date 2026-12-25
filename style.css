@@ -193,6 +193,16 @@ fieldset > .grid { grid-template-columns: repeat(auto-fit, minmax(var(--col), 1f
 .tree [data-drop=top] { box-shadow: 0 calc(-2 * var(--ring)) var(--pick); }
 .tree [data-drop=bottom] { box-shadow: 0 calc(2 * var(--ring)) var(--pick); }
 .tree label:has(:focus-visible) { outline: var(--ring) solid var(--ring-1); box-shadow: 0 0 0 calc(var(--ring) * 2) var(--ring-2); }
+/* two forces compared: what is compared down the middle, and each force on the side of its chart */
+#forces { --middle: 22%; margin-top: var(--s-4); margin-bottom: var(--s-4); table-layout: fixed; border-collapse: collapse; line-height: var(--lh-tight); font-variant-numeric: tabular-nums; }
+#forces caption { margin-bottom: var(--s-3); font-size: var(--t-4); font-weight: var(--w-2); }
+#forces :is(td, th) { padding: var(--s-1) var(--s-3); vertical-align: top; text-align: left; overflow-wrap: break-word; }
+#forces :is(td, th):first-child { text-align: right; }
+#forces :is(td:nth-child(2), tbody th, [colspan]) { width: var(--middle); color: var(--ink-2); font-weight: var(--w-1); text-align: center; }
+#forces thead th { font-size: var(--t-4); font-weight: var(--w-2); }
+#forces tbody tr { border-top: var(--line) solid var(--rule); }
+#forces td:first-child > .actions { justify-content: flex-end; }
+#forces button { white-space: normal; }
 /* what does not add up in the chart: a warning, listed only when something does not */
 #checks { margin-top: var(--s-5); padding: var(--s-3) var(--s-4); background: var(--warn-bg); border-left: var(--stripe) solid var(--warn-ink); color: var(--ink); font-size: var(--t-3); }
 #checks p { color: var(--warn-ink); font-weight: var(--w-2); }
@@ -248,7 +258,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 /* where the toolbar's words would not fit, a group shows its icons alone: the words stay in the page, as each button's name */
 @media (max-width: 1779px) { .toolbar .group:nth-child(-n+2) > button { width: var(--h); padding: 0; gap: 0; font-size: 0; } }
 @media (max-width: 1099px) { .toolbar .group:nth-child(3) > button { width: var(--h); padding: 0; gap: 0; font-size: 0; } }
-/* the two modes: a segmented control, the current one filled */
+/* the two modes and the comparison: a segmented control, the current one filled */
 .modes { display: flex; flex: none; }
 .modes a { display: flex; align-items: center; min-height: var(--h); padding: 0 var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-decoration: none; white-space: nowrap; border: var(--line) solid var(--edge); transition: background-color var(--ease), color var(--ease); }
 .modes a:first-child { border-radius: var(--r) 0 0 var(--r); }
@@ -267,14 +277,14 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
     #look .fold > summary { display: none; }
     #look .fold::details-content { display: contents; content-visibility: visible; }
   }
-  @media (min-width: 1260px) {
+  @media (min-width: 1350px) {
     .appbar .fold > summary { display: none; }
     .appbar .fold::details-content { display: contents; content-visibility: visible; }
   }
 }
 .fold-panel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
 .appbar .fold { margin-left: auto; }
-@media (min-width: 1260px) {
+@media (min-width: 1350px) {
   .appbar .fold { display: flex; flex: 1 1 auto; }
   .appbar .fold-panel { flex: 1 1 auto; flex-wrap: nowrap; }
 }
@@ -285,7 +295,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 .actions .menu > :not(summary) { left: auto; right: 0; }
 .menu-items { display: grid; gap: var(--s-1); }
 .menu-items > * { justify-content: flex-start; }
-@media (max-width: 1259px) {
+@media (max-width: 1349px) {
   /* the folded files open under the bar, at its right, and never past the window's left edge */
   .appbar { position: relative; }
   .appbar .fold-panel { position: absolute; top: calc(100% + var(--s-1)); right: var(--gutter); z-index: 3; display: grid; justify-items: start; width: max-content; max-width: calc(100% - 2 * var(--gutter)); padding: var(--s-2); }
@@ -293,7 +303,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
   .appbar .fold-panel .actions > :is(a, button), .appbar .fold-panel .actions > .menu > summary { justify-content: flex-start; }
   .fold-panel .menu > :not(summary) { position: static; padding: 0 0 0 var(--s-4); background: none; border: 0; box-shadow: none; }
 }
-@media (min-width: 1260px) { .appbar .fold-panel { background: none; border: 0; border-radius: 0; box-shadow: none; } }
+@media (min-width: 1350px) { .appbar .fold-panel { background: none; border: 0; border-radius: 0; box-shadow: none; } }
 .actions { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; }
 /* the example charts: each one's name opens it, and its JSON link saves its file */
 .examples { display: grid; gap: 0 var(--s-2); color: var(--ink-2); font-size: var(--t-2); }
@@ -345,14 +355,19 @@ aside { position: sticky; top: calc(var(--bar-h) + var(--tool-h) + var(--s-5)); 
 .help li + li { margin-top: var(--s-1); }
 kbd { padding: 0 var(--s-1); border: var(--line) solid var(--edge); border-radius: var(--r); font-family: var(--mono); font-size: var(--t-1); }
 footer { margin-top: var(--s-7); padding: var(--s-4) 0 var(--s-6); border-top: var(--line) solid var(--rule); color: var(--ink-2); font-size: var(--t-2); }
+/* the tabs, the files and Help still share a row with the fantasy mode's wide wordmark, down to where the bar has two */
+@media (max-width: 830px) {
+  :root { --wordmark: 14px; }
+  .modes a { padding: 0 var(--s-2); }
+}
 @media (max-width: 760px) {
-  :root { --wordmark: 14px; --wordmark-40k: 16px; --gutter: 16px; }
+  :root { --wordmark-40k: 16px; --gutter: 16px; }
   .bars { position: static; }
   /* the name on a row of its own; under it the modes, the files and Help */
   .appbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); gap: var(--s-2); padding-top: var(--s-2); padding-bottom: var(--s-2); }
   .appbar h1 { flex-basis: 100%; }
-  .modes { flex: 0 1 auto; min-width: 0; }
-  .modes a { padding: 0 var(--s-2); white-space: normal; }
+  .modes { flex: 1 1 min-content; min-width: 0; }
+  .modes a { white-space: normal; }
   .help-button { width: var(--h); padding: 0; gap: 0; font-size: 0; }
   /* the toolbar scrolls sideways, its scrollbar under the buttons; a finger swipes it, so there it has none */
   .toolbar { height: auto; min-height: var(--tool-h); padding-top: var(--s-1); padding-bottom: var(--s-1); }
@@ -365,6 +380,13 @@ footer { margin-top: var(--s-7); padding: var(--s-4) 0 var(--s-6); border-top: v
   #look .fold-panel > :is(label, .limit) { flex: 1 1 100%; white-space: normal; }
   #look .fold-panel > label > :is(select, input) { flex: 1 1 auto; }
   .more + .limit { margin-left: 0; }
+  #forces { --middle: 36%; }
+  #forces :is(td, th) { padding: var(--s-1); }
+}
+/* the tabs, the files and Help still share a row on a small phone */
+@media (max-width: 430px) {
+  .modes a { padding: 0 var(--s-1); font-size: var(--t-1); }
+  .appbar .fold > summary { padding: 0 var(--s-2); }
 }
 
 /* ---- behaviour (improvement.md 3.3): these rules do work that would otherwise be code. Restyle around them; keep what they do ---- */
@@ -422,6 +444,11 @@ form:not(:has(select[name=crest] option[value=own]:checked)) .crestown { display
 html:not(.grim) .grim-only { display: none; }
 /* and the fantasy mode's own, such as its wordmark, in the fantasy mode alone */
 html.grim .fantasy-only { display: none; }
+/* the Opposition tab compares two charts and edits none: what edits a chart is gone from it, and what exports the comparison until there is one. The other tabs have no comparison */
+html[data-opposed] :is(.toolbar, #look, main, .fold-panel > .menu, #open, #chart-json, #reset, #sheets:not(:has(svg)), .sheet:has(> .tree:empty)), html:not([data-opposed]) #forces { display: none !important; }
+html[data-opposed] .appbar .fold:not(:has(#chart-svg[href])) { visibility: hidden; }
+html[data-opposed] #sheets { gap: var(--s-4); }
+html[data-opposed] #sheets[data-both] > .sheet::before { content: none; }
 /* the bars stick to the top above 760 px: a control the keyboard comes to is never under them */
 html { scroll-padding-top: calc(var(--bar-h) + var(--tool-h) + var(--s-4)); }
 /* on a phone the preview sticks to the top as the form scrolls under it */
