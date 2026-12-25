@@ -27,7 +27,7 @@ pub const PRESETS: &[(&str, &str, &str, &str)] = &[
 mod tests {
     use super::PRESETS;
     use crate::art::FONT;
-    use crate::symbol::{arrange, chart, checks, choices, dress, slug, Unit, MAX_UNITS, VIEWS};
+    use crate::symbol::{arrange, chart, checks, choices, compare, dress, facing, force, slug, Unit, MAX_UNITS, VIEWS};
     use std::collections::HashMap;
     use std::iter::Peekable;
     use std::str::Chars;
@@ -313,7 +313,7 @@ mod tests {
         }
         assert!(form("look").iter().any(|(n, t)| *n == "mode" && attr(t, "type") == Some("hidden")), "no hidden mode field in the look form");
         let modes = tags.iter().position(|t| attr(t, "class").is_some_and(|c| c.split(' ').any(|c| c == "modes"))).expect("no element with class modes");
-        for mode in ["", "40k"] {
+        for mode in ["", "40k", "opposition"] {
             let links: Vec<usize> = tags.iter().enumerate().filter(|(_, t)| attr(t, "data-mode") == Some(mode)).map(|(i, _)| i).collect();
             assert!(links.len() == 1 && links[0] > modes && tags[links[0]].starts_with("a "), "the link to mode {mode:?} is not one <a> inside .modes");
         }
@@ -323,7 +323,7 @@ mod tests {
         let sheet = html.find("class=\"sheet").expect("no .sheet");
         let tree = html.find(" id=\"tree\"").expect("no #tree");
         assert!(sheet < tree && !html[sheet..tree].contains("</"), "#tree is not inside .sheet");
-        for id in ["sheets", "tree", "tree-2", "ghost", "preview", "checks", "hint-count", "mismatch", "examples", "colours", "units", "kept-units", "icon-found", "own-pad-grid", "own-pad-marks", "unit-name", "message"] {
+        for id in ["sheets", "tree", "tree-2", "ghost", "preview", "checks", "hint-count", "mismatch", "examples", "colours", "units", "kept-units", "icon-found", "own-pad-grid", "own-pad-marks", "unit-name", "message", "forces"] {
             tag(id);
         }
         // the page's messages: read out as they come, and shown over every panel, which a manual popover alone is
@@ -333,7 +333,7 @@ mod tests {
         }
         // no field of the unit's: a name would write it into links and files
         assert!(tag("parent").starts_with("select ") && attr(tag("parent"), "name").is_none(), "#parent is not a <select> without a name");
-        for id in ["add", "sibling", "individual", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "png", "chart-png"] {
+        for id in ["add", "sibling", "individual", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "open-first", "open-second", "png", "chart-png"] {
             assert!(tag(id).starts_with("button "), "#{id} is not a <button>");
         }
         for id in ["svg", "chart-svg", "chart-json", "unit-json", "kept-json", "reset"] {
@@ -356,11 +356,11 @@ mod tests {
         }
         // the address's fragment is the chart: a link to a fragment would replace it with nothing
         for t in tags.iter().filter(|t| t.starts_with("a ")) {
-            assert!(attr(t, "href").is_none_or(|h| !h.starts_with('#') || h == "#mode=40k"), "<{t}> links to a fragment");
+            assert!(attr(t, "href").is_none_or(|h| !h.starts_with('#') || h.starts_with("#mode=")), "<{t}> links to a fragment");
         }
     }
 
-    /// `cargo test gallery -- --ignored` also writes every example, as Export SVG would, to
+    /// `cargo test gallery -- --ignored` also writes every example, and two of them compared, as Export SVG would, to
     /// target/examples/, to look over after changing the layout, the key or an example.
     #[test]
     #[ignore]
@@ -370,5 +370,11 @@ mod tests {
             let svg = open(mode, name, text, |list| arrange(list, |list, _| dress(&chart(list).0, list[0].1)));
             std::fs::write(format!("target/examples/{}.svg", slug(name)), svg).unwrap();
         }
+        let [a, b] = ["Cadian 731st Infantry Regiment", "Hostile Ork Waaagh!"].map(|name| PRESETS.iter().find(|p| p.2 == name).unwrap());
+        let svg = open(a.0, a.2, a.3, |a| open(b.0, b.2, b.3, |b| {
+            let [first, second] = [a, b].map(|list| (force(list), arrange(list, |list, _| dress(&chart(list).0, list[0].1))));
+            facing([&first.1, &second.1], [&first.0, &second.0], &compare([a, b]))
+        }));
+        std::fs::write("target/examples/comparison.svg", svg).unwrap();
     }
 }

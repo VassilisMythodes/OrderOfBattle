@@ -33,6 +33,7 @@
   <nav class="modes" aria-label="Mode">
     <a href="." data-mode="">Fantasy</a>
     <a href="#mode=40k" data-mode="40k">Warhammer 40,000</a>
+    <a href="#mode=opposition" data-mode="opposition" title="Compare two charts">Opposition</a>
   </nav>
   <!-- on a phone the file actions collapse into one menu; on wider screens they sit in the bar -->
   <details class="fold">
@@ -120,7 +121,16 @@
       </div>
     </details>
   </form>
-  <!-- the second sheet shows the deployment chart beside the administrative one, where View asks for both -->
+  <!-- the Opposition tab: two chart files, and how their forces compare. The names and the rows are filled by the script -->
+  <table id="forces">
+    <caption>Comparison of forces</caption>
+    <thead>
+      <tr><td><div class="actions"><button type="button" id="open-first">Open first chart…</button></div></td><td></td><td><div class="actions"><button type="button" id="open-second">Open second chart…</button></div></td></tr>
+      <tr><th scope="col"></th><td></td><th scope="col"></th></tr>
+    </thead>
+    <tbody><tr><td colspan="3">Open two chart files, each made with Save chart on the other tabs, to compare their commanders, strength, units and equipment.</td></tr></tbody>
+  </table>
+  <!-- the second sheet shows the deployment chart beside the administrative one, where View asks for both, and the second chart on the Opposition tab -->
   <div id="sheets">
     <div class="sheet"><div id="tree" class="tree" role="radiogroup" aria-label="Unit to edit"></div></div>
     <div class="sheet"><div id="tree-2" class="tree" role="radiogroup" aria-label="Unit to edit on the deployment chart"></div></div>
@@ -235,6 +245,13 @@
     <li>Your browser's Back button returns to the previous chart.</li>
     <li>Export SVG and Export PNG export the whole chart. Symbol SVG and Symbol PNG export the selected unit.</li>
     <li>A chart is exported at the export size of its first top unit. PNG is exported at four times that resolution.</li>
+  </ul>
+  <h3>Compare two charts</h3>
+  <ul>
+    <li>The Opposition tab compares two chart files, such as the two forces before a battle. Save each chart with Save chart, then open one on each side.</li>
+    <li>The comparison lists commanders, strength, units by echelon and status, headquarters, embedded individuals, the types of units without subordinates, and equipment. The force ratio compares strength only.</li>
+    <li>Units in support, detached units and units of a different affiliation are not counted, as in the calculated total of a chart.</li>
+    <li>The page address holds both charts. Export SVG and Export PNG export the comparison with both charts.</li>
   </ul>
   <h3>Keyboard</h3>
   <ul>

@@ -1,6 +1,7 @@
 //! Browser glue: builds the pickers from the tables, redraws on every change, keeps the download
-//! links and the address bar in step with the form and the chart, opens a chart saved as JSON, and
-//! offers the example charts of `presets`. All drawing lives in `symbol`.
+//! links and the address bar in step with the form and the chart, opens a chart saved as JSON,
+//! offers the example charts of `presets`, and on the Opposition tab compares two charts. All drawing
+//! lives in `symbol`.
 
 mod art;
 mod imperial;
@@ -61,6 +62,9 @@ const LONGEST: usize = 2_000_000;
 /// What the page says of a chart file whose link it, or the browser, would not open.
 const TOO_LARGE: &str = "This chart file is too large to open.";
 
+/// What the address of the Opposition tab names as its mode: ahead of the links of two charts, each packed.
+const OPPOSITION: &str = "opposition";
+
 /// What a unit of a chart saved as JSON lists the units under it as.
 const UNDER: &str = "subordinates";
 
@@ -69,7 +73,8 @@ const UNDER: &str = "subordinates";
 const LIMITS: [&str; 2] = ["wide", "tall"];
 
 /// The elements that the page's two charts are drawn in, and the name of the radio buttons in each. The second is
-/// used only where both views are shown: it is the deployment chart, beside the administrative one.
+/// used only where both views are shown: it is the deployment chart, beside the administrative one. The Opposition tab
+/// draws its two charts in them, with no buttons.
 const TREES: [(&str, &str); 2] = [("tree", "unit"), ("tree-2", "unit-2")];
 
 /// A chart as it was last drawn on the page.
@@ -96,6 +101,9 @@ struct Page {
     /// own fields, and every unit reads them where it has no field of that name.
     look: HtmlFormElement,
     grim: bool,
+    /// The two charts of the Opposition tab, each as a link of one, with nothing in it until its file is opened. None on
+    /// the other tabs.
+    sides: Option<[String; 2]>,
     /// The chart: each unit as its depth and its fields, the fields kept as the query string the form
     /// makes of them, and every unit ahead of the units under it. A lone mark is a chart of one.
     units: RefCell<Vec<(usize, String)>>,
@@ -112,8 +120,8 @@ struct Page {
     redraw: Closure<dyn FnMut()>,
     /// The look last copied, as a unit's fields have it: the page's own, and never the system's clipboard.
     copied: RefCell<Option<String>>,
-    /// Which button the file picker is open for: "chart", "branch" or "kept", or the pad's picture
-    /// picker's, "picture" or "trace".
+    /// Which button the file picker is open for: "chart", "branch" or "kept", "first" or "second" on the Opposition
+    /// tab, or the pad's picture picker's, "picture" or "trace".
     asked: Cell<&'static str>,
     /// The unit each unit is attached to, settled at the first key typed into the designation field, at the first change of
     /// the relationship, or ahead of a unit that is added or deleted, and empty until then: see `carry`.
@@ -140,6 +148,10 @@ thread_local! {
 
 fn main() {
     PAGE.with(|page| {
+        if let Some(sides) = &page.sides {
+            page.raise();
+            return page.oppose(sides);
+        }
         // A link carries the whole chart in its fragment, the look first. Every unit of it passes through the
         // form once, the first unit last: the chart then shows each as the form reads it, and the first unit is the one to edit.
         // A fresh chart's link names its mode and nothing else, and its look keeps every default, the key's box ticked.
@@ -421,8 +433,8 @@ fn main() {
             page.shelve(true);
         }
     });
-    // one file picker serves the three buttons that open a file, and its file goes to the one that asked
-    for (button, asked) in [("open", "chart"), ("add-json", "branch"), ("kept-open", "kept")] {
+    // one file picker serves the buttons that open a file, and its file goes to the one that asked
+    for (button, asked) in [("open", "chart"), ("add-json", "branch"), ("kept-open", "kept"), ("open-first", "first"), ("open-second", "second")] {
         on(button, "click", move |page| {
             page.asked.set(asked);
             page.doc.get_element_by_id("file").unwrap().unchecked_into::<web_sys::HtmlElement>().click();
@@ -554,6 +566,18 @@ fn main() {
     // the last step: the deploy looks for this mark on the built page, as a panic anywhere above leaves a page that is
     // drawn and dead
     PAGE.with(|page| page.doc.body().unwrap().set_attribute("data-ready", "").unwrap());
+}
+
+/// A chart's link as the address holds it, unpacked, with the pictures that it names back from where this browser keeps them.
+fn unpacked(win: &Window, link: &str) -> String {
+    let store = win.local_storage().ok().flatten();
+    symbol::unstow(&symbol::unpack(link), &|hex| store.as_ref()?.get_item(&format!("{PICTURES}{hex}")).ok().flatten())
+}
+
+/// Puts a chart in the element it is drawn in, on its paper. The stylesheet sizes it, from its width at half size and its shape.
+fn hang(tree: &Element, html: &str, [w, h]: [f64; 2], paper: &str) {
+    tree.set_inner_html(html);
+    tree.set_attribute("style", &format!("--half:{}px;--ratio:{};background:{paper}", w / 2.0, w / h)).unwrap();
 }
 
 /// The marks kept in this browser, as it holds them now: a stranger's to the page as much as any file,
@@ -960,14 +984,18 @@ impl Page {
         let doc = win.document().unwrap();
         let form: HtmlFormElement = doc.get_element_by_id("mark").unwrap().unchecked_into();
         let look: HtmlFormElement = doc.get_element_by_id("look").unwrap().unchecked_into();
-        let link = win.location().hash().unwrap_or_default();
-        let link = symbol::unpack(link.get(1..).unwrap_or_default());
-        // the pictures a link names come back from where this browser keeps them, before any unit is read
-        let store = win.local_storage().ok().flatten();
-        let link = symbol::unstow(&link, &|hex| store.as_ref()?.get_item(&format!("{PICTURES}{hex}")).ok().flatten());
-        let grim = UrlSearchParams::new_with_str(&link).ok().and_then(|q| q.get("mode")).as_deref() == Some("40k");
+        // the pictures a link names come back before any unit is read
+        let link = unpacked(&win, win.location().hash().unwrap_or_default().get(1..).unwrap_or_default());
+        let mode = |link: &str| UrlSearchParams::new_with_str(link).ok().and_then(|q| q.get("mode")).unwrap_or_default();
+        let sides = (mode(&link) == OPPOSITION).then(|| {
+            let charts = UrlSearchParams::new_with_str(&link).unwrap().get_all("chart");
+            [0, 1].map(|k| format!("chart={}", charts.get(k).as_string().unwrap_or_default()))
+        });
+        let grim = sides.as_ref().map_or(mode(&link) == "40k", |sides| sides.iter().any(|side| mode(&unpacked(&win, side)) == "40k"));
         let mode = if grim { "40k" } else { "" };
-        doc.query_selector(&format!(".modes [data-mode='{mode}']")).unwrap().unwrap().set_attribute("aria-current", "page").unwrap();
+        let tab = if sides.is_some() { OPPOSITION } else { mode };
+        doc.query_selector(&format!(".modes [data-mode='{tab}']")).unwrap().unwrap().set_attribute("aria-current", "page").unwrap();
+        doc.document_element().unwrap().toggle_attribute_with_force("data-opposed", sides.is_some()).unwrap();
         if grim {
             // the mode survives every reset of the look, and the page speaks of Warhammer 40,000
             look.query_selector("[name=mode]").unwrap().unwrap().set_attribute("value", mode).unwrap();
@@ -984,6 +1012,10 @@ impl Page {
                     el.set_text_content(Some(&text));
                 }
             }
+        }
+
+        if sides.is_some() {
+            doc.set_title("Order of Battle: Opposition");
         }
 
         // Fill the pickers from the renderer's own tables: a <select> gets options, anything else gets picture tiles.
@@ -1050,6 +1082,7 @@ impl Page {
             form,
             look,
             grim,
+            sides,
         }
     }
 
@@ -1269,11 +1302,56 @@ impl Page {
             );
         }
         let tree = self.doc.get_element_by_id(id).unwrap();
-        tree.set_inner_html(&(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)));
-        // the stylesheet sizes the chart on the page, from its width at half size and its shape
-        tree.set_attribute("style", &format!("--half:{}px;--ratio:{};background:{}", w / 2.0, w / h, symbol::paper(list[0].1))).unwrap();
+        hang(&tree, &(html + &svg.replacen("<svg ", "<svg aria-hidden=\"true\" ", 1)), [w, h], symbol::paper(list[0].1));
         let (svg, name) = (symbol::dress(&svg, list[0].1), symbol::slug(&symbol::describe_chart(list)));
         panes.push(Pane { tree, deployed: list[0].1("view") == symbol::VIEWS[0].0, svg, name, width: w, symbols, places: places.to_vec() });
+    }
+
+    /// Draws the charts of the Opposition tab side by side, as each file has its chart, and once there are two lists how
+    /// their forces compare, on the page and in the picture that is exported.
+    fn oppose(&self, sides: &[String; 2]) {
+        let links = sides.each_ref().map(|side| unpacked(&self.win, side));
+        let charts = links.each_ref().map(|link| {
+            let mut units = symbol::from_link(link);
+            // the look's fields are at the head, ahead of the first unit's own. A field that a file leaves out is as the forms start,
+            // but for the mode: a link that names none is a fantasy chart's, also beside one of Warhammer 40,000
+            let head = std::mem::take(&mut units[0].1);
+            let (look, own): (Vec<_>, Vec<_>) = head.split('&').partition(|f| self.look.elements().named_item(f.split('=').next().unwrap_or_default()).is_some());
+            units[0].1 = own.join("&");
+            (units, symbol::fields(&[look.join("&"), "mode=".into(), query(&self.look), query(&self.form)].join("&")))
+        });
+        let gets = charts.each_ref().map(|(units, look)| units.iter().map(|u| reader(&u.1, look)).collect::<Vec<_>>());
+        let lists: [Vec<symbol::Unit>; 2] = [0, 1].map(|k| charts[k].0.iter().zip(&gets[k]).map(|(u, get)| (u.0, get as _)).collect());
+        let (names, heads) = (lists.each_ref().map(|list| symbol::force(list)), self.doc.query_selector_all("#forces thead th").unwrap());
+        let mut pictures = vec![];
+        for k in [0, 1] {
+            if links[k].is_empty() {
+                if sides[k] != "chart=" {
+                    self.say("This link is incomplete or damaged, so a chart is missing. Check that the whole link was copied.");
+                }
+                continue;
+            }
+            heads.item(k as u32).unwrap().set_text_content(Some(&names[k]));
+            symbol::arrange(&lists[k], |list, _| {
+                let (svg, size, _) = symbol::chart(list);
+                let tree = self.doc.get_element_by_id(TREES[k].0).unwrap();
+                hang(&tree, &svg, size, symbol::paper(list[0].1));
+                tree.set_attribute("role", "img").unwrap();
+                tree.set_attribute("aria-label", &symbol::describe_chart(list)).unwrap();
+                pictures.push(symbol::dress(&svg, list[0].1));
+            });
+        }
+        self.doc.get_element_by_id("sheets").unwrap().toggle_attribute_with_force("data-both", true).unwrap();
+        // a chart too wide for its sheet is first seen at its middle, where its title is
+        for sheet in TREES.map(|(id, _)| self.doc.get_element_by_id(id).unwrap().parent_element().unwrap()) {
+            sheet.set_scroll_left((sheet.scroll_width() - sheet.client_width()) / 2);
+        }
+        if let ([first, second], [a, b]) = (&pictures[..], &names) {
+            let rows = symbol::compare([&lists[0], &lists[1]]);
+            let html: String = rows.iter().map(|(what, [a, b])| format!("<tr><td>{}</td><th scope=\"row\">{}</th><td>{}</td></tr>", symbol::esc(a), symbol::esc(what), symbol::esc(b))).collect();
+            self.doc.query_selector("#forces tbody").unwrap().unwrap().set_inner_html(&html);
+            self.export(1, &symbol::facing([first, second], [a, b], &rows), &symbol::slug(&format!("{a} and {b}")));
+        }
     }
 
     /// Lights the picked unit on every chart shown: its symbol, or the one that it is hidden under.
@@ -1527,7 +1605,7 @@ impl Page {
         if let [first, ..] = &panes[..] {
             let look = self.settings();
             let top = reader(&units[0].1, &look);
-            let both = panes.get(1).map(|second| symbol::dress(&symbol::pair([&first.svg, &second.svg], &top), &top));
+            let both = panes.get(1).map(|second| symbol::dress(&symbol::pair([&first.svg, &second.svg], ["Administrative chart", symbol::VIEWS[0].1], &top), &top));
             self.export(1, both.as_ref().unwrap_or(&first.svg), &first.name);
             self.offer("chart-json", &self.json(&units), &first.name);
         }
@@ -1829,10 +1907,18 @@ impl Page {
         self.packed(&format!("{mode}{}&{}", fields(&get("look"), &self.look), symbol::to_link(&units))).ok_or_else(|| TOO_LARGE.into())
     }
 
+    /// The address that the link of a chart opens at: the link itself or, on the Opposition tab, that of its two charts, this
+    /// one in the place of the one that is asked for.
+    fn opens_at(&self, link: String) -> Result<String, String> {
+        let Some(mut sides) = self.sides.clone() else { return Ok(link) };
+        sides[usize::from(self.asked.get() == "second")] = link[1..].into();
+        Some(format!("#mode={OPPOSITION}&{}&{}", sides[0], sides[1])).filter(|url| url.len() <= LONGEST).ok_or_else(|| TOO_LARGE.into())
+    }
+
     /// Opens a chart saved as JSON in place of this one: the page goes to the link of the chart and draws
     /// it afresh from there. A file that holds no chart is turned away.
     fn open_json(&self, text: &str) {
-        let url = match self.link(text) {
+        let url = match self.link(text).and_then(|link| self.opens_at(link)) {
             Ok(url) => url,
             Err(why) => {
                 self.say(&why);
@@ -2087,10 +2173,12 @@ impl Page {
         }
         button.set_attribute("aria-disabled", "true").unwrap();
         let (img, file) = (HtmlImageElement::new().unwrap(), format!("{}.png", file.trim_end_matches(".svg")));
+        // a chart is never painted under its export size. A comparison has none to make smaller
+        let least = if self.sides.is_some() { 0.0 } else { 1.0 };
         let loaded = img.clone();
         let paint = Closure::once_into_js(move || {
             let (w, h) = (f64::from(loaded.natural_width()), f64::from(loaded.natural_height()));
-            png(loaded, SHARP.min((PIXELS / (w * h)).sqrt()).min(SIDE / w.max(h)).max(1.0), file, button);
+            png(loaded, SHARP.min((PIXELS / (w * h)).sqrt()).min(SIDE / w.max(h)).max(least), file, button);
         });
         img.set_onload(Some(paint.unchecked_ref()));
         img.set_src(&href);
@@ -2105,6 +2193,10 @@ impl Page {
     }
 
     fn save(&self) {
+        // the address of the Opposition tab holds its two charts, and no chart of the form's may take their place
+        if self.sides.is_some() {
+            return;
+        }
         // the downloads take the chart as last drawn, so a redraw still waiting comes first
         if self.waiting.get() != 0 {
             self.chart();

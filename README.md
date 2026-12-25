@@ -5,6 +5,7 @@ It is based on the military [unit symbol generator](https://spatialillusions.com
 Spatial Illusions, written in Rust and compiled to WebAssembly.
 
 It has two modes. The tabs at the top of the page switch between them, and each starts a new chart.
+A third tab, Opposition, [compares two charts](#comparing-two-charts).
 
 - **Fantasy**: 26 factions (Dwarfs, Elves, Orcs, Goblins, Undead, Ogres, Lizardmen and more),
   927 unit types and 7 chart themes, from plain white to a grudge ledger on vellum, a ranger's
@@ -187,6 +188,26 @@ the file names.
   }
 }
 ```
+
+## Comparing two charts
+
+The Opposition tab compares two chart files, such as the two forces before a battle.
+
+- Save each chart with Save chart. On the Opposition tab, open one with Open first chart… and the other
+  with Open second chart…. One can be a fantasy chart and the other a Warhammer 40,000 chart.
+- A table compares the commanders, the strength, the number of units, the units of each echelon, the
+  embedded individuals, the units that are planned, understrength, destroyed or dummies, the types of
+  the units without subordinates, and the equipment. A row that would be empty for both forces is left
+  out.
+- Headquarters units are counted in one row, not with the units of their echelon.
+- The force ratio compares strength only, to one decimal place.
+- Only units that count in the [calculated total](#command-relationships-and-strength) of the chart are
+  compared, so units in support, detached units and units of a different affiliation are left out.
+- Echelons have their standard names, not those of a chart's Echelon names setting.
+- Under the table, both charts are drawn as they were saved. A chart with both views is drawn as an
+  administrative chart. Charts can't be edited on this tab.
+- The page address holds both charts, so its link reopens the comparison.
+- Export SVG and Export PNG export the table and both charts in one picture.
 
 ## Customising a unit
 
