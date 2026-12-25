@@ -36,8 +36,9 @@ the form, or enter part of a name to find a unit type in any of them.
   crest, a classification marking, a motto, a border and a seal.
 - Lettering: the fantasy mode uses carved capitals (Dwarven Stonecraft), and the Warhammer 40,000
   mode uses blackletter for the title, classification marking and motto and block capitals for
-  unit labels. The Lettering setting changes either mode to plain military lettering, or a
-  Warhammer 40,000 chart to the carved capitals.
+  unit labels. The Lettering setting changes either mode to plain military lettering, a
+  Warhammer 40,000 chart to the carved capitals, or a fantasy chart to blackletter (Grenze Gotisch)
+  or rune-style capitals (Norse).
 
 ### Command relationships and strength
 
@@ -340,8 +341,8 @@ checksum in the workflow too. Until then the build stops.
 
 - `src/art.rs`: the fantasy mode's artwork (frames, icons and modifiers) and the plain lettering,
   all as straight-line paths, and the categories of the unit types.
-- `src/typefaces.rs`: the carved capitals, blackletter and block capitals, generated from the fonts
-  in `fonts/` by `examples/outline_fonts.rs`.
+- `src/typefaces.rs`: the carved capitals, blackletter, block capitals and rune-style capitals,
+  generated from the fonts in `fonts/` by `examples/outline_fonts.rs`.
 - `src/imperial.rs`: the Warhammer 40,000 mode's frames, icons, categories, modifiers, echelons and
   themes.
 - `src/symbol.rs`: the fantasy mode's affiliations, echelons and themes, and the renderer, which
@@ -358,5 +359,8 @@ checksum in the workflow too. Until then the build stops.
 ## Credits
 
 Unofficial fan-made tool with original artwork. Not affiliated with or endorsed by Games Workshop.
-The fantasy mode uses the font Dwarven Stonecraft by rzy/SD. The Warhammer 40,000 mode uses
-Velthoven Black by Creacy Studio and Blockletter by Sharkshock, both free for personal use.
+The fantasy mode uses the fonts Dwarven Stonecraft by rzy/SD, Grenze Gotisch by Omnibus-Type and
+Norse by Joël Carrouché. Grenze Gotisch is used under the SIL Open Font License, and the outlines of
+its letters in `src/typefaces.rs` stay under that licence (`OFL-GrenzeGotisch.txt`). Norse is free
+for personal and commercial use. The Warhammer 40,000 mode uses Velthoven Black by Creacy Studio and
+Blockletter by Sharkshock, both free for personal use.
