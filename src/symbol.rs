@@ -2909,6 +2909,34 @@ pub fn edit<T: Clone>(units: &mut Vec<(usize, T)>, at: usize, what: &str) -> usi
     }
 }
 
+/// The echelons that a template starts with none of: most platoons have squads and no sections, most battles regiments and
+/// no cohorts, and a band is not made up of heroes and monsters.
+const SELDOM: [&str; 3] = ["section", "cohort", "lone"];
+
+/// The echelons under `top` in a mode, the largest first, each as (id, label, how many of it a template starts with under
+/// each unit above it): three of each of the next two, but for those of `SELDOM`, and none of the rest.
+pub fn levels(mode: &str, top: &str) -> Vec<(&'static str, &'static str, usize)> {
+    let below: Vec<_> = kit(mode).sizes.iter().rev().skip_while(|s| s.0 != top).skip(1).collect();
+    let usual: Vec<&str> = below.iter().map(|s| s.0).filter(|id| !SELDOM.contains(id)).take(2).collect();
+    below.iter().map(|s| (s.0, s.1, if usual.contains(&s.0) { 3 } else { 0 })).collect()
+}
+
+/// The units of a template, each as its depth and its level: so many of each level as `counts` says, the first at the top and
+/// the others under each unit of the level above. A level of none is left out, and those under it go under the level above it.
+/// None if they are more than a chart holds.
+pub fn template(counts: &[usize]) -> Option<Vec<(usize, usize)>> {
+    let mut units: Vec<(usize, usize)> = vec![];
+    for (level, &n) in counts.iter().enumerate().rev().filter(|l| *l.1 > 0) {
+        let mut unit = vec![(0, level)];
+        unit.extend(units.iter().map(|u| (u.0 + 1, u.1)));
+        if unit.len().saturating_mul(n) > MAX_UNITS {
+            return None;
+        }
+        units = unit.repeat(n);
+    }
+    Some(units)
+}
+
 /// The unit that unit `at` changes places with to move `left`, or else right: the nearest on that side under the
 /// same unit, and for an individual the nearest individual, as it has no place among the units. The same goes for the
 /// symbols of a chart.
@@ -3865,6 +3893,28 @@ mod tests {
         assert_eq!(wear(b, a), "folk=orc&fill=custom&colour=%23ff0000");
         assert_eq!(wear(a, ""), "folk=elf&name=A%26B&fillet=1");
         assert_eq!(wear(&wear(a, ""), &wear("", a)), wear(a, a));
+    }
+
+    /// A template has so many units of each level under each unit of the level above, and never more than a chart holds.
+    #[test]
+    fn a_template_is_filled_level_by_level() {
+        let starts = |mode: &str, top: &str| levels(mode, top).iter().map(|l| (l.0, l.2)).collect::<Vec<_>>();
+        assert_eq!(starts("40k", "battalion"), [("company", 3), ("platoon", 3), ("section", 0), ("squad", 0), ("team", 0)]);
+        assert_eq!(starts("40k", "platoon"), [("section", 0), ("squad", 3), ("team", 3)]);
+        assert_eq!(starts("", "battle"), [("cohort", 0), ("regiment", 3), ("company", 3), ("troop", 0), ("file", 0), ("band", 0), ("lone", 0)]);
+        assert_eq!(starts("", "file"), [("band", 3), ("lone", 0)]);
+        // every echelon of both modes has one that a chart can hold
+        for mode in ["", "40k"] {
+            for size in kit(mode).sizes {
+                let counts: Vec<usize> = std::iter::once(1).chain(levels(mode, size.0).iter().map(|l| l.2)).collect();
+                assert!(template(&counts).is_some_and(|units| units[0] == (0, 0) && units.len() <= 13), "{mode:?} {}", size.0);
+            }
+        }
+        // each unit is told as its depth and its level, and a level of none is left out
+        let said = |counts: &[usize]| template(counts).unwrap().iter().map(|u| format!("{}{}", u.0, u.1)).collect::<String>();
+        assert_eq!([said(&[1]), said(&[1, 2, 3]), said(&[1, 0, 2, 0])], ["00", "001122222211222222", "001212"]);
+        let many = |counts: &[usize]| template(counts).map(|units| units.len());
+        assert_eq!([many(&[1, MAX_UNITS - 1]), many(&[1, MAX_UNITS]), many(&[1, 22, 22]), many(&[1, usize::MAX / 2 + 1, 1])], [Some(MAX_UNITS), None, None, None]);
     }
 
     /// A chart is built a step at a time, and a link keeps it whole.

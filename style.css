@@ -176,8 +176,11 @@ fieldset > .grid { grid-template-columns: repeat(auto-fit, minmax(var(--col), 1f
 .tree { isolation: isolate; outline: var(--line) solid var(--sheet-edge); box-shadow: var(--shadow); }
 .tree:empty { min-height: var(--s-7); padding: var(--s-3); color: var(--ink-2); outline: 0; box-shadow: none; }
 .tree:empty::before { content: "Loading…"; }
-/* a chart of one unit: what to do next, beside it */
-.sheet:has(> #tree > label:only-of-type:not([data-units]))::after { content: "Edit this unit below, or open an example."; display: block; margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-align: center; }
+/* a chart of one unit: what to do next, under it, also where Max height leaves room for the chart alone */
+.sheet:has(> #tree > label:only-of-type:not([data-units])) { max-height: none; }
+.sheet > .actions { justify-content: center; margin-top: var(--s-3); }
+.sheet:not(:has(> #tree > label:only-of-type:not([data-units]))) > .actions { display: none; }
+.sheet:has(> #tree > label:only-of-type:not([data-units]))::after { content: "You can also edit this unit below or open an example."; display: block; margin-top: var(--s-3); color: var(--ink-2); font-size: var(--t-2); text-align: center; }
 .tree label { transition: background-color var(--ease); }
 .tree label:hover { outline: var(--line) dashed var(--pick); }
 /* a symbol is lit for the unit in the form, also where that is stacked or hidden in it */
@@ -343,6 +346,11 @@ aside { position: sticky; top: calc(var(--bar-h) + var(--tool-h) + var(--s-5)); 
 /* where a browser has no popover the panels lie in the page, and the close button keeps to its panel */
 @supports not selector(:popover-open) { .panel { position: relative; } }
 .library-actions + .kept { margin-top: var(--s-4); }
+/* a template: one level to a row, each under the level above it */
+#template { width: min(2 * var(--col), 100vw - 2 * var(--gutter)); }
+#template > .close ~ * { margin-top: var(--s-4); }
+#template-levels { display: grid; gap: var(--s-2); }
+#template-levels label { display: grid; grid-template-columns: minmax(0, 1fr) var(--limit-w); align-items: center; gap: var(--s-3); color: var(--ink-2); font-size: var(--t-2); line-height: var(--lh-tight); }
 /* help: a reading width, short paragraphs */
 .help { width: min(var(--measure) + 2 * var(--s-5), 100vw - 2 * var(--gutter)); line-height: var(--lh-read); }
 .panel.help > h2 { margin-bottom: var(--s-2); font-size: var(--t-5); }

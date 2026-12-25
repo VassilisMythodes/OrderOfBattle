@@ -305,6 +305,9 @@ fn main() {
             page.examples();
         }
     });
+    PAGE.with(Page::levels);
+    on("template-size", "input", Page::levels);
+    on("template-make", "click", Page::begin);
     on("parent", "change", |page| {
         page.assign(&[(page.at.get(), page.held("parent").parse().map_or(Spot::Top, Spot::Under))]);
     });
@@ -735,6 +738,12 @@ fn without(fields: &str, names: &[&str]) -> String {
     fields.split('&').filter(|f| !names.contains(&f.split('=').next().unwrap_or_default())).collect::<Vec<_>>().join("&")
 }
 
+/// The fields of a blank unit in the look of another, whose `fields` these are: its faction, affiliation and style.
+fn blank(fields: &str) -> String {
+    let own = fields.split('&').filter(|f| f.starts_with("folk=") || f.starts_with("standing=")).collect::<Vec<_>>().join("&");
+    format!("{}&{own}&labels=1", symbol::wear("", fields))
+}
+
 /// The fields that a unit starts with once the button `what` has put it on the chart as a copy of another, whose `fields`
 /// these are.
 fn fresh(fields: &str, what: &str) -> String {
@@ -746,10 +755,7 @@ fn fresh(fields: &str, what: &str) -> String {
         // figures are overridden for one unit, not for a new one that starts as a copy of it
         "sibling" => without(fields, &["override"]),
         // an individual starts as a hero in its unit's look, with no name yet
-        "individual" => {
-            let own = fields.split('&').filter(|f| f.starts_with("folk=") || f.starts_with("standing=")).collect::<Vec<_>>().join("&");
-            format!("{}&{own}&icon=hero&relation=embedded&labels=1", symbol::wear("", fields))
-        }
+        "individual" => format!("{}&icon=hero&relation=embedded", blank(fields)),
         _ => fields.into(),
     }
 }
@@ -1032,6 +1038,10 @@ impl Page {
                 };
             }
             host.insert_adjacent_html("beforeend", &html).unwrap();
+            // a template starts with one of the same echelons: a company at first, which both modes have
+            if name == "size" {
+                doc.get_element_by_id("template-size").unwrap().set_inner_html(&html.replace("\"company\"", "\"company\" selected"));
+            }
         }
         // the categories of the unit types, in their sections, the first to start with
         let (mut html, mut last) = (String::new(), ("", ""));
@@ -1444,6 +1454,47 @@ impl Page {
             }
         }
         self.changed(moved[0]);
+    }
+
+    /// Lists the echelons under the one chosen for a template, each with how many of it go under each unit above.
+    fn levels(&self) {
+        let levels = symbol::levels(if self.grim { "40k" } else { "" }, &self.held("template-size"));
+        let field = |(id, label, n): &(&str, &str, usize)| format!("<label>{} <input type=\"number\" data-size=\"{id}\" min=\"0\" step=\"1\" value=\"{n}\"></label>", symbol::esc(label));
+        self.doc.get_element_by_id("template-levels").unwrap().set_inner_html(&levels.iter().map(field).collect::<String>());
+    }
+
+    /// Fills the chart from the template: its first unit, at the echelon chosen, and blank units in its look under it.
+    fn begin(&self) {
+        // an undo can bring a larger chart back behind the open panel, and a browser without popovers shows the panel under any chart
+        if self.units.borrow().len() > 1 {
+            return self.say("A template can only be used on a chart with one unit. Choose New chart first.");
+        }
+        let (mut sizes, mut counts) = (vec![self.held("template-size")], vec![1]);
+        let fields = self.doc.query_selector_all("#template-levels input").unwrap();
+        for i in 0..fields.length() {
+            let field: web_sys::HtmlInputElement = fields.item(i).unwrap().unchecked_into();
+            sizes.push(field.get_attribute("data-size").unwrap_or_default());
+            // a field that is empty, or holds a number below nought, is none
+            counts.push(field.value().parse::<f64>().unwrap_or(0.0) as usize);
+        }
+        let Some(units) = symbol::template(&counts) else {
+            return self.say(&format!("This template has more than {0} units. A chart can hold {0}.", symbol::MAX_UNITS));
+        };
+        let first = self.units.borrow()[0].1.clone();
+        // the first unit is collapsed no more, so that those under it are drawn
+        let (first, blank) = (without(&first, &["collapsed"]), blank(&first));
+        let units: Vec<_> = units.into_iter().map(|(depth, level)| (depth, set(if depth == 0 { &first } else { &blank }, "size", &sizes[level]))).collect();
+        let all = 0..units.len();
+        *self.units.borrow_mut() = units;
+        self.pass(all);
+        self.draw();
+        self.show(None);
+        self.later();
+        // the button that opened the panel is gone, so the keyboard goes to the chart
+        let _ = self.doc.get_element_by_id("template").unwrap().unchecked_into::<HtmlElement>().hide_popover();
+        if let Ok(Some(unit)) = self.doc.query_selector("#tree input:checked") {
+            focus_on(unit);
+        }
     }
 
     /// The picked unit, or the unit a picked individual is in: what is added goes under it.
@@ -2265,6 +2316,7 @@ mod tests {
         let has = |field: &str| hero.split('&').any(|f| f == field);
         assert!(["folk=guard", "standing=foe", "icon=hero", "relation=embedded", "labels=1", "fill=custom", "colour=%23a9b98a"].iter().all(|f| has(f)), "{hero}");
         assert!(["name=", "count=", "attachedto=", "layout=", "stacksubs=", "collapsed=", "stack=", "override="].iter().all(|f| !hero.contains(f)), "{hero}");
+        assert_eq!(blank(unit), "fill=custom&colour=%23a9b98a&folk=guard&standing=foe&labels=1");
         // a field is left out by its whole name
         assert_eq!(without("name=A&stack=3&stacksubs=1&override=1", &["stack", "override"]), "name=A&stacksubs=1");
     }
