@@ -2,7 +2,7 @@
 
 Written 2026-12-25 against commit `0ddae5b` on `main`. File names, function names, line numbers and counts are from that commit.
 
-Nothing in this file is built. It is the design and the work plan for a later Claude Code session that builds the feature with several agents.
+Built on 2026-12-25, on the branch `family-tree`. This is the design and the work plan it was built from. Section 14 lists what was built differently. Where it and another section disagree, section 14 is right.
 
 ## The request
 
@@ -13,11 +13,12 @@ Nothing in this file is built. It is the design and the work plan for a later Cl
 | Sections | What they are | How far to trust them |
 | --- | --- | --- |
 | 1, 2 | The goal, and what the app has today | Read in the code or measured on this machine (section 12) |
-| 3 | The design | A proposal. Nothing in it has been drawn or tried in a browser |
-| 4 | How the parts are kept apart, and where later uses plug in | A proposal |
-| 5 | Decisions for the user | The first choice of each is the recommendation. The build can start on the recommendations |
+| 3 | The design | Built, but for the differences in section 14 |
+| 4 | How the parts are kept apart, and where later uses plug in | Built, but for 4.5, which is for later |
+| 5 | Decisions for the user | 5.1 and 5.2 were decided by the user, the others taken as recommended |
 | 6 to 11 | For the session that builds it: rules, traps, plan, agents, gates, this machine | From the code and from the earlier multi-agent builds of this app |
-| 12, 13 | What was measured for this spec, and a checklist to tick off | |
+| 12, 13 | What was measured for this spec, and the checklist | |
+| 14 | What was built differently | |
 
 Words used here:
 
@@ -227,7 +228,7 @@ One function draws a person. It is built from the parts the unit symbol is built
 
 ### 3.7 The presets' tables
 
-A preset is one `Pack` (4.3). The lists below are starting values. Every id was checked to exist at `0ddae5b`. Lane B draws the tiles, settles the lists and writes the labels, which name a person and not a unit ("Slayer", not "Slayers"). The user reviews them (5.6).
+A preset is one `Pack` (4.3). The lists below are starting values, and the lists as built are in `src/packs.rs`. Every id was checked to exist at `0ddae5b`. Lane B draws the tiles, settles the lists and writes the labels, which name a person and not a unit ("Slayer", not "Slayers"). The user reviews them (5.6).
 
 | | Warhammer Fantasy (`tree`) | Warhammer 40,000 (`tree-40k`) | Free-form (`tree-free`) |
 | --- | --- | --- | --- |
@@ -239,7 +240,7 @@ A preset is one `Pack` (4.3). The lists below are starting values. Every id was 
 Icons, by id:
 
 - **Warhammer Fantasy**, from `art::ICONS`: `lord`, `highking`, `thane`, `wf-prince-of-ulthuan`, `wf-noble-of-ulthuan`, `wf-bretonnian-duke`, `wf-empire-captain`, `hero`, `officers`, `wizard`, `priest`, `wf-warrior-priest-of-sigmar`, `wf-damsel-of-the-lady`, `runelord`, `smith`, `engineer`, `guildmaster`, `brewmaster`, `slayers`, `ancestors`, `herald`, `wf-seneschal`, `paymaster`, `wf-witch-hunter`, `wf-lord-magistrate`, `wf-elder-of-the-moot`, `wf-vampire-lord`, `wf-master-necromancer`, `wf-tomb-king`, `wf-orc-warboss`, `wf-chaos-lord`, `wf-grey-seer`, `assassins`.
-- **Warhammer 40,000**, from `imperial::ICONS`: `w40-rogue-trader`, `w40-planetary-governor`, `w40-high-lords-of-terra`, `aquila`, `command`, `hero`, `w40-officer-of-the-fleet`, `w40-chartist-captains`, `w40-navis-nobilite`, `astropath`, `psyker`, `w40-inquisitorial-rosette`, `w40-interrogators`, `w40-arbites-judges`, `commissar`, `priest`, `w40-canoness`, `w40-famulous`, `w40-tech-priest-dominus`, `scribe`, `w40-chapter-master`, `w40-company-captain`, `w40-shield-captain`, `w40-knight-paladin`, `w40-household-troops`, `w40-chaos-lord`, `w40-farseer`, `w40-archon`, `w40-warboss`, `w40-overlord`, `skull`.
+- **Warhammer 40,000**, from `imperial::ICONS`: `w40-rogue-trader`, `w40-planetary-governor`, `w40-high-lords-of-terra`, `aquila`, `command`, `hero`, `w40-officer-of-the-fleet`, `w40-chartist-captains`, `w40-navis-nobilite`, `astropath`, `psyker`, `w40-inquisitorial-rosette`, `w40-interrogators`, `w40-arbites-judges`, `commissar`, `priest`, `w40-canoness`, `w40-famulous`, `w40-tech-priest-dominus`, `scribe`, `w40-chapter-master`, `w40-company-captain`, `w40-shield-captain`, `w40-knight-paladin`, `w40-household-troops`, `w40-chaos-lord`, `w40-farseer`, `w40-archon`, `w40-warboss`, `w40-overlord`.
 - **Free-form**: about 30 from both tables whose picture reads without Warhammer (a crown, a sword, a staff, a book, a skull, an eagle), named for what the picture shows. Anything else is a drawing from the pad or a picture.
 
 An icon id is looked up in the tables of the preset's tab first, then in the other tab's. So `hero` in a Free-form tree is the fantasy one. The same goes for frames, with `imperial::APP6` between the two.
@@ -488,11 +489,15 @@ A fourth tab does not fit the bar as it is. Measured in headless Chrome with tod
 
 ### 5.3 The preset the tab opens with
 
+**Taken as recommended: choice 1.**
+
 1. **Warhammer Fantasy**, as the app itself opens in Fantasy.
 2. Free-form.
 3. The preset of the tab the user came from.
 
 ### 5.4 Example trees
+
+**Taken as recommended: choice 1.** The chain of command is a harbour rescue service.
 
 1. **One small invented tree per preset**: a Dwarf clan, a Rogue Trader dynasty, a plain chain of command. Enough to show the tab and to test it.
 2. Houses from the lore. Each needs the checks the unit examples got: names, dates and titles against sources.
@@ -500,15 +505,21 @@ A fourth tab does not fit the bar as it is. Measured in headless Chrome with tod
 
 ### 5.5 The keys of a tree's file
 
+**Taken as recommended: choice 1.**
+
 1. **The keys of a unit chart's file**, `unit` and `subordinates`. One format, no new reading code.
 2. Separate keys for a tree, `person` and `under`. They read better in a file written by hand. They need the reader and the writer to know both.
 
 ### 5.6 The wording and the lists of 3.4 and 3.7
 
+**The galleries were sent to the user during the build, which went on without waiting.** Labels can still change at any time. Ids can't once a link has them.
+
 1. **Review them on lane A's and lane B's galleries**, before wave 2.
 2. Review them now, in this file.
 
 ### 5.7 Agents at a time
+
+**Two or three.**
 
 1. **Two**, as in the builds of 2026-12-18 and 2026-12-24.
 2. Three.
@@ -654,12 +665,40 @@ On 2026-12-25, at `0ddae5b`, working tree clean.
 ## 13. Progress
 
 - [x] 5.1 and 5.2 decided by the user
-- [ ] 5.3 to 5.7 decided by the user
-- [ ] Foundation, steps 1 to 7
-- [ ] Wave 1: lane A, lane B
-- [ ] The user has seen the galleries
-- [ ] Wave 2: lane C, lane D
-- [ ] Wave 3: lane E, lane F
-- [ ] Review findings fixed
-- [ ] G1 to G12 pass
-- [ ] Pull request opened, left for the user to merge
+- [x] 5.3 to 5.7 taken as recommended
+- [x] Foundation, steps 1 to 7
+- [x] Wave 1: lane A, lane B
+- [x] The galleries sent to the user
+- [x] Wave 2: lane C, lane D
+- [x] Wave 3: lane E, lane F
+- [x] Review findings fixed
+- [x] G1 to G12 pass
+- [x] Pull request opened, left for the user to merge
+
+## 14. What was built differently
+
+**Text**
+
+- Name, Title or office, Dates and Notes take 240 letters each, not 48 or 32, and are drawn on as many lines as they need. Much text is set in wider lines (`symbol::broken`). Title or office and Notes are text areas, and their line breaks are kept. The user asked for this with the build, for the labels of unit symbols too (`symbol::MAX_LABEL`).
+- A tree or a chart with more text than a browser can draw has each label cut to 48 letters, and its list of issues says so.
+
+**Drawing**
+
+- The line to the children of a person alone starts under that person's labels, not at the foot of the frame.
+- Children of the same parents who are joined in different ways share a plain solid line. Only what leads down to each child is drawn in the pattern. Rows stand further apart than on a unit chart.
+- A group's colour is used once before any comes again, and is never the colour of the paper. Most themes have twelve, those that draw outlines only have eight, and those in one colour two.
+- An icon on a fill too dark or too light for the ink is drawn in the colour of the paper.
+- Collapse leaves every group the colour it has in the whole tree.
+- Children (side by side or in a column) is read from the partner the children are listed under, then from the person, then from the tree.
+
+**Key and issues**
+
+- A tree that shows nothing but one kind of frame and solid lines under their usual name has no key. Custom icons, and the custom colour of a person in no group, are not in the key.
+- Two more issues are listed: groups with the same custom colour, and in themes that draw outlines only, a custom colour too faint on the paper.
+
+**Page and code**
+
+- Every preset has all the ties of 3.4 and all the marks of 3.5, under names that fit it. A test holds each preset to that.
+- With several partners, Move left and Move right take a partner past the one drawn next on that side, which is not the next one in the list.
+- `lineage::checks` returns sentences and no person with them. New beside the functions of 4.2 are `called`, the name of a person in messages, and `sideways`, where Move left and Move right take a person.
+- Captions that differ by tab are written in `index.html`: `data-t` on an element is what it says on the Family tree tab, as `data-g` is for Warhammer 40,000. `Pack::words` has those that differ by preset.
