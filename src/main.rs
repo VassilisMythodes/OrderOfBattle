@@ -1188,9 +1188,13 @@ impl Page {
     fn pass(&self, units: Range<usize>) {
         self.at.set(units.start);
         self.hosts.borrow_mut().clear();
-        for unit in self.units.borrow_mut()[units].iter_mut().rev() {
-            fill(&self.form, &unit.1);
-            unit.1 = query(&self.form);
+        // Chrome lays the page out whenever a form with a text area is read, so all but the first unit pass through a copy
+        // of the form that is not on the page
+        let copy = (units.len() > 1).then(|| self.form.clone_node_with_deep(true).unwrap().unchecked_into::<HtmlFormElement>());
+        for (n, unit) in self.units.borrow_mut()[units].iter_mut().enumerate().rev() {
+            let form = copy.as_ref().filter(|_| n > 0).unwrap_or(&self.form);
+            fill(form, &unit.1);
+            unit.1 = query(form);
         }
         // the tiles show the category that the unit's own type is in, unless they show what was found, and that type in it
         if let (Ok(Some(own)), true) = (self.form.query_selector("#icon section:has(:checked)"), self.held("icon-find").trim().is_empty()) {

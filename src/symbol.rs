@@ -430,10 +430,15 @@ fn icon_words(get: &dyn Fn(&str) -> String) -> Option<String> {
     named(get, "inscription").or(if emblem(get) { named(get, "emblemname") } else { kind(get).map(str::to_string) })
 }
 
-/// What a unit writes in field `key`, trimmed and capped as a label is, if it writes anything: a name it
+/// What a unit writes in field `key`, trimmed and cut to one line's letters, if it writes anything: a name it
 /// gives one of its own things for the key and its title.
 pub(crate) fn named(get: &dyn Fn(&str) -> String, key: &str) -> Option<String> {
-    Some(get(key).trim().chars().take(MAX_TEXT).collect::<String>()).filter(|t| !t.is_empty())
+    capped(get, key, MAX_TEXT)
+}
+
+/// What a unit writes in field `key`, trimmed and cut to `most` letters, if it writes anything.
+fn capped(get: &dyn Fn(&str) -> String, key: &str, most: usize) -> Option<String> {
+    Some(get(key).trim().chars().take(most).collect::<String>()).filter(|t| !t.is_empty())
 }
 
 /// Whether a field's device or picture draws anything, as `Canvas::device` would draw it.
@@ -2309,7 +2314,7 @@ fn muster(units: &[Unit], echelons: &[&'static str]) -> (u64, Vec<(&'static str,
             let own = frame_of(list[n].1).1 == frame_of(list[0].1).1;
             match over(list, n) {
                 None if own => {
-                    commanders.extend(named(list[n].1, "commander"));
+                    commanders.extend(capped(list[n].1, "commander", MAX_LABEL));
                     sum = sum.and(&tallies[n]);
                 }
                 Some(p) if own && many[places[p]] > 0 && !matches!(relation(list, n), 2 | 3) => leads[places[p]] |= !embedded(list, n),
@@ -3311,10 +3316,10 @@ pub fn lean(link: &str) -> String {
 /// were packed, which starts with a field, is read as it stands.
 const PACKED: &str = "chart=";
 
-/// The most a packed link may unpack to: more than a chart of 500 units holds without its pictures, unless nearly
-/// every label of it is full, and far short of what a link that unpacked without end would take of a browser's memory. The page
-/// writes no link that is longer.
-pub const MAX_UNPACKED: usize = 1 << 22;
+/// The most a packed link may unpack to: more than a chart of 500 units holds without its pictures, its labels full of
+/// letters that a link writes in nine, and far short of what a link that unpacked without end would take of a browser's
+/// memory. The page writes no link that is longer.
+pub const MAX_UNPACKED: usize = 1 << 24;
 
 /// URL-safe base64, which nothing between one browser and another changes in a link.
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -4074,6 +4079,8 @@ pub(crate) mod tests {
         }
         // a packed link that is broken, or that unpacks to more than any chart, is no chart
         assert_eq!([unpack("chart=AB!"), unpack("chart=AAAA"), unpack(&pack(&"a".repeat(MAX_UNPACKED + 1)))], [""; 3]);
+        // every label of the largest chart, full of letters that a link writes in nine, with as much again for the other fields
+        assert!(MAX_UNITS * LABELS.len() * MAX_LABEL * "%E4%BD%A0".len() * 3 / 2 < MAX_UNPACKED);
         // the address leaves out what is as the forms start, so that a chart with nothing set yet is told in a few words,
         // and nothing else: a box or a size that was cleared is written so
         let fresh = "mode=40k&style=munitorum&title=&legend=1&folk=guard&icon=&standing=friend&stack=1&status=present&name=&labels=1&fill=light&colour=%23c9a227&pip=star&scale=100";
@@ -5782,6 +5789,9 @@ pub(crate) mod tests {
         let led = |view: &str, tree: &[(usize, &str)]| list(&format!("mode=40k&view={view}"), tree, |a| [force(a), compare([a, a])[0].1[0].clone()]);
         let tops = [(0, "name=1st&commander=Varn&attachedto=2nd"), (0, "name=2nd&commander=Thale"), (0, "name=Camp&commander=Skarmog&standing=hostile")];
         assert_eq!([led("", &tops), led("deployment", &tops)], [["1st and 1 more", "Varn, Thale"], ["2nd", "Thale"]]);
+        // a commander's label is told whole, as the chart draws it
+        let long = "Varn ".repeat(MAX_LABEL / 5).trim_end().to_string();
+        assert_eq!(led("", &[(0, &format!("commander={long}"))])[1], long);
     }
 
     /// A comparison in one picture, to be saved: no line of its table is over another, and both charts are whole under it, all on
