@@ -2047,13 +2047,17 @@ impl Page {
         self.address(&self.now());
     }
 
-    /// Lists the example charts of this mode at the head of the page: each a link to its chart, which
-    /// opens it as a link does, and a link that saves its file.
+    /// Lists the example charts of this mode at the head of the page, under their headings: each a link to its
+    /// chart, which opens it as a link does, and a link that saves its file.
     fn examples(&self) {
         let mode = if self.grim { "40k" } else { "" };
-        let mut html = String::new();
-        for (_, name, text) in presets::PRESETS.iter().filter(|p| p.0 == mode) {
+        let (mut html, mut last) = (String::new(), "");
+        for (_, heading, name, text) in presets::PRESETS.iter().filter(|p| p.0 == mode) {
             let Ok(link) = self.link(text) else { continue };
+            if *heading != last {
+                let _ = write!(html, "<h2>{}</h2>", symbol::esc(heading));
+                last = heading;
+            }
             let (name, file, data) = (symbol::esc(name), symbol::slug(name), String::from(js_sys::encode_uri_component(text)));
             let _ = write!(
                 html,

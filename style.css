@@ -297,6 +297,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 .actions { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; }
 /* the example charts: each one's name opens it, and its JSON link saves its file */
 .examples { display: grid; gap: 0 var(--s-2); color: var(--ink-2); font-size: var(--t-2); }
+.examples h2 { margin-top: var(--s-2); font-size: var(--t-2); }
 .examples > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
 .examples a { display: inline-flex; align-items: center; min-height: var(--h); color: var(--ink); font-size: var(--t-3); }
 .examples a[download] { justify-content: center; min-width: var(--h); color: var(--ink-2); font-size: var(--t-2); }

@@ -1,0 +1,94 @@
+{
+  "mode": "40k",
+  "look": { "style": "inquisition", "title": "Purgation Force Hagenau", "marking": "Restricted: Ordo Hereticus only", "footer": "Innocence proves nothing", "sizenames": "company=Kill team or mission" },
+  "unit": [
+    { "folk": "inquisition", "icon": "w40-ordo-hereticus", "size": "company", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+      "name": "Kill Team Hagenau", "commander": "Inquisitor Lorenz Hagenau", "wargear": "Psyocculum", "notes": "Capture the witch alive", "throng": "Ordo Hereticus", "hqcount": "3",
+      "subordinates": [
+        { "folk": "inquisition", "icon": "scribe", "relation": "embedded", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+          "name": "Savant Pellam", "notes": "Archivist" },
+        { "folk": "inquisition", "icon": "w40-mystics", "relation": "embedded", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+          "name": "Mystic Yssa", "notes": "Senses psykers" },
+        { "folk": "inquisition", "icon": "w40-interrogators", "size": "section", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+          "name": "Retinue", "commander": "Interrogator Judit Sabo", "wargear": "1 Chimera", "notes": "Second-in-command", "hqcount": "4", "hqkit": "1 Chimera",
+          "subordinates": [
+            { "folk": "inquisition", "icon": "w40-field-chirurgeons", "relation": "embedded", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+              "name": "Chirurgeon Tolland", "notes": "Interrogations" },
+            { "folk": "inquisition", "icon": "w40-inquisitorial-acolytes", "size": "team", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+              "name": "Acolytes", "commander": "Explicator Slake", "wargear": "Autopistols", "notes": "Undercover in the hive", "count": "5",
+              "subordinates": [
+                { "folk": "inquisition", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+                  "name": "Kaspar Wren", "notes": "Local guide" }
+              ] },
+            { "folk": "ministorum", "icon": "w40-ecclesiarchy-crusaders", "size": "team", "relation": "attached",
+              "name": "Crusaders", "throng": "Ministorum", "wargear": "Storm shields", "count": "4",
+              "subordinates": [
+                { "folk": "ministorum", "icon": "priest", "relation": "embedded",
+                  "name": "Confessor Osric", "wargear": "Zealot's vindictor" }
+              ] },
+            { "folk": "ministorum", "icon": "w40-death-cult-assassins", "size": "team", "relation": "attached",
+              "name": "Death Cult Assassins", "throng": "Ministorum", "commander": "Ilse Dravik", "wargear": "Power blades", "count": "3" }
+          ] },
+        { "folk": "inquisition", "icon": "infantry", "mod2": "carapace", "size": "platoon", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+          "name": "Storm Troopers", "commander": "Capt. Renke Stolz", "wargear": "Hellguns", "hqcount": "5", "hqkit": "3 Rhinos",
+          "subordinates": [
+            { "folk": "inquisition", "icon": "signals", "relation": "embedded", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+              "name": "Trooper Lorne", "notes": "Vox-operator" },
+            { "folk": "inquisition", "icon": "infantry", "mod1": "melta", "mod2": "carapace", "size": "squad", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+              "name": "1st Squad", "commander": "Sgt. Dosk", "wargear": "Hellguns, meltaguns", "notes": "Breaches the doors", "count": "10",
+              "subordinates": [
+                { "folk": "inquisition", "icon": "w40-demolition-team", "relation": "embedded", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+                  "name": "Trooper Gault", "notes": "Demolitions" }
+              ] },
+            { "folk": "inquisition", "icon": "infantry", "mod1": "plasma", "mod2": "carapace", "size": "squad", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+              "name": "2nd Squad", "commander": "Sgt. Reave", "wargear": "Hellguns, plasma guns", "notes": "Cordon", "count": "10",
+              "subordinates": [
+                { "folk": "inquisition", "icon": "sniper", "relation": "embedded", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+                  "name": "Trooper Sorrel", "notes": "Marksman" }
+              ] },
+            { "folk": "inquisition", "icon": "infantry", "mod1": "flamer", "mod2": "carapace", "size": "squad", "attachedto": "3rd Mission", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+              "name": "3rd Squad", "commander": "Sgt. Haake", "wargear": "Hellguns, flamers", "notes": "With the Sisters", "count": "10",
+              "subordinates": [
+                { "folk": "inquisition", "icon": "medical", "relation": "embedded", "fill": "custom", "colour": "#34343a", "charge": "custom", "chargecolour": "#f4ecd8", "colourname": "Inquisitor's household",
+                  "name": "Trooper Ansk", "notes": "Medicae" }
+              ] }
+          ] },
+        { "folk": "navy", "icon": "w40-valkyrie-assault-carrier", "size": "section", "relation": "support",
+          "name": "Valkyrie Flight", "throng": "Imperial Navy", "commander": "Flt. Lt. Verrin", "wargear": "2 Valkyries", "count": "8" }
+      ] },
+    { "folk": "sororitas", "icon": "w40-canoness", "size": "company", "layout": "vertical", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+      "name": "3rd Mission", "commander": "Canoness Crescentia Morel", "notes": "Clear the lower shrine", "throng": "Order of the Bloody Rose", "wargear": "3 Rhinos, 2 Immolators", "hqcount": "4", "hqkit": "3 Rhinos",
+      "subordinates": [
+        { "folk": "sororitas", "icon": "w40-palatine", "relation": "embedded", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+          "name": "Palatine Odile Ferrand", "notes": "Second-in-command" },
+        { "folk": "sororitas", "icon": "w40-imagifier", "relation": "embedded", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+          "name": "Sister Lucasta", "notes": "Imagifier of St. Mina" },
+        { "folk": "sororitas", "icon": "w40-celestian-sacresants", "size": "squad", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+          "name": "Celestian Sacresants", "commander": "Sister Superior Oriane", "wargear": "Anointed halberds", "notes": "Guard the Canoness", "count": "5",
+          "subordinates": [
+            { "folk": "sororitas", "icon": "w40-hospitallers", "relation": "embedded",
+              "name": "Sister Beatrix", "notes": "Hospitaller, Order of Serenity" }
+          ] },
+        { "folk": "sororitas", "icon": "w40-battle-sisters", "size": "squad", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+          "name": "Battle Sisters", "commander": "Sister Superior Clemence", "wargear": "Boltguns", "count": "10",
+          "subordinates": [
+            { "folk": "sororitas", "icon": "w40-dialogus", "relation": "embedded",
+              "name": "Sister Ismene", "notes": "Dialogus, Order of the Lexicon" },
+            { "folk": "sororitas", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+              "name": "Sister Avice", "wargear": "Simulacrum Imperialis" }
+          ] },
+        { "folk": "sororitas", "icon": "w40-dominions", "size": "squad", "attachedto": "Storm Troopers", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+          "name": "Dominions", "commander": "Sister Superior Jacinthe", "wargear": "Meltaguns, 2 Immolators", "notes": "With the storm troopers", "count": "10",
+          "subordinates": [
+            { "folk": "sororitas", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+              "name": "Sister Ottilie", "wargear": "Condemnor boltgun" }
+          ] },
+        { "folk": "sororitas", "icon": "w40-sisters-repentia", "size": "squad", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+          "name": "Sisters Repentia", "commander": "Repentia Superior Severine", "wargear": "Penitent eviscerators", "count": "8",
+          "subordinates": [
+            { "folk": "sororitas", "icon": "hero", "relation": "embedded", "fill": "custom", "colour": "#a8201c", "charge": "custom", "chargecolour": "#ffffff", "colourname": "Order of the Bloody Rose",
+              "name": "Sister Yolande", "notes": "Former Palatine" }
+          ] }
+      ] }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "mode": "40k",
+  "look": { "style": "commissariat", "title": "Officio Assassinorum", "footer": "Exitus acta probat", "sizenames": "platoon=Execution force, team=Element" },
+  "unit": {
+    "folk": "assassinorum", "size": "platoon", "emblem": "M44,38 L56,38 L56,80 L50,100 L44,80 Z M28,28 L72,28 L72,37 L28,37 Z M46,9 L54,9 L54,28 L46,28 Z M43,0 L57,0 L57,8 L43,8 Z M0,58 L30,58 M70,58 L100,58", "emblemname": "All six temples",
+    "name": "Execution Force Vesper", "commander": "Casimir Rhun", "notes": "Sanctioned by the High Lords",
+    "subordinates": [
+      { "folk": "inquisition", "icon": "w40-ordo-sicarius", "relation": "embedded",
+        "name": "Inquisitor Straub", "notes": "Ordo Sicarius observer" },
+      { "folk": "assassinorum", "icon": "sniper", "size": "team",
+        "name": "Overwatch Element", "wargear": "Spotting scopes", "count": "3",
+        "subordinates": [
+          { "folk": "assassinorum", "icon": "w40-vindicare-assassin", "relation": "embedded", "fill": "custom", "colour": "#7a1616", "colourname": "Temple assassins",
+            "name": "Casimir Rhun", "notes": "Vindicare, commander", "wargear": "Exitus rifle" }
+        ] },
+      { "folk": "assassinorum", "icon": "recon", "size": "team",
+        "name": "Infiltration Element", "wargear": "Forged papers", "count": "5",
+        "subordinates": [
+          { "folk": "assassinorum", "icon": "w40-callidus-assassin", "relation": "embedded", "fill": "custom", "colour": "#7a1616", "colourname": "Temple assassins",
+            "name": "Perdita", "notes": "Callidus", "wargear": "Phase sword" },
+          { "folk": "assassinorum", "icon": "w40-venenum-assassin", "relation": "embedded", "fill": "custom", "colour": "#7a1616", "colourname": "Temple assassins",
+            "name": "Ignace Quaye", "notes": "Venenum", "wargear": "Toxin ejector" }
+        ] },
+      { "folk": "assassinorum", "icon": "infantry", "mod2": "drop", "size": "team",
+        "name": "Assault Element", "wargear": "2 drop pods", "count": "6",
+        "subordinates": [
+          { "folk": "assassinorum", "icon": "w40-eversor-assassin", "relation": "embedded", "fill": "custom", "colour": "#7a1616", "colourname": "Temple assassins",
+            "name": "Tamerlane", "notes": "Eversor, in cryo-stasis", "wargear": "Executioner pistol" },
+          { "folk": "assassinorum", "icon": "w40-culexus-assassin", "relation": "embedded", "fill": "custom", "colour": "#7a1616", "colourname": "Temple assassins",
+            "name": "Tacita", "notes": "Culexus", "wargear": "Animus speculum" }
+        ] },
+      { "folk": "assassinorum", "icon": "w40-tactical-cogitator", "size": "team",
+        "name": "Intelligence Cell", "wargear": "Cogitators", "count": "9",
+        "subordinates": [
+          { "folk": "assassinorum", "icon": "w40-vanus-assassin", "relation": "embedded", "fill": "custom", "colour": "#7a1616", "colourname": "Temple assassins",
+            "name": "Yusra Adair", "notes": "Vanus Infocyte", "wargear": "Data phages" },
+          { "folk": "telepathica", "icon": "astropath", "relation": "embedded",
+            "name": "Astropath Ennio", "notes": "Link to Terra" }
+        ] },
+      { "folk": "assassinorum", "icon": "lander", "size": "section",
+        "name": "Extraction Section", "commander": "Shipmaster Adeyemi", "hqcount": "1",
+        "subordinates": [
+          { "folk": "assassinorum", "icon": "w40-arvus-lighter", "size": "team",
+            "name": "Flight Crew", "commander": "Pilot Okonjo", "wargear": "2 Arvus lighters", "count": "4" },
+          { "folk": "tempestus", "icon": "w40-tempestus-scions", "size": "squad", "relation": "attached",
+            "name": "Scion Squad", "throng": "Militarum Tempestus", "commander": "Tempestor Radek", "wargear": "Hot-shot lasguns", "count": "10",
+            "subordinates": [
+              { "folk": "tempestus", "icon": "medical", "relation": "embedded",
+                "name": "Scion Hollis", "notes": "Medicae" }
+            ] }
+        ] }
+    ]
+  }
+}
