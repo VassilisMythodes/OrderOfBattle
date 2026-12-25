@@ -392,9 +392,8 @@ checksum in the workflow too. Until then the build stops.
   data or a traced image into one.
 - `src/main.rs`: connects the page to the renderer.
 - `src/presets.rs` and `presets/`: the example charts and the test that checks them.
-- `unit-icons/`: the icons of the forces in `imperial-forces-categories.md` that the icon library
-  (`Order-of-Battle-1500-SVG-Icons.zip`) lacks, as SVG files in the library's format. The same artwork
-  is in `src/imperial.rs`.
+- `unit-icons/`: the 54 icons that were added to the library of 1,500 for the forces in
+  `imperial-forces-categories.md`, as SVG files. The same artwork is in `src/imperial.rs`.
 - `index.html`: the page.
 
 ## Credits
