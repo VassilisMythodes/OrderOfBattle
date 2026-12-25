@@ -1,0 +1,82 @@
+{
+  "mode": "fantasy",
+  "look": { "style": "ledger", "lettering": "grenze", "crest": "book", "seal": "wax", "border": "gothic", "title": "Household Roll of Castle Kaltenbruch", "marking": "Not for the eyes of Stirland's assessors", "footer": "Made up to Geheimnisnacht, 2515 IC", "sizenames": "company=Household, troop=Office" },
+  "unit": {
+    "folk": "undead", "icon": "wf-vampire-lord", "size": "company",
+    "name": "Castle Kaltenbruch", "commander": "Count Ignatz von Kaltenbruch", "notes": "Of the von Carstein blood, by his account", "location": "Hunger Wood, Sylvania", "hqcount": "4",
+    "subordinates": [
+      { "folk": "undead", "icon": "necromancers", "relation": "embedded",
+        "name": "Wendelin Tropp", "notes": "Steward since 2454, keeps this roll" },
+      { "folk": "undead", "icon": "wf-tomb-banshee", "relation": "embedded",
+        "name": "Countess Ermengard", "notes": "Died 2203. Heard nightly since" },
+      { "folk": "manling", "icon": "penal", "relation": "embedded",
+        "name": "Florian Zell of Nuln", "notes": "Guest since 2509, on his ninth portrait" },
+      { "folk": "undead", "icon": "wf-wight-king", "size": "troop",
+        "name": "Castle Guard", "commander": "Seneschal Hathumar", "notes": "Wight King, older than the castle", "hqcount": "1",
+        "subordinates": [
+          { "folk": "undead", "icon": "wf-grave-guard", "mod1": "shields", "mod2": "elite", "size": "file",
+            "name": "Grave Guard", "wargear": "Wight blades, shields", "location": "Keep", "notes": "From the Seneschal's barrow", "count": "20" },
+          { "folk": "undead", "icon": "skeletons", "mod1": "polearms", "size": "file", "status": "destroyed",
+            "name": "Gate Watch", "wargear": "Spears, shields", "location": "Gatehouse", "notes": "Witch hunters' raid, 2514. To be raised", "count": "20",
+            "subordinates": [
+              { "folk": "undead", "icon": "skeletons", "relation": "embedded",
+                "name": "Sergeant Brandl", "notes": "Skull not yet found" }
+            ] },
+          { "folk": "undead", "icon": "wf-varghulf", "size": "lone",
+            "name": "Varghulf", "location": "East cellar", "notes": "The Count's brother, not spoken of", "count": "1" }
+        ] },
+      { "folk": "undead", "icon": "wf-master-of-horse", "size": "troop",
+        "name": "Stables and Kennels", "commander": "Lady Sibylle von Kaltenbruch", "notes": "Heir since 2247", "hqcount": "2",
+        "subordinates": [
+          { "folk": "manling", "icon": "wf-caravan-master", "relation": "embedded",
+            "name": "Costin Barbu", "notes": "Coachman, Strigany. Meets guests at the inn" },
+          { "folk": "undead", "icon": "wf-black-knights", "mod1": "polearms", "mod2": "mounted", "size": "band",
+            "name": "Black Knights", "wargear": "Lances, 6 Skeletal Steeds", "notes": "Formerly Knights of the Raven", "count": "6",
+            "subordinates": [
+              { "folk": "undead", "icon": "wf-knights-of-the-raven", "relation": "embedded",
+                "name": "Preceptor Gerwin", "notes": "Hell Knight. Has not noticed he is dead" }
+            ] },
+          { "folk": "undead", "icon": "wf-black-coach", "size": "lone",
+            "name": "Black Coach", "wargear": "2 Nightmares", "notes": "Driven by a Cairn Wraith", "count": "1",
+            "subordinates": [
+              { "folk": "undead", "icon": "vampires", "relation": "embedded",
+                "name": "Count Adalbrecht", "notes": "The Count's sire. Resting since Hel Fenn" }
+            ] },
+          { "folk": "undead", "icon": "wf-corpse-cart", "size": "lone", "attachedto": "Village Levy",
+            "name": "Corpse Cart", "wargear": "1 Unholy Lodestone", "notes": "Rounds on Festag", "count": "1",
+            "subordinates": [
+              { "folk": "undead", "icon": "wf-grave-diggers", "relation": "embedded",
+                "name": "Corpsemaster Ansgar Mohn", "notes": "The steward's apprentice" }
+            ] },
+          { "folk": "undead", "icon": "wf-dire-wolves", "size": "band", "status": "bloodied",
+            "name": "Dire Wolves", "location": "Kennels", "notes": "Stirland pays a bounty on pelts", "count": "7",
+            "subordinates": [
+              { "folk": "undead", "icon": "wf-dire-wolves", "relation": "embedded",
+                "name": "Gundel", "notes": "Doom Wolf. Allowed indoors" }
+            ] },
+          { "folk": "undead", "icon": "wf-fell-bats", "size": "band",
+            "name": "Fell Bats", "location": "Chapel", "notes": "The chapel is not otherwise used", "count": "9" }
+        ] },
+      { "folk": "undead", "icon": "undeadhost", "mod2": "levy", "size": "troop",
+        "name": "Village Levy", "location": "Unterbruch", "notes": "Answers to the steward", "hqcount": "1",
+        "subordinates": [
+          { "folk": "manling", "icon": "paymaster", "relation": "embedded",
+            "name": "Ludolf Pfeffer", "notes": "Tax collector. Gave notice 2513, refused" },
+          { "folk": "undead", "icon": "zombies", "size": "file",
+            "name": "Zombies", "wargear": "Scythes, flails", "notes": "Bring in the harvest by night", "count": "40",
+            "subordinates": [
+              { "folk": "undead", "icon": "zombies", "relation": "embedded",
+                "name": "Jobst Dunkel", "notes": "Miller. Died owing rent, working it off" }
+            ] },
+          { "folk": "undead", "icon": "zombies", "size": "band", "status": "expected",
+            "name": "Next Winter's Dead", "notes": "Estimate. At present in good health", "count": "15?" },
+          { "folk": "undead", "icon": "wf-crypt-ghouls", "size": "file",
+            "name": "Crypt Ghouls", "location": "Garden of Morr", "notes": "Paid in kind", "count": "18",
+            "subordinates": [
+              { "folk": "undead", "icon": "wf-crypt-ghouls", "relation": "embedded",
+                "name": "Krispin", "notes": "Crypt Ghast, formerly the sexton" }
+            ] }
+        ] }
+    ]
+  }
+}

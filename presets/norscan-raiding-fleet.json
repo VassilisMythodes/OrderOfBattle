@@ -1,0 +1,76 @@
+{
+  "mode": "fantasy",
+  "look": { "style": "runestone", "lettering": "norse", "title": "The Summer Raid on Nordland", "marking": "Aslak raised this stone after his dead", "footer": "Eyvind cut the runes. Read them who can", "sizenames": "company=Fleet, troop=Longship, file=Crew, band=Pack" },
+  "unit": {
+    "folk": "chaos", "icon": "wf-norscan-chieftain", "size": "company",
+    "name": "Aslak's Fleet", "commander": "Jarl Aslak Redkeel", "wargear": "4 Longships", "notes": "Skaelings. Three ships came home", "location": "Sea of Claws", "hqcount": "3",
+    "motto": "They went for gold and fed the Hound",
+    "subordinates": [
+      { "folk": "chaos", "icon": "wf-norscan-shaman-sorcerer", "relation": "embedded",
+        "name": "Gunnvor Bone-Caster", "notes": "Seer. Named the day to sail" },
+      { "folk": "chaos", "icon": "herald", "relation": "embedded",
+        "name": "Eyvind Half-Verse", "notes": "Skald. Watched from the ship" },
+      { "folk": "chaos", "icon": "wf-norscan-longships", "size": "troop", "status": "destroyed", "fill": "custom", "colour": "#2f5673", "colourname": "Blue sail",
+        "name": "Storm Bride", "commander": "Halfdan Gull-Feeder", "wargear": "1 Longship", "notes": "Mermedus took her, and the silver", "count": "44",
+        "subordinates": [
+          { "folk": "chaos", "icon": "wf-chaos-marauders", "relation": "embedded", "fill": "custom", "colour": "#2f5673", "colourname": "Blue sail",
+            "name": "Orm the Swimmer", "notes": "Only he was pulled from the sea" }
+        ] },
+      { "folk": "chaos", "icon": "wf-norscan-longships", "size": "troop", "fill": "custom", "colour": "#8a2b20", "colourname": "Red sail",
+        "name": "Red Hound", "wargear": "1 Longship", "notes": "The jarl's ship", "hqcount": "2", "hqkit": "1 Longship",
+        "subordinates": [
+          { "folk": "chaos", "icon": "wf-sea-raiders", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red sail",
+            "name": "Kolbein One-Eye", "notes": "Steered through the storm" },
+          { "folk": "chaos", "icon": "wf-norscan-greatweapon-raiders", "mod1": "greatweapons", "size": "file", "fill": "custom", "colour": "#8a2b20", "colourname": "Red sail",
+            "name": "Huscarls", "wargear": "Great axes", "count": "24",
+            "deeds": "Hargendorf, Dietershafen", "pips": 2, "pip": "rune",
+            "subordinates": [
+              { "folk": "chaos", "icon": "battlestandard", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red sail",
+                "name": "Hogni Split-Lip", "notes": "Carried the banner ashore" },
+              { "folk": "chaos", "icon": "wf-aspiring-champions", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red sail",
+                "name": "Ivar Aslaksson", "notes": "The jarl's son. First raid" }
+            ] },
+          { "folk": "chaos", "icon": "wf-norscan-reavers", "mod1": "shields", "size": "file", "fill": "custom", "colour": "#8a2b20", "colourname": "Red sail",
+            "name": "Reavers", "wargear": "Axes, shields", "count": "30",
+            "subordinates": [
+              { "folk": "manling", "icon": "penal", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red sail",
+                "name": "Uwe of Hargendorf", "notes": "Thrall. Showed the way in. Freed" }
+            ] },
+          { "folk": "chaos", "icon": "wf-chaos-warhounds", "size": "band", "attachedto": "Grey Widow", "fill": "custom", "colour": "#8a2b20", "colourname": "Red sail",
+            "name": "Houndmasters", "wargear": "12 Warhounds", "notes": "The jarl will not sail with them", "count": "2",
+            "subordinates": [
+              { "folk": "chaos", "icon": "beastmasters", "relation": "embedded", "fill": "custom", "colour": "#8a2b20", "colourname": "Red sail",
+                "name": "Tosti Dog-Father", "notes": "Sleeps with the pack" }
+            ] }
+        ] },
+      { "folk": "chaos", "icon": "wf-norscan-longships", "size": "troop", "fill": "custom", "colour": "#62666c", "colourname": "Grey sail",
+        "name": "Grey Widow", "commander": "Thyra Oar-Breaker", "wargear": "1 Longship", "notes": "Shieldmaiden. Held the gate", "hqcount": "2", "hqkit": "1 Longship",
+        "subordinates": [
+          { "folk": "chaos", "icon": "wf-norscan-berserkers", "mod1": "paired", "size": "file", "status": "bloodied", "fill": "custom", "colour": "#62666c", "colourname": "Grey sail",
+            "name": "Berserkers", "wargear": "Paired axes", "notes": "Twelve did not come back", "count": "24",
+            "subordinates": [
+              { "folk": "chaos", "icon": "wf-norscan-berserkers", "relation": "embedded", "status": "destroyed", "fill": "custom", "colour": "#62666c", "colourname": "Grey sail",
+                "name": "Svein Bare-Chest", "notes": "Fell at the wall of Dietershafen" }
+            ] },
+          { "folk": "chaos", "icon": "wf-norscan-reavers", "mod1": "shields", "size": "file", "fill": "custom", "colour": "#62666c", "colourname": "Grey sail",
+            "name": "Reavers", "wargear": "Axes, shields", "count": "26",
+            "subordinates": [
+              { "folk": "chaos", "icon": "wf-norscan-reavers", "relation": "embedded", "fill": "custom", "colour": "#62666c", "colourname": "Grey sail",
+                "name": "Bjarni Sigurdsson", "notes": "Stayed in Nordland. Took a wife" }
+            ] }
+        ] },
+      { "folk": "chaos", "icon": "wf-norscan-longships", "size": "troop", "fill": "custom", "colour": "#111214", "colourname": "Black sail",
+        "name": "Salt Raven", "commander": "Kari Quiet-Step", "wargear": "1 Longship", "notes": "Found the unguarded beach", "hqcount": "2", "hqkit": "1 Longship",
+        "subordinates": [
+          { "folk": "chaos", "icon": "wf-marauder-hunters", "mod1": "bow", "size": "file", "fill": "custom", "colour": "#111214", "colourname": "Black sail",
+            "name": "Huntsmen", "wargear": "Bows", "count": "16" },
+          { "folk": "chaos", "icon": "wf-marauder-throwing-axes", "mod1": "throwaxes", "size": "file", "fill": "custom", "colour": "#111214", "colourname": "Black sail",
+            "name": "Skirmishers", "wargear": "Throwing axes", "count": "20",
+            "subordinates": [
+              { "folk": "chaos", "icon": "wf-werekin", "relation": "embedded", "fill": "custom", "colour": "#111214", "colourname": "Black sail",
+                "name": "Skarde Two-Skins", "notes": "Werekin. Ate the harbour watch" }
+            ] }
+        ] }
+    ]
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "mode": "40k",
+  "look": { "style": "krieg", "lines": "barbed", "crest": "skull", "title": "Vectorium of the Slow Ferment", "marking": "Tallyman's roll, seventh week of the siege", "footer": "Strength 343, seven times seven times seven", "sizenames": "battalion=Vectorium, company=Horde, platoon=Colony" },
+  "unit": {
+    "folk": "chaos", "icon": "w40-death-guard-plague-marines", "size": "battalion", "pips": 7, "pip": "skull",
+    "name": "The Slow Ferment", "commander": "Lord of Contagion Gaddis Quinsy", "notes": "Take the hive. No haste", "throng": "7th Plague Company", "deeds": "Seven worlds, all quiet now", "hqcount": "4",
+    "subordinates": [
+      { "folk": "chaos", "icon": "scribe", "relation": "embedded",
+        "name": "Hebdon Whitlow", "notes": "Tallyman, keeps this roll", "wargear": "7 ledgers" },
+      { "folk": "chaos", "icon": "w40-warp-sorcerer", "relation": "embedded",
+        "name": "Yevan Ague", "notes": "Malignant Plaguecaster", "wargear": "Corrupted staff" },
+      { "folk": "chaos", "icon": "apothecary", "relation": "embedded",
+        "name": "Maltus Grippe", "notes": "Plague Surgeon", "wargear": "Tainted narthecium" },
+      { "folk": "chaos", "icon": "w40-deathshroud-bodyguard", "size": "team", "mod1": "melee",
+        "name": "Deathshroud", "wargear": "Manreapers", "notes": "Guard and judge the Lord", "count": "3" },
+      { "folk": "chaos", "icon": "w40-blightlord-terminators", "size": "squad", "mod1": "melee", "attachedto": "5th Colony",
+        "name": "Blightlords", "wargear": "Bubotic axes", "notes": "With the 5th Colony", "count": "7",
+        "subordinates": [
+          { "folk": "chaos", "icon": "w40-exalted-champion", "relation": "embedded",
+            "name": "Kastor Scurf", "notes": "Blightlord Champion", "wargear": "Flail of corruption" }
+        ] },
+      { "folk": "chaos", "icon": "w40-poxwalkers", "size": "company",
+        "name": "Poxwalkers", "wargear": "Improvised weapons", "notes": "Numbers made up locally", "count": "273",
+        "subordinates": [
+          { "folk": "chaos", "icon": "w40-planetary-governor", "relation": "embedded",
+            "name": "Aurel Varnholt", "notes": "Formerly the governor" }
+        ] },
+      { "folk": "chaos", "icon": "w40-death-guard-plague-marines", "size": "platoon",
+        "name": "5th Colony", "commander": "Lord Ulmer Murrain", "notes": "Headquarters is 1st Squad", "throng": "2nd Maladictum, 3rd Sepsis Cohort", "wargear": "7 Rhinos", "hqcount": "7", "hqkit": "1 Rhino",
+        "subordinates": [
+          { "folk": "chaos", "icon": "signals", "relation": "embedded",
+            "name": "Dunmar Croup", "notes": "Noxious Blightbringer", "wargear": "Cursed plague bell" },
+          { "folk": "chaos", "icon": "w40-helbrute", "relation": "embedded",
+            "name": "Old Hadrak", "notes": "Helbrute, counted as one" },
+          { "folk": "chaos", "icon": "w40-death-guard-plague-marines", "size": "squad", "stack": 4,
+            "name": "2nd to 5th Squads", "wargear": "Boltguns, plague knives, 1 Rhino", "count": "7" },
+          { "folk": "chaos", "icon": "w40-death-guard-plague-marines", "size": "squad", "mod1": "grenades",
+            "name": "6th Squad", "wargear": "Blight launchers, 1 Rhino", "count": "7",
+            "subordinates": [
+              { "folk": "chaos", "icon": "w40-munition-handlers", "relation": "embedded",
+                "name": "Sebald Tetter", "notes": "Biologus Putrifier", "wargear": "Hyper blight grenades" }
+            ] },
+          { "folk": "chaos", "icon": "w40-death-guard-plague-marines", "size": "squad", "mod1": "flamer",
+            "name": "7th Squad", "wargear": "Plague belchers, 1 Rhino", "count": "7",
+            "subordinates": [
+              { "folk": "chaos", "icon": "w40-field-mess", "relation": "embedded",
+                "name": "Tobren Rheum", "notes": "Foul Blightspawn", "wargear": "Plague sprayer" }
+            ] },
+          { "folk": "chaos", "icon": "w40-nurglings", "size": "section", "relation": "support",
+            "name": "Nurglings", "notes": "Will not hold still", "count": "49?" }
+        ] },
+      { "folk": "chaos", "icon": "w40-plagueburst-crawler", "size": "section",
+        "name": "Siege Engines", "commander": "Lord of Virulence Thol Glanders", "hqcount": "2",
+        "subordinates": [
+          { "folk": "chaos", "icon": "w40-foetid-bloat-drone", "relation": "embedded",
+            "name": "Seventh Drone", "notes": "The first six were lost", "wargear": "Fleshmower" },
+          { "folk": "chaos", "icon": "w40-plagueburst-crawler", "size": "team",
+            "name": "Plagueburst Crawlers", "wargear": "Mortars, entropy cannons", "count": "2" },
+          { "folk": "chaos", "icon": "w40-blight-hauler", "size": "team", "mod1": "melta", "direction": 90,
+            "name": "Blight-haulers", "wargear": "Multi-meltas", "count": "3" }
+        ] }
+    ]
+  }
+}
