@@ -36,7 +36,7 @@ Words used here:
 - Colour coding is by a group name typed on each person (a house, a clan, a dynasty). The tree picks a colour for each group, or the user picks one. Icons are about 30 per preset, taken by id from the icons the app already has.
 - A later use, such as a military chain of command, is one more preset table. Section 4.5 lists what else can be added and where.
 - The build is a foundation done by the lead alone, then five lanes in three waves, two agents at a time.
-- Two things are the user's to decide before the build: the tab's label (a fourth tab does not fit the app bar as it is, see 5.1) and whether partners are persons on the tree (5.2).
+- The two decisions the build waited for are made: the second tab becomes "40K", so that a fourth fits the app bar (5.1), and partners are persons on the tree (5.2).
 
 ## 1. The goal
 
@@ -311,7 +311,7 @@ Max width and Max height (`#wide`, `#tall`) are there too. They have no name and
 
 - **Link**: the format of today. `mode=tree-40k` at its head, then the settings, then the first person's fields, then every other person as `&sub=<depth>&` and their fields.
 - **File**: the format of today, `{ "mode": "tree-40k", "look": { … }, "unit": { … } }`, each person holding those under them as `"subordinates"` (5.5).
-- **A file of the other editor is turned away with a message that names the tab**: "This file is a family tree. Open it on the Family tree tab." and "This file is an order of battle chart. Open it on the Fantasy or Warhammer 40,000 tab." The page cannot do better: it reads a file through the forms it has (trap 7.8).
+- **A file of the other editor is turned away with a message that names the tab**: "This file is a family tree. Open it on the Family tree tab." and "This file is an order of battle chart. Open it on the Fantasy or 40K tab." The page cannot do better: it reads a file through the forms it has (trap 7.8).
 - A tree file of another preset opens in that preset, as a 40k chart opens from the Fantasy tab today.
 - A branch file is added only to a tree of the same preset.
 - Pictures are kept as today: `emblem` and `crestown` are in `symbol::DEVICES`.
@@ -462,6 +462,8 @@ The first choice of each is the recommendation.
 
 ### 5.1 The tab's label and the width of the app bar
 
+**Decided by the user on 2026-12-25: choice 1, "40K".**
+
 A fourth tab does not fit the bar as it is. Measured in headless Chrome with today's markup and stylesheet (section 12):
 
 | Labels of the four tabs | Width the open bar needs | At 1350 px | At 761 and 768 px (folded bar) |
@@ -477,6 +479,8 @@ A fourth tab does not fit the bar as it is. Measured in headless Chrome with tod
 4. Keep the labels and show the tabs as a list on narrow windows.
 
 ### 5.2 Partners
+
+**Decided by the user on 2026-12-25: choice 1, persons on the tree.**
 
 1. **Partners are persons on the tree, drawn beside the person** (3.2, 3.8).
 2. A line of text on the person's card ("m. Berta"). Far less to build. A partner then has no icon, no colour and no house, and children by different partners cannot be told apart.
@@ -554,7 +558,7 @@ A fourth tab does not fit the bar as it is. Measured in headless Chrome with tod
 
 ## 8. The plan
 
-One branch, `family-tree`, from `main`. One pull request at the end, left for the user to merge. The 5.x decisions are asked before the foundation starts.
+One branch, `family-tree`, from `main`. One pull request at the end, left for the user to merge. The decisions of section 5 that are still open are asked before the foundation starts.
 
 ### 8.1 Foundation: the lead alone, before any agent
 
@@ -649,7 +653,8 @@ On 2026-12-25, at `0ddae5b`, working tree clean.
 
 ## 13. Progress
 
-- [ ] 5.1 to 5.7 decided by the user
+- [x] 5.1 and 5.2 decided by the user
+- [ ] 5.3 to 5.7 decided by the user
 - [ ] Foundation, steps 1 to 7
 - [ ] Wave 1: lane A, lane B
 - [ ] The user has seen the galleries
