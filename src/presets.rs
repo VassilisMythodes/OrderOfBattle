@@ -1,4 +1,4 @@
-//! The example charts: each one a chart saved as JSON, just as Save chart writes one and Open… reads
+//! The example charts and trees: each one saved as JSON, just as Save chart writes one and Open… reads
 //! it. The page offers those of its own mode.
 
 /// (mode, as `symbol::choices` names it; the heading it is listed under, if any; the chart's name; the chart as a JSON file)
@@ -21,6 +21,9 @@ pub const PRESETS: &[(&str, &str, &str, &str)] = &[
     ("40k", "Other", "Death Guard Vectorium", include_str!("../presets/death-guard-vectorium.json")),
     ("40k", "Other", "Rogue Trader Expedition", include_str!("../presets/rogue-trader-expedition.json")),
     ("40k", "Other", "Hostile Ork Waaagh!", include_str!("../presets/hostile-ork-waaagh.json")),
+    ("tree", "", "Dwarf Clan Quernstone", include_str!("../presets/dwarf-clan-quernstone.json")),
+    ("tree-40k", "", "Rogue Trader Dynasty", include_str!("../presets/rogue-trader-dynasty.json")),
+    ("tree-free", "", "Harbour Rescue Service", include_str!("../presets/harbour-rescue-service.json")),
 ];
 
 #[cfg(test)]
@@ -30,7 +33,7 @@ mod tests {
     use crate::packs::{pack, PACKS};
     use crate::symbol::{arrange, chart, checks, compare, dress, facing, force, lean, slug, Unit, MAX_UNITS, VIEWS};
     use crate::{lineage, symbol};
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
     use std::iter::Peekable;
     use std::str::Chars;
     use std::sync::LazyLock;
@@ -216,7 +219,9 @@ mod tests {
                 (None, Some("text"), Json::Str(t)) => {
                     let most: usize = attr(tag.unwrap(), "maxlength").unwrap().parse().unwrap();
                     assert!(t.chars().count() <= most && t.trim() == t && !t.is_empty(), "{what}: {key} {t:?} is empty, padded or over {most} characters");
-                    let drawn = |c: char| c == ' ' || FONT.iter().any(|g| g.0 == c);
+                    // the examples of the Family tree tab have a line break where the field takes one
+                    let lines = pack(mode).is_some() && tag.unwrap().starts_with("textarea");
+                    let drawn = |c: char| c == ' ' || lines && c == '\n' || FONT.iter().any(|g| g.0 == c);
                     assert!(t.chars().flat_map(char::to_uppercase).all(drawn), "{what}: {key} {t:?} has a letter the font cannot draw");
                     t.clone()
                 }
@@ -295,7 +300,7 @@ mod tests {
         for (mode, _, name, text) in PRESETS {
             assert_eq!(std::fs::read_to_string(format!("presets/{}.json", slug(name))).unwrap(), *text, "{name} is not its own file");
             let mut look = |list: &[Unit], _: &[Vec<usize>]| {
-                let (svg, [w, h], boxes) = chart(list);
+                let (svg, [w, h], boxes) = if pack(mode).is_some() { lineage::chart(list) } else { chart(list) };
                 // the numbers drawn are all numbers: the titles may well say "infantry"
                 let drawn = svg.split(['"', '(']).filter(|v| v.starts_with(|c: char| c == 'M' || c == '-' || c.is_ascii_digit()));
                 assert!(w.is_finite() && h.is_finite() && boxes.len() == list.len() && drawn.clone().count() > list.len(), "{name}");
@@ -305,6 +310,16 @@ mod tests {
                 }
             };
             open(mode, name, text, |list| {
+                if pack(mode).is_some() {
+                    wrong.extend(lineage::checks(list).into_iter().map(|c| format!("{name}: {c}")));
+                    (0..list.len()).for_each(|i| drop(symbol::tests::check(&lineage::card(list, i))));
+                    lineage::arrange(list, |list, _| {
+                        let svg = lineage::chart(list).0;
+                        let strays: Vec<&str> = svg.split_once("</title>").unwrap().1.split('<').skip(1).filter(|t| !["path ", "g ", "g>", "/g>", "/svg>", "title>", "/title>"].iter().any(|s| t.starts_with(s))).collect();
+                        assert!(strays.is_empty(), "{name}: {strays:?}");
+                    });
+                    return lineage::arrange(list, &mut look);
+                }
                 // every formation's figures add up, and units alike wear alike, in the whole chart, as the page checks it:
                 // a view leaves out the units that are collapsed or hidden
                 wrong.extend(checks(list).into_iter().map(|c| format!("{name}: {}", c.0)));
@@ -315,6 +330,41 @@ mod tests {
         }
         assert!(wide.is_empty(), "the sheet would have to scroll: {wide:?}");
         assert!(wrong.is_empty(), "examples that do not add up:\n{}", wrong.join("\n"));
+    }
+
+    /// The example trees show between them all that a tree can say: every tie, mark and status, partners
+    /// on both sides of a person with children by each, groups in the theme's colours and in one that was picked, and long text.
+    #[test]
+    fn example_trees_show_every_tie_and_mark() {
+        let (mut used, mut looks) = (HashSet::new(), HashSet::new());
+        let (mut two_partners, mut alone, mut many_groups, mut picked, mut long, mut broken) = (false, false, false, false, false, false);
+        for (mode, _, name, text) in PRESETS.iter().filter(|p| pack(p.0).is_some()) {
+            open(mode, name, text, |list| {
+                let set = |i: usize, key: &str| !list[i].1(key).is_empty();
+                let up = |i| symbol::over(list, i);
+                assert!((10..=16).contains(&list.len()) && looks.insert(list[0].1("style")) && set(0, "title") && set(0, "footer"), "{name}");
+                assert_eq!((0..list.len()).map(|i| list[i].1("name")).collect::<HashSet<_>>().len(), list.len(), "{name}: a person without a name, or two with one");
+                let mut colours = HashMap::new();
+                for i in 0..list.len() {
+                    used.extend(["tie", "rank", "status"].map(|key| (key, list[i].1(key))));
+                    assert!(set(i, "name") && lineage::partner(list, i) == lineage::TIES.iter().any(|t| t.2 && t.0 == list[i].1("tie")), "{name}: a partner of nobody");
+                    let parents = |j: usize| up(j).is_some_and(|p| lineage::partner(list, p) && up(p) == Some(i));
+                    two_partners |= (0..list.len()).filter(|&j| parents(j)).map(up).collect::<HashSet<_>>().len() > 1;
+                    alone |= up(i).is_some_and(|p| !lineage::partner(list, p)) && ["", "natural", "adopted"].contains(&list[i].1("tie").as_str());
+                    if list[i].1("fill") == "custom" {
+                        assert!(set(i, "group") && colours.insert(list[i].1("colour"), list[i].1("group")).is_none(), "{name}: one custom colour twice");
+                    }
+                    long |= list[i].1("notes").matches(". ").count() > 0;
+                    broken |= list[i].1("role").contains('\n');
+                }
+                many_groups |= lineage::groups(list).len() > 2 && colours.is_empty();
+                picked |= !colours.is_empty();
+            });
+        }
+        let all = lineage::TIES[1..].iter().map(|t| ("tie", t.0)).chain(lineage::RANKS.iter().map(|r| ("rank", *r))).chain(lineage::STATUSES.iter().map(|s| ("status", s.0)));
+        let missing: Vec<_> = all.filter(|(key, id)| !used.contains(&(*key, id.to_string()))).collect();
+        assert!(missing.is_empty(), "no example shows {missing:?}");
+        assert_eq!([two_partners, alone, many_groups, picked, long, broken], [true; 6]);
     }
 
     /// Every pick-one field of every mode has its control on the page, which fills them all as it opens: a
@@ -447,7 +497,10 @@ mod tests {
     fn examples_gallery() {
         std::fs::create_dir_all("target/examples").unwrap();
         for (mode, _, name, text) in PRESETS {
-            let svg = open(mode, name, text, |list| arrange(list, |list, _| dress(&chart(list).0, list[0].1)));
+            let svg = open(mode, name, text, |list| match pack(mode) {
+                Some(_) => lineage::arrange(list, |list, _| dress(&lineage::chart(list).0, list[0].1)),
+                None => arrange(list, |list, _| dress(&chart(list).0, list[0].1)),
+            });
             std::fs::write(format!("target/examples/{}.svg", slug(name)), svg).unwrap();
         }
         let [a, b] = ["Cadian 731st Infantry Regiment", "Hostile Ork Waaagh!"].map(|name| PRESETS.iter().find(|p| p.2 == name).unwrap());

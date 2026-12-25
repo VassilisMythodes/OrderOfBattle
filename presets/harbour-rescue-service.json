@@ -1,0 +1,31 @@
+{
+  "mode": "tree-free",
+  "look": { "style": "plain", "title": "Wennport Harbour Rescue", "lettering": "military", "footer": "Out in any weather", "keynames": "child=Reports to, adopted=Seconded to, sworn=Advises, head=Director, heir=Deputy, regent=Acting head" },
+  "unit": {
+    "name": "Imogen Farrowdale", "role": "Director", "dates": "Since 2019", "folk": "friend", "icon": "garrison", "rank": "head",
+    "subordinates": [
+      { "name": "Desmond Achterby", "role": "Deputy Director\nHead of Operations", "dates": "Since 2021", "group": "Operations", "layout": "vertical",
+        "folk": "friend", "icon": "ship", "rank": "heir",
+        "subordinates": [
+          { "name": "Nell Oxbarrow", "role": "Coxswain, first boat", "dates": "Since 2017", "group": "Operations", "folk": "friend", "icon": "ship" },
+          { "name": "Rowan Teasdown", "role": "Coxswain, second boat", "dates": "Since 2023", "group": "Operations", "folk": "friend", "icon": "ship" },
+          { "name": "Pilar Costanegra", "role": "Head of the lookout station", "dates": "Since 2020", "group": "Operations", "folk": "friend", "icon": "scouts" },
+          { "name": "Piet Vandersloe", "role": "Navigation instructor", "dates": "Until June 2026", "group": "Operations",
+            "notes": "From the harbour pilots", "tie": "adopted", "folk": "friend", "icon": "couriers" }
+        ] },
+      { "name": "Yusuf Kerimbey", "role": "Acting Chief Engineer", "dates": "Since March 2025", "group": "Engineering",
+        "notes": "Until the post is filled", "layout": "vertical", "folk": "friend", "icon": "engineer", "rank": "regent",
+        "subordinates": [
+          { "name": "Greta Sundmark", "role": "Boat mechanic", "dates": "Since 2018", "group": "Engineering", "folk": "friend", "icon": "smith" },
+          { "name": "Owen Prestwold", "role": "Apprentice mechanic", "dates": "Since 2024", "group": "Engineering", "folk": "friend", "icon": "smith" }
+        ] },
+      { "name": "Amara Dovecliffe", "role": "Head of Administration", "dates": "Since 2015", "group": "Administration",
+        "folk": "friend", "icon": "scribe",
+        "subordinates": [
+          { "name": "Lionel Marchbank", "role": "Accountant", "dates": "Since 2022", "group": "Administration", "folk": "friend", "icon": "paymaster" }
+        ] },
+      { "name": "Ines Calloway", "role": "Medical adviser", "dates": "Since 2020",
+        "notes": "Doctor at the town hospital", "tie": "sworn", "folk": "friend", "icon": "healers" }
+    ]
+  }
+}

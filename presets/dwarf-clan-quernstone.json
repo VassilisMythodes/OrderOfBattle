@@ -1,0 +1,43 @@
+{
+  "mode": "tree",
+  "look": { "style": "ledger", "title": "Clan Quernstone of Slategate", "footer": "Slow stones grind true" },
+  "unit": {
+    "name": "Vemund Quernstone", "role": "Founder of the clan", "dates": "Born about 1815 IC", "group": "Clan Quernstone", "status": "uncertain",
+    "notes": "Named in the clan's oaths, but in no written record", "folk": "dwarf", "icon": "ancestors",
+    "subordinates": [
+      { "name": "Steinar Quernstone", "role": "Thane of Slategate", "dates": "1978 to 2297 IC", "group": "Clan Quernstone", "status": "deceased",
+        "folk": "dwarf", "icon": "thane",
+        "subordinates": [
+          { "name": "Thordis Cinderlatch", "role": "Brewmaster", "dates": "2004 to 2310 IC", "group": "Clan Cinderlatch", "status": "deceased",
+            "tie": "spouse", "folk": "dwarf", "icon": "brewmaster",
+            "subordinates": [
+              { "name": "Torgils Quernstone", "role": "Thane of Slategate\nWarden of the Mill Road", "dates": "Born 2121 IC", "group": "Clan Quernstone",
+                "folk": "dwarf", "icon": "thane", "rank": "head",
+                "subordinates": [
+                  { "name": "Yrsa Tallowdelve", "role": "Keeper of the treasury", "dates": "Born 2160 IC", "group": "Clan Tallowdelve",
+                    "tie": "spouse", "folk": "dwarf", "icon": "paymaster",
+                    "subordinates": [
+                      { "name": "Eindri Quernstone", "role": "Captain of the gate", "dates": "Born 2288 IC", "group": "Clan Quernstone",
+                        "folk": "dwarf", "icon": "officers", "rank": "heir" },
+                      { "name": "Signy Quernstone", "role": "Engineer", "dates": "Born 2301 IC", "group": "Clan Quernstone",
+                        "notes": "Runs the pumps of the lower mine", "folk": "dwarf", "icon": "engineer" },
+                      { "name": "Audun Quernstone", "role": "Ranger", "dates": "Born 2391 IC", "group": "Clan Quernstone",
+                        "notes": "Orphan of a caravan guard", "tie": "adopted", "folk": "dwarf", "icon": "hero" }
+                    ] }
+                ] },
+              { "name": "Hedin Quernstone", "role": "Slayer", "dates": "2139 to 2471 IC", "group": "Clan Quernstone", "status": "deceased",
+                "notes": "Took the Slayer Oath in 2466, when goblins burnt the winter caravan he had sworn to guard. Killed by a troll below the pass. The clan holds his oath fulfilled.",
+                "folk": "dwarf", "icon": "slayers" },
+              { "name": "Alfhild Quernstone", "role": "Priestess of Valaya", "dates": "Born 2150 IC", "group": "Clan Quernstone",
+                "folk": "dwarf", "icon": "priest" }
+            ] }
+        ] },
+      { "name": "Oddvar Quernstone", "role": "Runelord", "dates": "2010 to 2402 IC", "group": "Clan Quernstone", "status": "deceased",
+        "folk": "dwarf", "icon": "runelord",
+        "subordinates": [
+          { "name": "Gaut Ashlintel", "role": "Runesmith", "dates": "Born 2255 IC", "group": "Clan Ashlintel",
+            "notes": "Last apprentice of Oddvar, who left him the forge", "tie": "successor", "folk": "dwarf", "icon": "smith" }
+        ] }
+    ]
+  }
+}
