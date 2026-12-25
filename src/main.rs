@@ -2340,8 +2340,9 @@ impl Page {
             let (name, file, data) = (symbol::esc(name), symbol::slug(name), String::from(js_sys::encode_uri_component(text)));
             let _ = write!(
                 html,
-                "<span><a href=\"{}\">{name}</a> <a href=\"data:application/json;charset=utf-8,{data}\" download=\"{file}.json\" aria-label=\"Download {name}\" title=\"Download chart file\"><svg class=\"icon\" aria-hidden=\"true\"><use href=\"#i-download\"/></svg></a></span>",
-                symbol::esc(&link)
+                "<span><a href=\"{}\">{name}</a> <a href=\"data:application/json;charset=utf-8,{data}\" download=\"{file}.json\" aria-label=\"Download {name}\" title=\"Download {} file\"><svg class=\"icon\" aria-hidden=\"true\"><use href=\"#i-download\"/></svg></a></span>",
+                symbol::esc(&link),
+                self.noun()
             );
         }
         self.doc.get_element_by_id("examples").unwrap().insert_adjacent_html("beforeend", &html).unwrap();
