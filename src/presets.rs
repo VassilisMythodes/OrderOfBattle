@@ -27,7 +27,7 @@ pub const PRESETS: &[(&str, &str, &str, &str)] = &[
 mod tests {
     use super::PRESETS;
     use crate::art::FONT;
-    use crate::symbol::{arrange, chart, checks, choices, compare, dress, facing, force, slug, Unit, MAX_UNITS, VIEWS};
+    use crate::symbol::{arrange, chart, checks, choices, compare, dress, facing, force, lean, slug, Unit, MAX_UNITS, VIEWS};
     use std::collections::HashMap;
     use std::iter::Peekable;
     use std::str::Chars;
@@ -294,6 +294,34 @@ mod tests {
                 assert!(host, "{mode:?} {name}: the page has no <select name=\"{name}\"> and no tiles with that id");
             }
         }
+    }
+
+    /// A link leaves out a field only where it is as its form starts, in both modes. A start that changed on the page would
+    /// change every chart whose link has left the old one out.
+    #[test]
+    fn links_leave_out_only_what_the_forms_start_with() {
+        for mode in ["", "40k"] {
+            let picks = choices(mode);
+            for (name, tag) in [form("look"), form("mark")].concat().into_iter().filter(|f| f.0 != "mode") {
+                let (kind, ids) = (attr(tag, "type"), picks.iter().filter(|p| p.0 == name).flat_map(|p| p.1.iter().map(|o| o.0)));
+                // a list or tiles start at the page's own first option, else at the table's
+                let own = include_str!("../index.html").split(tag).nth(1).unwrap();
+                let first = match kind {
+                    Some("checkbox") => if tag.contains(" checked") { "1" } else { "" },
+                    Some(_) => attr(tag, "value").unwrap_or_default(),
+                    None if own.starts_with("><option>1<") => "1",
+                    None if own.starts_with("><option value=\"\">") || own.starts_with("><label>") => "",
+                    None => ids.clone().next().unwrap(),
+                };
+                let always = name == "folk" || kind == Some("checkbox") && first == "1";
+                let blank = (first.is_empty() || matches!(kind, Some("checkbox" | "number"))).then_some("");
+                for v in ids.chain([first, "1", "2"]).chain(blank) {
+                    let left_out = lean(&format!("{name}={}", v.replace('#', "%23"))).is_empty();
+                    assert_eq!(left_out, v == first && !always, "{mode:?} {name}={v}, which starts as {first:?}");
+                }
+            }
+        }
+        assert_eq!([lean("mode="), lean("mode=40k")], ["", "mode=40k"]);
     }
 
     /// Every element the page's code looks up is in index.html, in the form the code expects (improvement.md

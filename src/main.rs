@@ -1844,10 +1844,10 @@ impl Page {
         })
     }
 
-    /// A chart's link as the address holds it, its pictures put away and the rest packed, or none where the
-    /// link is too long to open again.
+    /// A chart's link as the address holds it, its pictures put away, what is as the forms start left out and the
+    /// rest packed, or none where the link is too long to open again.
     fn packed(&self, link: &str) -> Option<String> {
-        let link = self.stow(link);
+        let link = symbol::lean(&self.stow(link));
         let packed = symbol::pack(&link);
         (link.len() <= symbol::MAX_UNPACKED && packed.len() <= LONGEST).then(|| format!("#{packed}"))
     }

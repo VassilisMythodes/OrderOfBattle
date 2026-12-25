@@ -3166,6 +3166,21 @@ pub fn unstow(link: &str, find: &dyn Fn(&str) -> Option<String>) -> String {
     })
 }
 
+/// What the fields that never start blank start as, in either mode, each as a link writes it.
+const STARTS: &[&str] = &[
+    "style=plain", "style=munitorum", "standing=kin", "standing=friend", "stack=1", "status=present", "fill=light", "colour=%23c9a227", "chargecolour=%23f4ecd8", "colour2=%23e0b83c", "pip=star", "scale=100",
+];
+
+/// A link without the fields that are as the forms start, nearly all of them blank: a form leaves a field that a link does
+/// not name as it starts. What says something by its absence stays: a box that starts ticked, as one not named is cleared,
+/// and each unit's folk, as a unit with no field at all is a fresh one.
+// ponytail: the starts are written out, not read off the forms, as links already sent rely on them; a test holds the page to them.
+pub fn lean(link: &str) -> String {
+    // these three start with something in them, so one that is blank was cleared
+    let told = |f: &&str| !STARTS.contains(f) && (!f.ends_with('=') || ["legend=", "labels=", "scale="].contains(f));
+    link.split('&').filter(told).collect::<Vec<_>>().join("&")
+}
+
 /// What a packed link starts with. No field of the forms is named `chart`, so a link from before links
 /// were packed, which starts with a field, is read as it stands.
 const PACKED: &str = "chart=";
@@ -3178,9 +3193,8 @@ pub const MAX_UNPACKED: usize = 1 << 22;
 /// URL-safe base64, which nothing between one browser and another changes in a link.
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-/// A link as the address keeps it: deflated, in URL-safe base64. Every unit spells out every field of
-/// the form, so a chart's units repeat one another, and its link packs to about a third of its length;
-/// a lone mark's gains little.
+/// A link as the address keeps it: deflated, in URL-safe base64. A chart's units repeat one another, so
+/// its link packs well; a lone mark's gains little.
 pub fn pack(link: &str) -> String {
     let mut packed = String::from(PACKED);
     for bytes in miniz_oxide::deflate::compress_to_vec(link.as_bytes(), 9).chunks(3) {
@@ -3923,6 +3937,12 @@ mod tests {
         }
         // a packed link that is broken, or that unpacks to more than any chart, is no chart
         assert_eq!([unpack("chart=AB!"), unpack("chart=AAAA"), unpack(&pack(&"a".repeat(MAX_UNPACKED + 1)))], [""; 3]);
+        // the address leaves out what is as the forms start, so that a chart with nothing set yet is told in a few words,
+        // and nothing else: a box or a size that was cleared is written so
+        let fresh = "mode=40k&style=munitorum&title=&legend=1&folk=guard&icon=&standing=friend&stack=1&status=present&name=&labels=1&fill=light&colour=%23c9a227&pip=star&scale=100";
+        assert_eq!(lean(fresh), "mode=40k&legend=1&folk=guard&labels=1");
+        let set = "legend=&folk=elf&standing=foe&name=100&labels=&scale=&sub=1&folk=dwarf&sub=2&folk=orc&stack=10&labels=1";
+        assert_eq!((lean(set).as_str(), lean(&format!("mode=&{set}&rim=")).as_str()), (set, set));
         // depths that make no tree are pulled into one
         let depths: Vec<usize> = from_link("a=1&sub=7&b=2&sub=0&c=3&sub=x&sub=3&d=4").iter().map(|u| u.0).collect();
         assert_eq!(depths, [0, 1, 0, 1, 2]);
