@@ -157,19 +157,13 @@ fn main() {
         // A fresh chart's link names its mode and nothing else, and its look keeps every default, the key's box ticked.
         let head = page.units.borrow()[0].1.clone();
         fill(&page.look, if head.split('&').all(|f| f.is_empty() || f.starts_with("mode=")) { "" } else { &head });
-        // the rest of the head is the first unit's own, and nothing at all in a fresh chart's link: its form keeps its defaults
-        let own = UrlSearchParams::new_with_str(&page.units.borrow()[0].1).unwrap();
-        for field in query(&page.look).split('&') {
-            own.delete(field.split('=').next().unwrap_or_default());
-        }
-        page.units.borrow_mut()[0].1 = own.to_string().into();
+        page.behead(&mut page.units.borrow_mut());
         let units = page.units.borrow().len();
         page.pass(0..units);
         page.fit(true);
         page.draw();
         page.keep();
         page.show(None);
-        page.examples();
         page.record(&page.now());
         page.shelve(false);
         page.ruled();
@@ -245,7 +239,11 @@ fn main() {
     on("look", "change", |page| page.shelve(false));
     // another tab of this page has kept or forgotten a unit or a mark: this one takes it up, or would write over it
     let win = PAGE.with(|page| page.win.clone());
-    hear(&win, "storage", |page, _| {
+    hear(&win, "storage", |page, event| {
+        // none is named when all was cleared
+        if Reflect::get(&event, &"key".into()).ok().and_then(|key| key.as_string()).is_some_and(|key| key != KEPT && key != MARKS) {
+            return;
+        }
         *page.kept.borrow_mut() = stored(&page.win);
         *page.marks.borrow_mut() = kept_marks(&page.win);
         page.shelve(false);
@@ -302,9 +300,13 @@ fn main() {
             page.changed(at);
         });
     }
+    on("examples-menu", "toggle", |page| {
+        if !page.doc.get_element_by_id("examples").unwrap().has_child_nodes() {
+            page.examples();
+        }
+    });
     on("parent", "change", |page| {
-        let to = page.doc.get_element_by_id("parent").and_then(|s| Reflect::get(&s, &"value".into()).ok()?.as_string()?.parse().ok());
-        page.assign(&[(page.at.get(), to.map_or(Spot::Top, Spot::Under))]);
+        page.assign(&[(page.at.get(), page.held("parent").parse().map_or(Spot::Top, Spot::Under))]);
     });
     for (pane, (id, _)) in TREES.into_iter().enumerate() {
         let tree = PAGE.with(|page| page.doc.get_element_by_id(id).unwrap());
@@ -433,11 +435,11 @@ fn main() {
             page.shelve(true);
         }
     });
-    // one file picker serves the buttons that open a file, and its file goes to the one that asked
-    for (button, asked) in [("open", "chart"), ("add-json", "branch"), ("kept-open", "kept"), ("open-first", "first"), ("open-second", "second")] {
+    // one file picker serves the buttons that open a file, another those that take a picture, and the file goes to the one that asked
+    for (picker, button, asked) in [("file", "open", "chart"), ("file", "add-json", "branch"), ("file", "kept-open", "kept"), ("file", "open-first", "first"), ("file", "open-second", "second"), ("own-pad-file", "own-pad-picture", "picture"), ("own-pad-file", "own-pad-trace", "trace")] {
         on(button, "click", move |page| {
             page.asked.set(asked);
-            page.doc.get_element_by_id("file").unwrap().unchecked_into::<web_sys::HtmlElement>().click();
+            page.doc.get_element_by_id(picker).unwrap().unchecked_into::<HtmlElement>().click();
         });
     }
     let read = Closure::<dyn FnMut(JsValue)>::new(|text: JsValue| {
@@ -451,12 +453,9 @@ fn main() {
         })
     });
     on("file", "change", move |page| {
-        let input: web_sys::HtmlInputElement = page.doc.get_element_by_id("file").unwrap().unchecked_into();
-        if let Some(file) = input.files().and_then(|files| files.get(0)) {
+        if let Some(file) = page.picked("file") {
             let _ = file.text().then(&read);
         }
-        // so that the same file, once mended, can be chosen again
-        input.set_value("");
     });
 
     // The drawing pad: a click adds the point of the grid nearest to it, Enter ends a line.
@@ -490,31 +489,19 @@ fn main() {
     });
     // a pasted path is read as other programs write one, and worn where the pad's choice says
     on("own-pad-import", "click", |page| {
-        let pasted = page.doc.get_element_by_id("own-pad-paste").and_then(|t| Reflect::get(&t, &"value".into()).ok()?.as_string()).unwrap_or_default();
-        match own::import(&pasted) {
+        match own::import(&page.held("own-pad-paste")) {
             Ok(device) => page.put(&device),
-            Err(why) => {
-                page.say(&why);
-            }
+            Err(why) => page.say(&why),
         }
     });
-    // one picker serves both picture buttons, and the picture, once loaded, goes to the one that asked
-    for (button, asked) in [("own-pad-picture", "picture"), ("own-pad-trace", "trace")] {
-        on(button, "click", move |page| {
-            page.asked.set(asked);
-            page.doc.get_element_by_id("own-pad-file").unwrap().unchecked_into::<web_sys::HtmlElement>().click();
-        });
-    }
     on("own-pad-file", "change", |page| {
-        let input: web_sys::HtmlInputElement = page.doc.get_element_by_id("own-pad-file").unwrap().unchecked_into();
-        if let Some(file) = input.files().and_then(|files| files.get(0)) {
+        if let Some(file) = page.picked("own-pad-file") {
             if !["image/png", "image/jpeg", "image/webp"].contains(&file.type_().as_str()) {
                 page.say("That file isn't a PNG, JPEG or WebP image.");
             } else if let Ok(url) = web_sys::Url::create_object_url_with_blob(&file) {
                 page.picture.set_src(&url);
             }
         }
-        input.set_value("");
     });
     let picture = PAGE.with(|page| page.picture.clone());
     hear(&picture, "load", |page, _| page.took());
@@ -580,12 +567,16 @@ fn hang(tree: &Element, html: &str, [w, h]: [f64; 2], paper: &str) {
     tree.set_attribute("style", &format!("--half:{}px;--ratio:{};background:{paper}", w / 2.0, w / h)).unwrap();
 }
 
+/// The list that this browser keeps under `key`, or an empty one: anything but a list is none.
+fn list(win: &Window, key: &str) -> Array {
+    let text = win.local_storage().ok().flatten().and_then(|s| s.get_item(key).ok().flatten());
+    text.and_then(|text| JSON::parse(&text).ok()).filter(Array::is_array).map_or_else(Array::new, JsCast::unchecked_into)
+}
+
 /// The marks kept in this browser, as it holds them now: a stranger's to the page as much as any file,
 /// so only what a field could wear is read, and no more of it than the page keeps.
 fn kept_marks(win: &Window) -> Vec<String> {
-    let text = win.local_storage().ok().flatten().and_then(|s| s.get_item(MARKS).ok().flatten());
-    let list: Array = text.and_then(|text| JSON::parse(&text).ok()).filter(Array::is_array).map_or_else(Array::new, JsCast::unchecked_into);
-    list.iter().filter_map(|m| m.as_string()).filter(|m| wearable(m)).take(MARKS_KEPT).collect()
+    list(win, MARKS).iter().filter_map(|m| m.as_string()).filter(|m| wearable(m)).take(MARKS_KEPT).collect()
 }
 
 /// Whether a field could wear this as a mark: a picture, or a device no longer than a field holds that
@@ -801,8 +792,7 @@ fn on(id: &str, event: &str, act: impl Fn(&Page) + 'static) {
 /// The units kept in this browser, as it holds them now. What it holds is a stranger's to the page as
 /// much as any file: anything but a list is none, and no more of it is read than the page keeps.
 fn stored(win: &Window) -> Array {
-    let text = win.local_storage().ok().flatten().and_then(|s| s.get_item(KEPT).ok().flatten());
-    let kept: Array = text.and_then(|text| JSON::parse(&text).ok()).filter(Array::is_array).map_or_else(Array::new, JsCast::unchecked_into);
+    let kept = list(win, KEPT);
     kept.set_length(kept.length().min(KEEPS));
     kept
 }
@@ -1121,6 +1111,14 @@ impl Page {
         Reflect::set(&self.doc.get_element_by_id("icon-category").unwrap(), &"value".into(), &category.into()).unwrap();
     }
 
+    /// The file chosen in the picker `id`, which is emptied, so that the same file, once mended, can be chosen again.
+    fn picked(&self, id: &str) -> Option<web_sys::File> {
+        let input: web_sys::HtmlInputElement = self.doc.get_element_by_id(id)?.unchecked_into();
+        let file = input.files()?.get(0);
+        input.set_value("");
+        file
+    }
+
     /// What the field `id` holds.
     fn held(&self, id: &str) -> String {
         self.doc.get_element_by_id(id).and_then(|e| Reflect::get(&e, &"value".into()).ok()?.as_string()).unwrap_or_default()
@@ -1307,18 +1305,24 @@ impl Page {
         panes.push(Pane { tree, deployed: list[0].1("view") == symbol::VIEWS[0].0, svg, name, width: w, symbols, places: places.to_vec() });
     }
 
+    /// Takes the look's fields off the head of a chart's link, where they stand ahead of the first unit's own, which stay.
+    fn behead(&self, units: &mut [(usize, String)]) -> String {
+        let (controls, head) = (self.look.elements(), std::mem::take(&mut units[0].1));
+        let (look, own): (Vec<_>, Vec<_>) = head.split('&').partition(|f| controls.named_item(f.split('=').next().unwrap_or_default()).is_some());
+        units[0].1 = own.join("&");
+        look.join("&")
+    }
+
     /// Draws the charts of the Opposition tab side by side, as each file has its chart, and once there are two lists how
     /// their forces compare, on the page and in the picture that is exported.
     fn oppose(&self, sides: &[String; 2]) {
         let links = sides.each_ref().map(|side| unpacked(&self.win, side));
         let charts = links.each_ref().map(|link| {
             let mut units = symbol::from_link(link);
-            // the look's fields are at the head, ahead of the first unit's own. A field that a file leaves out is as the forms start,
-            // but for the mode: a link that names none is a fantasy chart's, also beside one of Warhammer 40,000
-            let head = std::mem::take(&mut units[0].1);
-            let (look, own): (Vec<_>, Vec<_>) = head.split('&').partition(|f| self.look.elements().named_item(f.split('=').next().unwrap_or_default()).is_some());
-            units[0].1 = own.join("&");
-            (units, symbol::fields(&[look.join("&"), "mode=".into(), query(&self.look), query(&self.form)].join("&")))
+            // a field that a file leaves out is as the forms start, but for the mode: a link that names none is a fantasy
+            // chart's, also beside one of Warhammer 40,000
+            let look = self.behead(&mut units);
+            (units, symbol::fields(&[look, "mode=".into(), query(&self.look), query(&self.form)].join("&")))
         });
         let gets = charts.each_ref().map(|(units, look)| units.iter().map(|u| reader(&u.1, look)).collect::<Vec<_>>());
         let lists: [Vec<symbol::Unit>; 2] = [0, 1].map(|k| charts[k].0.iter().zip(&gets[k]).map(|(u, get)| (u.0, get as _)).collect());
@@ -1615,7 +1619,7 @@ impl Page {
     /// The field the pad's work goes into, as its choice names it, and whether it is the look's: the
     /// picked unit's icon or badge, or the chart's crest. None while the page has no such field.
     fn aim(&self) -> Option<(Element, bool)> {
-        let to = self.doc.get_element_by_id("own-pad-to").and_then(|s| Reflect::get(&s, &"value".into()).ok()?.as_string())?;
+        let to = self.held("own-pad-to");
         let crest = to == "crestown";
         Some((if crest { &self.look } else { &self.form }.elements().named_item(&to)?, crest))
     }
@@ -1796,9 +1800,7 @@ impl Page {
         };
         match worn {
             Ok(worn) => self.put(&worn),
-            Err(why) => {
-                self.say(&why);
-            }
+            Err(why) => self.say(&why),
         }
     }
 
@@ -1806,10 +1808,10 @@ impl Page {
     /// unit of the chart's look wearing it as its icon, to be worn again or forgotten.
     fn rack(&self, store: bool) {
         let marks = self.marks.borrow();
-        if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
-            let list: Array = marks.iter().map(|m| JsValue::from(m.as_str())).collect();
-            if JSON::stringify(&list).and_then(|text| storage.set_item(MARKS, &String::from(text))).is_err() {
-                self.say("Browser storage is full. Your saved drawings will be lost when this page closes.");
+        if store {
+            let (storage, list) = (self.win.local_storage().ok().flatten(), marks.iter().map(|m| JsValue::from(m.as_str())).collect::<Array>());
+            if storage.is_none_or(|s| JSON::stringify(&list).and_then(|text| s.set_item(MARKS, &String::from(text))).is_err()) {
+                self.say("Browser storage is full or blocked. Your saved drawings will be lost when this page closes.");
             }
         }
         let look = self.settings();
@@ -1920,10 +1922,7 @@ impl Page {
     fn open_json(&self, text: &str) {
         let url = match self.link(text).and_then(|link| self.opens_at(link)) {
             Ok(url) => url,
-            Err(why) => {
-                self.say(&why);
-                return;
-            }
+            Err(why) => return self.say(&why),
         };
         if self.win.history().unwrap().push_state_with_url(&JsValue::NULL, "", Some(&url)).is_ok() {
             // a change still waiting to be written to the address would write over the chart opened
@@ -1965,10 +1964,7 @@ impl Page {
         });
         let new = match new {
             Ok(new) => new,
-            Err(why) => {
-                self.say(&why);
-                return;
-            }
+            Err(why) => return self.say(&why),
         };
         let (at, more, hosts) = (self.unit(), new.len(), read(&self.units.borrow(), symbol::hosts));
         let stop = branch(&self.units.borrow(), at);
@@ -1997,10 +1993,7 @@ impl Page {
     fn take(&self, text: &str) {
         let file = match parse(text, "a unit") {
             Ok(file) => file,
-            Err(why) => {
-                self.say(&why);
-                return;
-            }
+            Err(why) => return self.say(&why),
         };
         let files: Array = if Array::is_array(&file) { file.unchecked_into() } else { Array::of1(&file) };
         let kept = self.kept.borrow();
@@ -2048,11 +2041,12 @@ impl Page {
     /// this mode's, drawn as it would be added to the chart now, and the file of them all.
     fn shelve(&self, store: bool) {
         let kept = self.kept.borrow();
-        if let (true, Some(storage)) = (store, self.win.local_storage().ok().flatten()) {
+        if store {
+            let storage = self.win.local_storage().ok().flatten();
             match JSON::stringify(&kept).map(String::from) {
                 // a browser without room for them keeps them only while the page is open, which is worth knowing
-                Ok(text) if storage.set_item(KEPT, &text).is_err() => {
-                    self.say("Browser storage is full. Your library will be lost when this page closes. Use Export library to save it as a file.");
+                Ok(text) if storage.is_none_or(|s| s.set_item(KEPT, &text).is_err()) => {
+                    self.say("Browser storage is full or blocked. Your library will be lost when this page closes. Use Export library to save it as a file.");
                 }
                 Ok(_) => {}
                 // units that cannot be written as text leave what the browser holds as it is
@@ -2118,12 +2112,7 @@ impl Page {
         for (field, value) in limits.iter().zip(values) {
             field.set_value(&value);
         }
-        if let Ok(own) = UrlSearchParams::new_with_str(&units[0].1) {
-            for field in query(&self.look).split('&') {
-                own.delete(field.split('=').next().unwrap_or_default());
-            }
-            units[0].1 = own.to_string().into();
-        }
+        self.behead(&mut units);
         let at = at.min(units.len() - 1);
         *self.units.borrow_mut() = units;
         self.pick(at);

@@ -11,9 +11,10 @@ A third tab, Opposition, [compares two charts](#comparing-two-charts).
   927 unit types and 7 chart themes, from plain white to a grudge ledger on vellum, a ranger's
   pencilled map and a runestone.
 - **Warhammer 40,000**: the forces of the Imperium, Chaos and the xenos, with 870 unit types and
-  14 chart themes. The seven Military themes use NATO APP-6 frames, shaped by affiliation, and
-  include a chinagraph overlay and a 1940s typescript. The seven Imperial themes use frames shaped by
-  service, and include Munitorum parchment and a green dataslate. Unit types include NATO icons.
+  14 chart themes. The seven Military themes include a chinagraph overlay and a 1940s typescript. They
+  use NATO APP-6 frames, shaped by affiliation, except the typescript, which uses plain rectangles. The
+  seven Imperial themes use frames shaped by service, and include Munitorum parchment and a green
+  dataslate. Unit types include NATO icons.
 
 Unit types are sorted into categories, such as Wood Elves or Adeptus Mechanicus. Choose a category in
 the form, or enter part of a name to find a unit type in any of them.
@@ -392,9 +393,8 @@ checksum in the workflow too. Until then the build stops.
   data or a traced image into one.
 - `src/main.rs`: connects the page to the renderer.
 - `src/presets.rs` and `presets/`: the example charts and the test that checks them.
-- `unit-icons/`: the icons of the forces in `imperial-forces-categories.md` that the icon library
-  (`Order-of-Battle-1500-SVG-Icons.zip`) lacks, as SVG files in the library's format. The same artwork
-  is in `src/imperial.rs`.
+- `unit-icons/`: the 54 icons that were added to the library of 1,500 for the forces in
+  `imperial-forces-categories.md`, as SVG files. The same artwork is in `src/imperial.rs`.
 - `index.html`: the page.
 
 ## Credits
