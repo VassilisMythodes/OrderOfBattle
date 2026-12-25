@@ -1,0 +1,30 @@
+{
+  "mode": "tree",
+  "look": { "style": "runestone", "title": "Clan Copperlamp of Karak Norn", "footer": "A light in every gallery" },
+  "unit": {
+    "name": "Halldor Copperlamp", "role": "Thane, founder of the lamp works", "dates": "2098 to 2396 IC", "group": "Clan Copperlamp", "status": "deceased",
+    "folk": "dwarf", "icon": "engineer",
+    "subordinates": [
+      { "name": "Hulda Saltpick", "role": "Brewmaster", "dates": "2120 to 2411 IC", "group": "Clan Saltpick", "status": "deceased",
+        "tie": "spouse", "folk": "dwarf", "icon": "brewmaster",
+        "subordinates": [
+          { "name": "Gisli Copperlamp", "role": "Thane of the clan", "dates": "Born 2188 IC", "group": "Clan Copperlamp",
+            "folk": "dwarf", "icon": "thane", "rank": "head",
+            "subordinates": [
+              { "name": "Bodil Embertongs", "role": "Healer", "dates": "Born 2201 IC", "group": "Clan Embertongs",
+                "tie": "spouse", "folk": "dwarf", "icon": "healers",
+                "subordinates": [
+                  { "name": "Eilif Copperlamp", "role": "Engineer", "dates": "Born 2318 IC", "group": "Clan Copperlamp",
+                    "folk": "dwarf", "icon": "engineer", "rank": "heir" },
+                  { "name": "Ragna Copperlamp", "role": "Brewmaster", "dates": "Born 2334 IC", "group": "Clan Copperlamp",
+                    "folk": "dwarf", "icon": "brewmaster" }
+                ] }
+            ] },
+          { "name": "Dagna Copperlamp", "role": "Loremaster", "dates": "Born 2196 IC", "group": "Clan Copperlamp",
+            "folk": "dwarf", "icon": "priest" },
+          { "name": "Gudmund Copperlamp", "role": "Captain of Ironbreakers", "dates": "Born 2230 IC", "group": "Clan Copperlamp",
+            "folk": "dwarf", "icon": "officers" }
+        ] }
+    ]
+  }
+}

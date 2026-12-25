@@ -1,0 +1,175 @@
+{
+  "mode": "tree",
+  "look": { "style": "illuminated", "title": "The Noble House of Tessenau", "footer": "Paid in full", "lettering": "grenze" },
+  "unit": {
+    "name": "Burkhard von Tessenau", "role": "First Baron of Tessenau", "dates": "2381 to 2446 IC", "group": "House von Tessenau", "status": "deceased",
+    "notes": "Grain merchant. Bought the title from Emperor Dieter IV in 2427. The family calls it a reward.",
+    "folk": "manling", "icon": "lord", "fill": "custom", "colour": "#1f3a6e",
+    "subordinates": [
+      { "name": "Mechthild Brodtbeck", "role": "Baroness", "dates": "2386 to 2451 IC", "group": "House Brodtbeck", "status": "deceased",
+        "notes": "Her dowry paid for the title. She kept the receipt.", "tie": "spouse",
+        "folk": "manling", "icon": "paymaster",
+        "subordinates": [
+          { "name": "Reinhard von Tessenau", "role": "Second Baron of Tessenau", "dates": "2408 to 2467 IC", "group": "House von Tessenau", "status": "deceased",
+            "notes": "The temple register names him as the elder twin.", "folk": "manling", "icon": "lord",
+            "subordinates": [
+              { "name": "Adelheid von Stolzenried", "role": "Baroness", "dates": "Born 2411, buried 2436 IC", "group": "House von Stolzenried", "status": "uncertain",
+                "notes": "The family says that she died of a fever. Seen at the castle gate on the nights when Reinhard and Gottfried died.", "tie": "spouse",
+                "folk": "undead", "icon": "wf-vampire-lord",
+                "subordinates": [
+                  { "name": "Ottilia von Tessenau", "role": "Priestess of Shallya", "dates": "2433 to 2499 IC", "group": "House von Tessenau", "status": "deceased",
+                    "notes": "Gave up her inheritance on taking her vows. Asked in 2498 to swear that her mother was dead. She declined.",
+                    "folk": "manling", "icon": "healers" }
+                ] },
+              { "name": "Isolde de Marvaux", "role": "Baroness", "dates": "2418 to 2451 IC", "group": "House de Marvaux", "status": "deceased",
+                "notes": "From Quenelles. Married in 2438, two years after Adelheid's funeral.", "tie": "spouse",
+                "folk": "manling", "icon": "lord",
+                "subordinates": [
+                  { "name": "Gottfried von Tessenau", "role": "Third Baron of Tessenau", "dates": "2439 to 2498 IC", "group": "House von Tessenau", "status": "deceased",
+                    "folk": "manling", "icon": "lord",
+                    "subordinates": [
+                      { "name": "Walburga von Immerath", "role": "Baroness", "dates": "2443 to 2509 IC", "group": "House von Immerath", "status": "deceased",
+                        "tie": "spouse", "folk": "manling", "icon": "lord",
+                        "subordinates": [
+                          { "name": "Leopold von Tessenau", "role": "Fourth Baron of Tessenau", "dates": "Born 2463 IC", "group": "House von Tessenau",
+                            "notes": "Has not spoken since a seizure in 2519, on the day that his son was brought home.",
+                            "folk": "manling", "icon": "lord", "rank": "head",
+                            "subordinates": [
+                              { "name": "Sieglinde von Aschendorn", "role": "Baroness", "dates": "2466 to 2500 IC", "group": "House von Aschendorn", "status": "deceased",
+                                "tie": "spouse", "folk": "manling", "icon": "lord",
+                                "subordinates": [
+                                  { "name": "Albrecht von Tessenau", "role": "Captain of the border patrol", "dates": "2487 to 2519 IC", "group": "House von Tessenau", "status": "deceased",
+                                    "notes": "Killed by the walking dead in the Haunted Hills, and cremated as a precaution.",
+                                    "folk": "manling", "icon": "officers",
+                                    "subordinates": [
+                                      { "name": "Rosamund von Tessenau", "role": "Mother of the heir", "dates": "Born 2489 IC", "group": "House von Tessenau",
+                                        "notes": "Married in 2508. Of the younger line, daughter of Eckbert and sister of Clemens.", "tie": "spouse",
+                                        "folk": "manling", "icon": "lord",
+                                        "subordinates": [
+                                          { "name": "Magnus von Tessenau", "role": "Heir to Tessenau", "dates": "Born 2511 IC", "group": "House von Tessenau",
+                                            "notes": "Descends from both lines of the house.",
+                                            "folk": "manling", "icon": "lord", "rank": "heir" },
+                                          { "name": "Klara von Tessenau", "dates": "Born 2514 IC", "group": "House von Tessenau",
+                                            "folk": "manling", "icon": "lord" }
+                                        ] }
+                                    ] },
+                                  { "name": "Theresia von Tessenau", "role": "Collector of the bridge toll", "dates": "Born 2491 IC", "group": "House von Tessenau",
+                                    "notes": "The toll pays the lawyers.", "folk": "manling", "icon": "paymaster" },
+                                  { "name": "Adele von Tessenau", "dates": "Born 2500 IC", "group": "House von Tessenau",
+                                    "folk": "manling", "icon": "lord",
+                                    "subordinates": [
+                                      { "name": "Ottokar von Lindach", "role": "Lieutenant of Pistoliers", "dates": "Born 2496 IC", "group": "House von Lindach",
+                                        "notes": "Betrothed in 2520. His father has put off the wedding until the court in Wurtbad rules on Clemens's claim.", "tie": "consort",
+                                        "folk": "manling", "icon": "knights" }
+                                    ] }
+                                ] }
+                            ] },
+                          { "name": "Hedwig von Tessenau", "role": "Regent since 2519", "dates": "Born 2466 IC", "group": "House von Tessenau",
+                            "notes": "Chosen over Rosamund, whose brother claims the title.",
+                            "folk": "manling", "icon": "lord", "rank": "regent",
+                            "subordinates": [
+                              { "name": "Ortwin von Krahe", "role": "Knight", "dates": "2460 to 2508 IC", "group": "House von Krahe", "status": "deceased",
+                                "notes": "Nephew of Irmgard", "tie": "spouse", "folk": "manling", "icon": "knights",
+                                "subordinates": [
+                                  { "name": "Emmeran von Krahe", "role": "Secretary to the regent", "dates": "Born 2501 IC", "group": "House von Krahe",
+                                    "notes": "Orphan of a burned village, adopted in 2506. Has Ortwin's land and no claim to Tessenau.", "tie": "adopted",
+                                    "folk": "manling", "icon": "herald" }
+                                ] },
+                              { "name": "Tibb Applegarth", "role": "Cook, and taster to the heir", "dates": "Born 2476 IC",
+                                "notes": "Has found no poison so far. Takes second helpings to be sure.", "tie": "sworn",
+                                "folk": "halfling", "icon": "brewmaster" }
+                            ] },
+                          { "name": "Kasimir von Tessenau", "dates": "Born 2469 IC", "group": "House von Tessenau", "status": "exiled",
+                            "notes": "Sold Clemens the burial record of 2436, which no priest had signed. Found out in 2520.",
+                            "folk": "manling", "icon": "hero" },
+                          { "name": "Dietlinde von Tessenau", "role": "Witch Hunter", "dates": "Born 2472 IC", "group": "House von Tessenau",
+                            "notes": "Opened Adelheid's coffin in 2520 and reported to Altdorf. Has not told Hedwig what she found.",
+                            "folk": "manling", "icon": "wf-witch-hunter" }
+                        ] }
+                    ] },
+                  { "name": "Valerian von Tessenau", "role": "Magister of the Amethyst Order", "dates": "2442 to 2515 IC", "group": "House von Tessenau", "status": "deceased",
+                    "notes": "Gave a written opinion in 2499 that a vampire is dead in law. His college did not sign it.",
+                    "folk": "manling", "icon": "wizard",
+                    "subordinates": [
+                      { "name": "Jutta Reimers", "role": "Magister of the Amethyst Order", "dates": "Born 2481 IC",
+                        "notes": "Was his apprentice. Has his rooms, his books and Ottilia's letters to him.", "tie": "successor",
+                        "folk": "manling", "icon": "wizard" }
+                    ] },
+                  { "name": "Ysabeau von Tessenau", "role": "Damsel of the Lady", "dates": "Born 2445 IC", "group": "House von Tessenau",
+                    "notes": "Taken by the Fay Enchantress on a visit to Quenelles in 2450. Reinhard was told that it was an honour.",
+                    "folk": "manling", "icon": "wf-damsel-of-the-lady" }
+                ] },
+              { "name": "Grete Holler", "role": "Landlady of the Baron's Head", "dates": "2430 to 2490 IC", "group": "The Holler family", "status": "deceased",
+                "tie": "consort", "folk": "manling", "icon": "brewmaster", "fill": "custom", "colour": "#6b4a2b",
+                "subordinates": [
+                  { "name": "Till Holler", "role": "Bailiff of Tessenau", "dates": "2454 to 2511 IC", "group": "The Holler family", "status": "deceased",
+                    "notes": "Acknowledged in Reinhard's will, with a house, and the bailiff's post from the age of 21.", "tie": "natural",
+                    "folk": "manling", "icon": "herald",
+                    "subordinates": [
+                      { "name": "Anna Ruppert", "role": "Midwife", "dates": "Born 2461 IC",
+                        "tie": "spouse", "folk": "manling", "icon": "healers",
+                        "subordinates": [
+                          { "name": "Matthis Holler", "role": "Captain of Stirland state troops", "dates": "Born 2483 IC", "group": "The Holler family",
+                            "notes": "Says that if Clemens is right, the baron is no better born than the Hollers.",
+                            "folk": "manling", "icon": "wf-empire-captain" },
+                          { "name": "Lene Holler", "role": "Bailiff since 2511", "dates": "Born 2486 IC", "group": "The Holler family",
+                            "folk": "manling", "icon": "herald" }
+                        ] }
+                    ] },
+                  { "name": "Barbara Holler", "role": "Landlady of the Baron's Head", "dates": "Born 2457 IC", "group": "The Holler family",
+                    "tie": "natural", "folk": "manling", "icon": "brewmaster" }
+                ] }
+            ] },
+          { "name": "Rutger von Tessenau", "role": "First Lord of Moorwacht", "dates": "2408 to 2469 IC", "group": "House von Tessenau", "status": "deceased",
+            "notes": "Twin of Reinhard. Disputed the register, and was given Moorwacht in 2447 to let the matter rest.",
+            "folk": "manling", "icon": "lord",
+            "subordinates": [
+              { "name": "Gisela von Stolzenried", "role": "Lady of Moorwacht", "dates": "2414 to 2481 IC", "group": "House von Stolzenried", "status": "deceased",
+                "notes": "Sister of Adelheid. Swore in 2441 that Adelheid had come to her window three nights running.", "tie": "spouse",
+                "folk": "manling", "icon": "lord",
+                "subordinates": [
+                  { "name": "Siegbert von Tessenau", "role": "Second Lord of Moorwacht", "dates": "2436 to 2495 IC", "group": "House von Tessenau", "status": "deceased",
+                    "notes": "Did homage to Gottfried in 2470.", "folk": "manling", "icon": "lord",
+                    "subordinates": [
+                      { "name": "Irmgard von Krahe", "role": "Lady of Moorwacht", "dates": "2440 to 2503 IC", "group": "House von Krahe", "status": "deceased",
+                        "tie": "spouse", "folk": "manling", "icon": "lord",
+                        "subordinates": [
+                          { "name": "Eckbert von Tessenau", "role": "Third Lord of Moorwacht", "dates": "2461 to 2518 IC", "group": "House von Tessenau", "status": "deceased",
+                            "notes": "Claimed the barony in 2498. Withdrew in 2508, when his daughter Rosamund married the baron's son.",
+                            "folk": "manling", "icon": "lord",
+                            "subordinates": [
+                              { "name": "Cordula von Wehrstedt", "role": "Lady of Moorwacht", "dates": "Born 2467 IC", "group": "House von Wehrstedt",
+                                "tie": "spouse", "folk": "manling", "icon": "lord",
+                                "subordinates": [
+                                  { "name": "Clemens von Tessenau", "role": "Fourth Lord of Moorwacht\nClaimant to the barony", "dates": "Born 2491 IC", "group": "House von Tessenau",
+                                    "notes": "Renewed the claim in 2519. Holds that Adelheid was not dead in 2438, so Reinhard's second marriage was void and its children were not lawful.",
+                                    "folk": "manling", "icon": "lord",
+                                    "subordinates": [
+                                      { "name": "Egidius Pohlmann", "role": "Advocate in Wurtbad", "dates": "Born 2470 IC",
+                                        "notes": "Paid by the page", "tie": "sworn", "folk": "manling", "icon": "priest" }
+                                    ] },
+                                  { "name": "Roland von Tessenau", "role": "Knight of the Reiksguard", "dates": "Born 2495 IC", "group": "House von Tessenau",
+                                    "notes": "Has asked both sides to stop writing to him.", "folk": "manling", "icon": "knights" }
+                                ] }
+                            ] },
+                          { "name": "Bertram von Tessenau", "role": "Warrior Priest of Sigmar", "dates": "Born 2465 IC", "group": "House von Tessenau",
+                            "notes": "Conducted the wedding of 2508.", "folk": "manling", "icon": "wf-warrior-priest-of-sigmar" }
+                        ] }
+                    ] },
+                  { "name": "Wendel von Tessenau", "dates": "Born 2440 IC", "group": "House von Tessenau", "status": "uncertain",
+                    "notes": "Sailed from Marienburg for Lustria in 2468. Last letter in 2472.",
+                    "folk": "manling", "icon": "hero",
+                    "subordinates": [
+                      { "name": "Esteban von Tessenau", "role": "Wine merchant", "dates": "Born 2473 IC", "group": "House von Tessenau", "status": "uncertain",
+                        "notes": "Came from Magritta in 2512 with Wendel's ring. Has no papers.", "tie": "natural",
+                        "folk": "manling", "icon": "paymaster" }
+                    ] }
+                ] }
+            ] }
+        ] },
+      { "name": "Odrin Plumbline", "role": "Master mason", "dates": "Born 2340 IC",
+        "notes": "Built the castle and the crypt. Maintains that the crypt door was broken from the inside.", "tie": "sworn",
+        "folk": "dwarf", "icon": "engineer" }
+    ]
+  }
+}
