@@ -930,16 +930,19 @@ fn lines(t: &str, hand: Hand, small: bool) -> Vec<String> {
 }
 
 /// Text on lines no wider than `room` in capitals `cap` tall, broken wherever it was in its field and where a line is full.
+/// So much of it that it would be a narrow column has wider lines: a block about twice as wide as it is tall.
 /// No line has more letters than one is drawn with: a longer word is cut. One as long as that may be wider than the room.
 pub(crate) fn broken(t: &str, hand: Hand, cap: f64, room: f64) -> Vec<String> {
-    let t: String = t.trim().chars().take(MAX_LABEL).collect();
-    let width = |line: &str| if line.chars().count() > MAX_TEXT { f64::MAX } else { set(line, hand).1 * cap / 6.0 };
-    let line = |t: &str| {
-        let words: Vec<char> = t.chars().collect();
-        let words: Vec<String> = words.split(|c| c.is_whitespace()).flat_map(|word| word.chunks(MAX_TEXT)).map(String::from_iter).collect();
+    let t: Vec<char> = t.trim().chars().take(MAX_LABEL).collect();
+    let across = |line: &str| set(line, hand).1 * cap / 6.0;
+    // measured in parts, as no more than `MAX_TEXT` letters are set at a time; lines stand about 1.25 times their capitals apart
+    let room = room.max((2.0 * 1.25 * cap * t.chunks(MAX_TEXT).map(|part| across(&String::from_iter(part))).sum::<f64>()).sqrt());
+    let width = |line: &str| if line.chars().count() > MAX_TEXT { f64::MAX } else { across(line) };
+    let line = |t: &[char]| {
+        let words: Vec<String> = t.split(|c| c.is_whitespace()).flat_map(|word| word.chunks(MAX_TEXT)).map(String::from_iter).collect();
         wrap(&words.join(" "), &width, room)
     };
-    t.split('\n').flat_map(line).collect()
+    t.split(|c| *c == '\n').flat_map(line).collect()
 }
 
 /// How much taller than a row of labels one of so many `lines` is: a row has room for one, or for two small ones. One that
@@ -4439,8 +4442,12 @@ pub(crate) mod tests {
                 for t in [LONG, &"W".repeat(300), &"i ".repeat(200), "Two guns\nOne wagon", "\n\nOne\n\n\n", " ", ""] {
                     let all = lines(t, hand, small);
                     assert_eq!(letters(&all.concat()), letters(&t.trim().chars().take(MAX_LABEL).collect::<String>()), "{lettering} {t:?}");
-                    let (cap, room) = if small { (11.0, WRAP) } else { (20.0, MEASURE) };
-                    assert!(all.iter().all(|l| l.chars().count() <= MAX_TEXT && (!l.contains(' ') || set(l, hand).1 * cap / 6.0 <= room)), "{lettering}: {all:?}");
+                    let (cap, room, pitch) = if small { (11.0, WRAP, 13.0) } else { (20.0, MEASURE, 24.0) };
+                    let widest = all.iter().filter(|l| l.contains(' ')).map(|l| set(l, hand).1 * cap / 6.0).fold(0.0, f64::max);
+                    // much text is a block that is wider than tall, and not a column as wide as a few words
+                    let much = t.len() > MAX_TEXT && widest > 0.0;
+                    assert!(all.iter().all(|l| l.chars().count() <= MAX_TEXT) && widest <= room * if much { 1.6 } else { 1.0 }, "{lettering}: {all:?}");
+                    assert!(!much || all.len() as f64 * pitch < widest, "{lettering}: a column of {} lines, {widest} wide", all.len());
                 }
                 assert_eq!(lines("Two guns\nOne wagon", hand, small), ["Two guns", "One wagon"]);
                 let short = &LONG[..MAX_TEXT];
