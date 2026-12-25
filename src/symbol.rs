@@ -7,7 +7,7 @@
 use crate::art::{Art, Frame, FONT, FRAMES, ICONS, ICON_GROUPS, MOD1, MOD2, PIPS};
 use crate::own;
 use crate::imperial::{self, Style};
-use crate::typefaces::{BLOCKLETTER, STONECRAFT, VELTHOVEN};
+use crate::typefaces::{BLOCKLETTER, GRENZE, NORSE, STONECRAFT, VELTHOVEN};
 use std::fmt::Write;
 
 /// A round mark 16 across, cut as a dozen straight strokes: the dot of a NATO squad.
@@ -146,8 +146,9 @@ pub fn wear(fields: &str, from: &str) -> String {
 }
 
 /// (id, label) of the letterings every label and title of a chart is written in: the even pen strokes
-/// of a staff chart, or Dwarf capitals carved in stone. Each mode has its own, which a chart can change.
-pub const LETTERINGS: &[(&str, &str)] = &[("military", "Military (single-stroke)"), ("stonecraft", "Dwarven Stonecraft (carved capitals)")];
+/// of a staff chart, Dwarf capitals carved in stone, the Empire's blackletter, which keeps small letters
+/// as they are written, or capitals cut like runes. Each mode has its own, which a chart can change.
+pub const LETTERINGS: &[(&str, &str)] = &[("military", "Military (single-stroke)"), ("stonecraft", "Dwarven Stonecraft (carved capitals)"), ("grenze", "Grenze Gotisch (blackletter)"), ("norse", "Norse (rune-style capitals)")];
 /// The 40k mode's, with its own first: the title, marking and motto of a chart in blackletter, as they
 /// are written, and the labels of its units in block capitals.
 const GRIM_LETTERINGS: &[(&str, &str)] = &[("imperial", "Imperial (blackletter titles, block capitals)"), LETTERINGS[0], LETTERINGS[1]];
@@ -269,6 +270,8 @@ fn hand(get: &dyn Fn(&str) -> String, title: bool) -> Hand {
     match knob(get, "lettering", kit.lettering, kit.letterings) {
         "military" => Hand::Pen,
         "stonecraft" => Hand::Type(STONECRAFT, true),
+        "grenze" => Hand::Type(GRENZE, false),
+        "norse" => Hand::Type(NORSE, true),
         _ if title => Hand::Type(VELTHOVEN, false),
         _ => Hand::Type(BLOCKLETTER, true),
     }
@@ -3181,7 +3184,9 @@ mod tests {
         let long = [("wrap", "1"), ("name", "Ironguard of the Eastern Gate"), ("wargear", "Great axes and crossbows"), ("commander", "Thane Borri Stonefist"), ("throng", "3rd Throng of the Hold"), ("notes", "Oath-sworn to the High King"), ("motto", "Stone remembers what the hills forget"), ("deeds", "Hollow Pass, the Black Ford, Karak Varn")];
         let wrapped = [&words[..], &long[..]].concat();
         extras.extend([vec![("sizetext", "REGT")], vec![("sizetext", "WWWWWW"), ("feint", "1"), ("labels", "1"), ("count", "1,250")], wrapped.clone()]);
-        extras.extend(["military", "stonecraft"].map(|h| [&labels[..], &[("hand", h)]].concat()));
+        extras.extend(["military", "stonecraft", "grenze", "norse"].map(|h| [&labels[..], &[("hand", h)]].concat()));
+        // and wrapped in the blackletter, whose small letters reach under the line
+        extras.push([&wrapped[..], &[("hand", "grenze")]].concat());
         // its badge in every place it takes: beside the frame's middle with nothing on the right, the (+) mark
         // drawn or not, then straight under each of the right-hand labels when it is the last drawn, and beside
         // the middle again in the display that hides them all
@@ -3356,7 +3361,7 @@ mod tests {
     fn every_choice_renders() {
         let frames = [FRAMES, imperial::SERVICES, imperial::APP6].into_iter().flatten().map(|f| f.d);
         let arts = [ICONS, MOD1, MOD2, PIPS, imperial::ICONS, imperial::MOD1, imperial::MOD2, imperial::PIPS].into_iter().flatten().flat_map(|a| [a.span, a.stroke, a.fill]);
-        let faces = [VELTHOVEN, BLOCKLETTER, STONECRAFT].into_iter().flatten().map(|g| g.2);
+        let faces = [VELTHOVEN, BLOCKLETTER, STONECRAFT, GRENZE, NORSE].into_iter().flatten().map(|g| g.2);
         let drawn = frames.chain(arts).chain(FONT.iter().map(|g| g.1)).chain(faces).chain([DOT, RING, WAX]);
         for d in drawn.filter(|d| !d.is_empty()) {
             for tok in d.split(' ') {
@@ -3418,7 +3423,8 @@ mod tests {
             ("ĨĬĮİ", "ĩĭįı", "I"), ("Ĵ", "ĵ", "J"), ("Ķ", "ķ", "K"), ("ĹĻĽŁ", "ĺļľł", "L"), ("ŃŅŇ", "ńņň", "N"), ("ŎŐ", "ŏő", "O"), ("ŔŖŘ", "ŕŗř", "R"),
             ("ŚŜŞŠȘ", "śŝşšș", "S"), ("ŢŤŦȚ", "ţťŧț", "T"), ("ŨŬŮŰŲ", "ũŭůűų", "U"), ("Ŵ", "ŵ", "W"), ("Ŷ", "ŷ", "Y"), ("ŹŻŽ", "źżž", "Z"),
         ];
-        for hand in [Hand::Pen, Hand::Type(STONECRAFT, true), Hand::Type(VELTHOVEN, false), Hand::Type(BLOCKLETTER, true)] {
+        let hands = [Hand::Pen, Hand::Type(STONECRAFT, true), Hand::Type(VELTHOVEN, false), Hand::Type(BLOCKLETTER, true), Hand::Type(GRENZE, false), Hand::Type(NORSE, true)];
+        for hand in hands {
             for (large, small, plain) in accented {
                 let letters = large.chars().map(|c| (c, plain.to_string())).chain(small.chars().map(|c| (c, plain.to_lowercase())));
                 for (c, plain) in letters {
@@ -3439,23 +3445,33 @@ mod tests {
         }
         let has = |face: Face, ch: char| face.iter().any(|g| g.0 == ch && (ch == ' ' || !g.2.is_empty()));
         for ch in FONT.iter().map(|g| g.0).chain([' ']) {
-            assert!(has(VELTHOVEN, ch) && has(BLOCKLETTER, ch) && has(STONECRAFT, ch), "a typeface has no {ch}");
+            assert!([VELTHOVEN, BLOCKLETTER, STONECRAFT, GRENZE, NORSE].iter().all(|&face| has(face, ch)), "a typeface has no {ch}");
         }
-        assert!(('a'..='z').all(|ch| has(VELTHOVEN, ch)));
+        assert!(('a'..='z').all(|ch| has(VELTHOVEN, ch) && has(GRENZE, ch)));
         // narrow letters take less room than wide ones, and a space takes some
-        for hand in [Hand::Pen, Hand::Type(STONECRAFT, true), Hand::Type(VELTHOVEN, false), Hand::Type(BLOCKLETTER, true)] {
+        for hand in hands {
             let length = |t| set(t, hand).1;
             assert!(length("III") < length("MMM") && length("M M") > length("MM"));
         }
         // the blackletter keeps a title's small letters, the block capitals make every label capitals
         let set_as = |t, face, caps| set(t, Hand::Type(face, caps)).0;
         assert!(set_as("Cadia", VELTHOVEN, false) != set_as("CADIA", VELTHOVEN, false) && set_as("Cadia", BLOCKLETTER, true) == set_as("CADIA", BLOCKLETTER, true));
+        assert!(set_as("Altdorf", GRENZE, false) != set_as("ALTDORF", GRENZE, false) && set_as("Karak", NORSE, true) == set_as("KARAK", NORSE, true));
         assert_eq!(set_as("Caf\u{e9}", VELTHOVEN, false), set_as("Cafe", VELTHOVEN, false));
+        // the fantasy mode's blackletter stands small enough that in the two lines of a wrapped label, 13 apart
+        // for capitals 11 tall, no small letter reaches the small letters of the line under it
+        let reach = GRENZE.iter().filter(|g| g.0.is_ascii_lowercase()).flat_map(|g| points(g.2)).fold((f64::MAX, f64::MIN), |r, p| (r.0.min(p.1), r.1.max(p.1)));
+        assert!(reach.1 < reach.0 + 13.0 * 6.0 / 11.0, "{reach:?}");
         // the fantasy folk write in carved capitals and the Imperial Guard in its typefaces, unless the chart says
         // otherwise, and a mode has no other's own lettering: the Imperial Guard's is no choice for the fantasy folk
         let named = |more: &[(&str, &str)]| mark(&[&[("labels", "1"), ("name", "Ironguard")], more].concat());
         assert_eq!([named(&[]), named(&[("lettering", "imperial")])], [named(&[("lettering", "stonecraft")]), named(&[("lettering", "stonecraft")])]);
         assert_eq!(named(&[("mode", "40k")]), named(&[("mode", "40k"), ("lettering", "imperial")]));
+        // each lettering of the fantasy folk draws a name differently, and the blackletter and the rune-style
+        // capitals are theirs alone
+        let folk = LETTERINGS.iter().map(|l| named(&[("lettering", l.0)])).collect::<Vec<_>>();
+        assert!((0..folk.len()).all(|i| (0..i).all(|j| folk[i] != folk[j])));
+        assert!(["grenze", "norse"].iter().all(|l| named(&[("mode", "40k"), ("lettering", l)]) == named(&[("mode", "40k")])));
         let grim = ["imperial", "military", "stonecraft"].map(|l| named(&[("mode", "40k"), ("lettering", l)]));
         assert!(grim[0] != grim[1] && grim[1] != grim[2] && grim[0] != grim[2]);
         // the name is the last thing drawn: with the bevelled pen, or filled in as a typeface's letters
@@ -4015,7 +4031,8 @@ mod tests {
         frames.extend(imperial::SERVICES.iter().map(|f| (f, vec![("mode", "40k"), ("folk", f.id)])));
         frames.extend(imperial::APP6.iter().zip(imperial::STANDINGS).map(|(f, s)| (f, vec![("mode", "40k"), ("style", "app6"), ("standing", s.0)])));
         for (f, look) in &frames {
-            for (tag, hand, t) in [("tag1", "", "WWWW"), ("tag2", "", "MMMMMMMMMMMMMMMM"), ("tag1", "military", "I"), ("tag2", "stonecraft", "IX")] {
+            // the blackletter with letters that reach over and under the line, in the slot nearer the edge they reach for
+            for (tag, hand, t) in [("tag1", "", "WWWW"), ("tag2", "", "MMMMMMMMMMMMMMMM"), ("tag1", "military", "I"), ("tag2", "stonecraft", "IX"), ("tag1", "grenze", "lid"), ("tag2", "grenze", "3rd Jg"), ("tag2", "norse", "IX")] {
                 let svg = mark(&[&look[..], &[(tag, t), ("hand", hand)]].concat());
                 let e = painted(&format!("<path d=\"{}", svg.rsplit("<path d=\"").next().unwrap()), 0);
                 assert!(e[2] - e[0] < 34.0 && ((e[0] + e[2]) / 2.0 - 100.0).abs() < 1.0, "{} {tag} {t}: {e:?}", f.id);
@@ -4515,8 +4532,10 @@ mod tests {
             html += &format!("<p style='flex-basis:100%;margin:0;font:14px sans-serif'>{}</p>", look.label);
             html += &grim_chart(&format!("style={}&title=The Throng of Duragrim&marking=Hold archive&footer=Stone remembers&scale=40", look.id), &THRONG).3;
         }
-        html += "<p style='flex-basis:100%;margin:0;font:14px sans-serif'>The first look again, in the other lettering</p>";
-        html += &grim_chart("lettering=military&title=The Throng of Duragrim&marking=Hold archive&footer=Stone remembers&scale=40", &THRONG).3;
+        for other in ["military", "grenze", "norse"] {
+            html += &format!("<p style='flex-basis:100%;margin:0;font:14px sans-serif'>The first look again, in the {other} lettering</p>");
+            html += &grim_chart(&format!("lettering={other}&title=The Throng of Duragrim&marking=Hold archive&footer=Stone remembers&scale=40"), &THRONG).3;
+        }
         std::fs::write("target/gallery.html", html).unwrap();
 
         // the 40k mode: every icon and every mark in a NATO frame and in the first service's, every
@@ -4731,7 +4750,7 @@ mod tests {
                 html += &tile(&[&f[..], &words, &[("stack", stack), ("command", command), ("direction", direction), ("charge", "custom"), ("chargecolour", "#7a1f1f")]].concat());
             }
         }
-        for hand in ["military", "stonecraft", "imperial"] {
+        for hand in ["military", "stonecraft", "imperial", "grenze", "norse"] {
             html += &head(&format!("Its own lettering: {hand}, an arms mark above in place of the slot's text, and a long echelon fitted to the frame"));
             for f in &frames {
                 let arms = if f.contains(&("mode", "40k")) { "vox" } else { "shields" };

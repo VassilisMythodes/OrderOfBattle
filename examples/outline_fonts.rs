@@ -11,7 +11,7 @@ mod art;
 
 /// (the table's name, what it says of itself, the font in `fonts/`, the letters it has beyond the pen's,
 /// how tall its capitals stand on the grid, centred on the line)
-const FACES: [(&str, &str, &str, &str, f64); 3] = [
+const FACES: [(&str, &str, &str, &str, f64); 5] = [
     (
         "VELTHOVEN",
         "Velthoven Black, by Creacy Studio, free for personal use: blackletter, for a chart's title, marking\n/// and motto, which keep their letters as they are written.",
@@ -32,6 +32,20 @@ const FACES: [(&str, &str, &str, &str, f64); 3] = [
         "DWARVESC.TTF",
         "",
         4.8,
+    ),
+    (
+        "GRENZE",
+        "Grenze Gotisch SemiBold, by Omnibus-Type, under the SIL Open Font License (OFL-GrenzeGotisch.txt):\n/// blackletter, for the labels and titles of the fantasy mode, which keep their letters as they are written.\n/// Its small letters and figures reach under the line, so it stands 5 tall: in the two lines of a wrapped\n/// label, 13 apart for capitals 11 tall, no small letter then reaches the small letters under it.",
+        "grenze-gotisch/GrenzeGotisch-SemiBold.ttf",
+        "abcdefghijklmnopqrstuvwxyz",
+        5.0,
+    ),
+    (
+        "NORSE",
+        "Norse Bold, by Jo\u{eb}l Carrouch\u{e9}, free for personal and commercial use: capitals cut like runes, for the\n/// labels and titles of the fantasy mode.",
+        "norse/Norsebold.otf",
+        "",
+        6.0,
     ),
 ];
 
