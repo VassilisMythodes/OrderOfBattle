@@ -7,7 +7,7 @@
 use crate::art::{self, Art, Frame};
 use crate::imperial::{self, Style};
 use crate::packs::{pack, Pack, PACKS};
-use crate::symbol::{broken, contrast, crowded, dashes, decorate, document, draws, esc, grid, hand, hex, kit, knob, layout, named, neighbour, over, picture, place, points, round, scale, sizename, span, style, tips, under, wire, Canvas, Item, Spot, Unit, DROP, MAX_LABEL, MAX_TEXT, ROW, WRAP};
+use crate::symbol::{broken, contrast, crowded, dashes, decorate, document, draws, esc, grid, hand, hex, instead, kit, knob, layout, named, neighbour, over, picture, place, points, round, scale, sizename, span, style, tips, under, wire, Canvas, Item, Spot, Unit, DROP, MAX_LABEL, MAX_TEXT, ROW, WRAP};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
@@ -218,6 +218,14 @@ fn houses(units: &[Unit]) -> Vec<Group> {
     groups
 }
 
+/// The groups whose colour is seen on the tree, each with those who show it: nobody whose symbol an image replaces.
+fn showing(units: &[Unit]) -> Vec<Group> {
+    let mut groups = houses(units);
+    groups.iter_mut().for_each(|g| g.who.retain(|&i| instead(units[i].1).is_none()));
+    groups.retain(|g| !g.who.is_empty());
+    groups
+}
+
 /// The fill and the ink of a frame in this colour, or in none. A look that draws outlines only draws them in the colour.
 fn dye(look: &Style, colour: Option<&str>) -> (String, String) {
     match colour {
@@ -263,6 +271,9 @@ const TIE: f64 = 100.0;
 
 /// Draws a person with this fill and ink, each label cut to `most` letters.
 fn draw(get: &dyn Fn(&str) -> String, (fill, ink): &(String, String), most: usize) -> Card {
+    if let Some((out, [x0, y0, x1, y1])) = instead(get) {
+        return Card { out, area: [x0 - 4.0, y0 - 4.0, x1 - x0 + 8.0, y1 - y0 + 8.0], sides: (x0, x1), foot: y1 };
+    }
     let (mode, status, rank, look) = (get("mode"), get("status"), get("rank"), style(get));
     let frame = frame(&mode, &get("folk"));
     let pts = points(frame.d);
@@ -451,7 +462,7 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
         let (fill, ink) = dye(look, Some(&g.colour));
         (format!("<path d=\"M0,0 L48,0 L48,32 L0,32 Z\" fill=\"{fill}\" stroke=\"{ink}\" stroke-width=\"4\"/>"), [-2.0, -2.0, 52.0, 36.0], 1.0, g.name)
     };
-    let mut items: Vec<Item> = houses(units).into_iter().map(swatch).collect();
+    let mut items: Vec<Item> = showing(units).into_iter().map(swatch).collect();
     let ties: HashSet<usize> = (0..units.len()).filter(|&i| up[i].is_some()).map(|i| joined(units, &beside, i)).collect();
     for (id, pattern, _) in (0..TIES.len()).filter(|k| ties.contains(k)).map(|k| TIES[k]) {
         items.extend(term(top, pack.ties, id).map(|words| (wire("M0,0 L72,0", look.line, pattern, look.paper), [0.0, -10.0, 72.0, 20.0], 1.0, words)));
@@ -468,7 +479,8 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
         let card = draw(&|k: &str| match k { "folk" => folk.into(), "status" => status.into(), "mode" => mode.clone(), "style" => top(k), _ => String::new() }, &dye(look, None), 0);
         (card.out, card.area, round((ROW / card.area[3]).min(0.45)))
     };
-    let shown = |key: &str| units.iter().filter(|u| key != "icon" || !draws(&u.1("emblem"))).map(|u| u.1(key)).collect::<HashSet<_>>();
+    let symbols: Vec<&Unit> = units.iter().filter(|u| instead(u.1).is_none()).collect();
+    let shown = |key: &str| symbols.iter().filter(|u| key != "icon" || !draws(&u.1("emblem"))).map(|u| u.1(key)).collect::<HashSet<_>>();
     let (ranks, statuses, icons) = (shown("rank"), shown("status"), shown("icon"));
     let folks: HashSet<&str> = shown("folk").iter().map(|id| pack.frames.iter().find(|f| f.0 == id).unwrap_or(&pack.frames[0]).0).collect();
     let mut put = |(picture, area, k): (String, [f64; 4], f64), words: String| items.push((picture, area, k, words));
@@ -487,7 +499,7 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
             put(alone(&|c| c.art(art, 1.0, 0.0, 0.0, 4.5, (room.bx, room.by), false)), words.to_string());
         }
     }
-    if plain && items.len() == ties.len() + 1 {
+    if plain && items.len() <= ties.len() + 1 {
         items.clear();
     }
     items
@@ -622,7 +634,7 @@ fn more(turns: &[usize]) -> f64 {
 /// The issues listed under the tree, each one sentence.
 pub fn checks(units: &[Unit]) -> Vec<String> {
     let (up, beside) = family(units);
-    let (look, groups) = (style(units[0].1), houses(units));
+    let (look, groups) = (style(units[0].1), showing(units));
     let mut out = vec![];
     for i in (0..units.len()).filter(|&i| TIES[tie(units[i].1)].2 && !beside[i]) {
         let (place, drawn) = if up[i].is_none() { ("at the top of the tree", "top person") } else { ("under another partner", "child") };
@@ -642,7 +654,7 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
         out.push(format!("{} have the same colour.", listed(names, "groups")));
     }
     // a custom colour is judged once for a group, and for each person in none
-    let alone = (0..units.len()).filter(|&i| named(units[i].1, "group").is_none()).filter_map(|i| Some((called(units[i].1), custom(units[i].1)?, vec![i])));
+    let alone = (0..units.len()).filter(|&i| named(units[i].1, "group").is_none()).filter_map(|i| Some((called(units[i].1), custom(units[i].1)?, vec![i]))).filter(|p| instead(units[p.2[0]].1).is_none());
     for (who, colour, persons) in groups.into_iter().filter(|g| !g.own.is_empty()).map(|g| (g.name, g.colour, g.who)).chain(alone) {
         let icon = |&i: &usize| {
             let (get, emblem) = (units[i].1, units[i].1("emblem"));
@@ -859,7 +871,7 @@ mod tests {
         let bad = "\"/><script>\u{1}1e999NaN\u{fffe}";
         let far = format!("M0,0 {}Z", "L1e999,5 LNaN,3 L9,1 L-7,4 ".repeat(400));
         let values = [bad, &bad.repeat(300), &far, "1e999", "NaN", "-1e999", "picture:0123456789abcdef", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,\"/><script>", "\n\n\u{1F525}\u{4e2d}\u{6587}\n"];
-        let person = ["name", "role", "dates", "notes", "folk", "icon", "emblem", "image", "status", "rank", "tie", "group", "fill", "colour", "layout", "collapsed", "scale"];
+        let person = ["name", "role", "dates", "notes", "folk", "icon", "emblem", "image", "imageonly", "status", "rank", "tie", "group", "fill", "colour", "layout", "collapsed", "scale"];
         for key in person.into_iter().chain(["mode", "style", "title", "flow", "lettering", "crest", "crestown", "footer", "legend", "keynames"]) {
             for value in values {
                 for pack in PACKS {
@@ -868,7 +880,7 @@ mod tests {
                         "mode" => pack.mode.into(),
                         "fill" => "custom".into(),
                         "crest" => "own".into(),
-                        "legend" => "1".into(),
+                        "legend" | "imageonly" => "1".into(),
                         _ => String::new(),
                     };
                     let tree: [Unit; 4] = [(0, &get), (1, &get), (7, &get), (2, &get)];
@@ -946,13 +958,18 @@ mod tests {
         let (mut at, mut frames, mut words) = (vec![], vec![], vec![]);
         for (i, card) in cards.iter().enumerate() {
             let (x, y) = card.split(')').next().unwrap().split_once(',').map(|(x, y)| (x.parse::<f64>().unwrap(), y.parse::<f64>().unwrap())).unwrap();
-            let drawn: Vec<Vec<(f64, f64)>> = paths(card).into_iter().map(|p| p.1.into_iter().flat_map(|s| s.0).map(|(a, b)| (a + x, b + y)).collect()).collect();
+            let mut drawn: Vec<Vec<(f64, f64)>> = paths(card).into_iter().map(|p| p.1.into_iter().flat_map(|s| s.0).map(|(a, b)| (a + x, b + y)).collect()).collect();
             let b = boxes[i];
             assert!(drawn.iter().flatten().all(|p| p.0 > b[0] && p.0 < b[2] && p.1 > b[1] && p.1 < b[3]), "person {i} is drawn outside the box");
             // an image stands over all else of the person
             if card.contains("<image ") {
                 let [left, top, wide, high] = placed(card);
                 assert!(x + left > b[0] && y + top > b[1] && x + left + wide < b[2] && drawn.iter().flatten().all(|p| p.1 > y + top + high), "the image of person {i} is out of place");
+                // or it is all there is of them, and the lines go by it as by a frame
+                assert_eq!(drawn.is_empty(), tree[i].1("imageonly") == "1");
+                if drawn.is_empty() {
+                    drawn.push([(left, top), (left + wide, top), (left + wide, top + high), (left, top + high)].map(|p| (p.0 + x, p.1 + y)).to_vec());
+                }
             }
             let foot = drawn[0].iter().map(|p| p.1).fold(f64::MIN, f64::max);
             words.push(drawn.iter().map(|d| d.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |e, p| [e[0].min(p.0), e[1].min(p.1), e[2].max(p.0), e[3].max(p.1)])).filter(|w| w[1] > foot).collect::<Vec<_>>());
@@ -1001,6 +1018,8 @@ mod tests {
         assert_eq!(ties.len(), 2 * beside.iter().filter(|b| **b).count());
         for tie in &ties {
             assert!(tie[2] - tie[0] > 20.0 && words.iter().flatten().all(|w| apart(tie, w) > 2.0), "a line between partners runs through a label: {tie:?}");
+            // each is drawn in halves, from the frame on either side to the middle
+            assert!([tie[0] - 1.0, tie[2] + 1.0].iter().any(|&x| frames.iter().any(|f| inside(f, (x, tie[1])))), "a line between partners ends short of a frame: {tie:?}");
             for (frame, _) in frames.iter().zip(&boxes).filter(|(_, b)| apart(tie, b) < 0.0) {
                 assert!((1..10).all(|k| !inside(frame, (tie[0] + (tie[2] - tie[0]) * k as f64 / 10.0, tie[1]))), "a line between partners runs through a frame");
             }
@@ -1025,7 +1044,7 @@ mod tests {
             if beside[p] {
                 assert!(ties.iter().any(|t| (t[1] - start[1]).abs() < 0.02 && (t[0] - start[0]).abs().min((t[2] - start[0]).abs()) < 0.02), "the line to {i} does not start between the partners");
             } else {
-                assert!((start[0] - at[p].0).abs() < 0.02 && !inside(&frames[p], (start[0], start[1] + 1.0)), "the line to {i} does not start under {p}");
+                assert!((start[0] - at[p].0).abs() < 0.02 && !inside(&frames[p], (start[0], start[1] + 1.0)) && start[1] < boxes[p][3] + 5.0, "the line to {i} does not start under {p}");
             }
             for line in of() {
                 assert!(words.iter().flatten().all(|w| apart(line, w) > 2.0), "a line to {i} runs through a label");
@@ -1055,7 +1074,7 @@ mod tests {
                 tree.push((depth, format!("{word}&folk={folk}&tie={}&rank={}&status={}", TIES[tie].0, ["", "head", "heir", "regent"][throw(4)], ["", "deceased", "exiled", "uncertain"][throw(4)])));
                 // the trees of every third round are as they were before there were columns
                 if round % 3 > 0 {
-                    let image = if tree.len().is_multiple_of(3) { "&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB" } else { "" };
+                    let image = ["&imageonly=1", "", "&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB", "", "", "&imageonly=1&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB"][tree.len() % 6];
                     let more = format!("&layout={}&collapsed={}{image}", ["", "", "vertical", "horizontal"][throw(4)], ["", "", "", "", "1"][throw(5)]);
                     tree.last_mut().unwrap().1 += &more;
                 }
@@ -1118,6 +1137,8 @@ mod tests {
                 one("rank", RANKS.iter().copied().chain(["none such"]).collect(), 4),
                 one("status", STATUSES.iter().map(|s| s.0).chain(["none such"]).collect(), 4),
                 one("collapsed", vec!["1", "0"], 5),
+                one("image", vec!["data:image/png;base64,AAAA", "nothing drawn"], 2),
+                one("imageonly", vec!["1"], 2),
                 one("fill", vec!["custom"], 4),
                 one("colour", vec!["#c9a227", "#123456", "red"], 2),
             ])));
@@ -1155,7 +1176,9 @@ mod tests {
             let (beside, hidden) = seen(&tree);
             let shown: Vec<usize> = (0..tree.len()).filter(|&i| !hidden[i]).collect();
             let renamed = round % 4 == 0;
-            let has = |key: &str, id: &str| shown.iter().any(|&i| tree[i].1[key] == id);
+            // of a person whom an image replaces the lines alone are named
+            let symbols: Vec<usize> = shown.iter().copied().filter(|&i| tree[i].1["imageonly"].is_empty() || !tree[i].1["image"].starts_with("data")).collect();
+            let has = |key: &str, id: &str| symbols.iter().any(|&i| tree[i].1[key] == id);
             let mut words: Vec<String> = vec![];
             for &i in &shown {
                 let name = tree[i].1["group"].trim().to_string();
@@ -1163,6 +1186,7 @@ mod tests {
                     words.push(name);
                 }
             }
+            words.retain(|w| symbols.iter().any(|&i| tree[i].1["group"].trim().eq_ignore_ascii_case(w)));
             for (id, label) in pack.ties {
                 let joins = |i: usize| match tree[i].1["tie"].as_str() {
                     "spouse" | "consort" if !beside[i] => "child".to_string(),
@@ -1177,9 +1201,10 @@ mod tests {
             words.extend(STATUSES.iter().filter(|s| has("status", s.0)).map(|s| s.1.to_string()));
             let first = |n: usize| n == 0 && (has("folk", "") || has("folk", "none such"));
             words.extend(pack.frames.iter().enumerate().filter(|(n, f)| has("folk", f.0) || first(*n)).map(|f| f.1 .1.to_string()));
-            words.extend(pack.icons.iter().filter(|a| shown.iter().any(|&i| tree[i].1["icon"] == a.0 && !tree[i].1["emblem"].starts_with('M'))).map(|a| a.1.to_string()));
-            // one kind of frame, with or without the plain line
-            if words.len() == 1 || words.len() == 2 && words[0] == pack.ties[0].1 {
+            words.extend(pack.icons.iter().filter(|a| symbols.iter().any(|&i| tree[i].1["icon"] == a.0 && !tree[i].1["emblem"].starts_with('M'))).map(|a| a.1.to_string()));
+            // one kind of frame or none, with or without the plain line
+            let (line, frames) = (words.iter().filter(|w| *w == pack.ties[0].1).count(), words.iter().filter(|w| pack.frames.iter().any(|f| f.1 == *w)).count());
+            if frames < 2 && words.len() == line + frames {
                 words.clear();
                 without += 1;
             }
@@ -1208,8 +1233,10 @@ mod tests {
             });
         }
         assert!((20..200).contains(&without), "{without} trees without a key");
-        // unticked, there is none
+        // unticked, there is none, nor where images are all there is
         list("mode=tree", ALDO, |tree| assert_eq!(chart(tree).0.matches("<g transform").count(), ALDO.len()));
+        let image = "image=data:image/png;base64,AAAA&imageonly=1";
+        list("mode=tree&legend=1", &[(0, image), (1, image)], |tree| assert_eq!(chart(tree).0.matches("<g transform").count(), 2));
     }
 
     /// Everyone is in one place, shown or hidden, and whoever is shown leads the persons hidden under them.
@@ -1279,6 +1306,11 @@ mod tests {
             "Falk: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1).", "Aldo: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1)."]),
         ("mode=tree-40k&style=krieg", &[(0, "name=Aldo&icon=command&fill=custom&colour=%236b6860"), (1, "group=Falk&fill=custom&colour=%236b6858"), (1, "group=Falk&icon=command"), (1, "fill=custom&colour=%236b6860")], &[
             "Falk: the icon is too faint on the custom colour (contrast 2.8:1, needs 3:1).", "Aldo: the icon is too faint on the custom colour (contrast 2.8:1, needs 3:1)."]),
+        // what an image replaces cannot be seen, but the rest of the group can
+        ("mode=tree", &[(0, "group=Brand&fill=custom&colour=%23c9a227&image=data:image/png;base64,AAAA&imageonly=1"), (1, "group=Falk&fill=custom&colour=%23c9a227")], &[]),
+        ("mode=tree&style=ranger", &[(0, "fill=custom&colour=%23f0e080&image=data:image/png;base64,AAAA&imageonly=1")], &[]),
+        ("mode=tree-40k&style=krieg", &[(0, "group=Falk&fill=custom&colour=%236b6858"), (1, "group=Falk&icon=command&image=data:image/png;base64,AAAA&imageonly=1")], &[]),
+        ("mode=tree&style=ranger", &[(0, "group=Falk&fill=custom&colour=%23f0e080&image=data:image/png;base64,AAAA&imageonly=1"), (1, "group=Falk")], &["Falk: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1)."]),
         ("mode=tree&keynames=foster=Foster child, adopted=Ward", &[(0, "name=Aldo")], &["Names in the key: \"foster\" isn't a line or a mark."]),
     ];
 

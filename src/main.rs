@@ -2505,8 +2505,9 @@ mod tests {
     /// for three units, as its parent unit does, would count nine times in the totals above it.
     #[test]
     fn a_new_unit_takes_over_what_it_should() {
-        let unit = "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=embedded&attachedto=B&layout=column&stacksubs=1&collapsed=1&stack=3&override=1&image=C";
-        assert_eq!(fresh(unit, "add"), "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=");
+        let unit = "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=embedded&attachedto=B&layout=column&stacksubs=1&collapsed=1&stack=3&override=1&image=C&imageonly=1";
+        // whether an image replaces the symbol goes along: in a chart of images it is set once
+        assert_eq!(fresh(unit, "add"), "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=&imageonly=1");
         assert_eq!(fresh(unit, "sibling"), unit.replace("&override=1&image=C", ""));
         assert_eq!(fresh(unit, "twin"), unit);
         let hero = fresh(unit, "individual");

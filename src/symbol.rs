@@ -432,6 +432,37 @@ fn pixels(picture: &str) -> Option<(f64, f64)> {
     (w > 0 && h > 0).then(|| (w.into(), h.into()))
 }
 
+/// How large a picture is drawn as the image of a unit or a person: as large as fits 150 by 200. Its box has the picture's
+/// shape, or blank ground would part it from the lines that end at it.
+fn fitted(picture: &str) -> (f64, f64) {
+    let (w, h) = pixels(picture).unwrap_or((1.0, 1.0));
+    let k = (150.0 / w).min(200.0 / h);
+    (w * k, h * k)
+}
+
+/// The image that a unit or a person has in place of the symbol, if that is what its fields ask for: its drawing, the middle
+/// of it where a frame has its own, and its box, as left, top, right and bottom. What is no picture replaces nothing.
+pub(crate) fn instead(get: &dyn Fn(&str) -> String) -> Option<(String, [f64; 4])> {
+    if get("imageonly") != "1" {
+        return None;
+    }
+    let image = get("image");
+    let mut c = Canvas { out: String::new(), bb: [f64::MAX, f64::MAX, f64::MIN, f64::MIN], ink: "", hand: Hand::Pen, dry: false };
+    c.paste(picture(&image)?, 100.0, 100.0, fitted(&image));
+    Some((c.out, c.bb))
+}
+
+/// The corners of a box, as left, top, right and bottom.
+fn corners([l, t, r, b]: [f64; 4]) -> Vec<(f64, f64)> {
+    vec![(l, t), (r, t), (r, b), (l, b)]
+}
+
+/// A unit's fields as far as the chart shows them. An image that has `replaced` its symbol leaves none but how the chart is
+/// drawn, how many units it stands for and how it is joined to the unit above it.
+fn visible<'a>(get: &'a dyn Fn(&str) -> String, replaced: bool) -> impl Fn(&str) -> String + 'a {
+    move |k: &str| if replaced && !["mode", "style", "scale", "stack", "relation", "units"].contains(&k) { String::new() } else { get(k) }
+}
+
 /// The symbol in words, e.g. "Dwarf, Infantry, II Regiment, Ironguard".
 pub fn describe(get: &dyn Fn(&str) -> String) -> String {
     let (kit, folk) = (kit(&get("mode")), get("folk"));
@@ -787,10 +818,8 @@ impl Canvas<'_> {
     /// nothing but a transform could turn it. Whether it drew anything: what is no device and no picture,
     /// a picture's reference among them, draws nothing.
     pub(crate) fn device(&mut self, v: &str, x: f64, y: f64, (w, h): (f64, f64), width: f64, flip: bool) -> bool {
-        if let Some(href) = picture(v) {
-            let (x0, y0, x1, y1) = (x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0);
-            self.bb = [self.bb[0].min(x0), self.bb[1].min(y0), self.bb[2].max(x1), self.bb[3].max(y1)];
-            let _ = write!(self.out, "<image href=\"{href}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"xMidYMid meet\"/>", round(x0), round(y0), round(w), round(h));
+        if let Some(picture) = picture(v) {
+            self.paste(picture, x, y, (w, h));
             return true;
         }
         // fitted to the box, or where it has strokes to a box smaller by their width, so that they keep inside it
@@ -805,13 +834,18 @@ impl Canvas<'_> {
         !(solid.is_empty() && strokes.is_empty())
     }
 
-    /// The image of a unit or a person, if `v` is a picture: over all that is drawn so far, its middle at `x`, as large as
-    /// fits 150 by 200. Its box has the picture's shape, or blank ground would part it from the line that ends over it.
+    /// What `picture` has passed, which takes a while on a long one, fitted with its shape kept into the box `w` by `h` round (x, y).
+    fn paste(&mut self, picture: &str, x: f64, y: f64, (w, h): (f64, f64)) {
+        let (x0, y0, x1, y1) = (x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0);
+        self.bb = [self.bb[0].min(x0), self.bb[1].min(y0), self.bb[2].max(x1), self.bb[3].max(y1)];
+        let _ = write!(self.out, "<image href=\"{picture}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"xMidYMid meet\"/>", round(x0), round(y0), round(w), round(h));
+    }
+
+    /// The image of a unit or a person, if `v` is a picture: over all that is drawn so far, its middle at `x`.
     pub(crate) fn image(&mut self, v: &str, x: f64) {
         if let Some(picture) = picture(v) {
-            let (w, h) = pixels(picture).unwrap_or((1.0, 1.0));
-            let k = (150.0 / w).min(200.0 / h);
-            self.device(picture, x, self.bb[1] - 9.0 - h * k / 2.0, (w * k, h * k), 0.0, false);
+            let (w, h) = fitted(picture);
+            self.paste(picture, x, self.bb[1] - 9.0 - h / 2.0, (w, h));
         }
     }
 
@@ -995,8 +1029,10 @@ const LABELS: [&str; 9] = ["sighted", "location", "wargear", "name", "commander"
 /// Whether a chart's labels, the fields `labels`, have more letters in all than those of `MAX_UNITS` units with a line in
 /// each: a picture of some 270 MB. A link is not to be trusted, and five times that is more than a browser gives a page.
 pub(crate) fn crowded(units: &[Unit], labels: &[&str]) -> bool {
-    let letters: usize = units.iter().flat_map(|u| labels.iter().map(|k| u.1(k).trim().chars().take(MAX_LABEL).count())).sum();
-    letters > MAX_UNITS * LABELS.len() * MAX_TEXT
+    let letters = |u: &Unit| labels.iter().map(|k| u.1(k).trim().chars().take(MAX_LABEL).count()).sum::<usize>();
+    let most = MAX_UNITS * LABELS.len() * MAX_TEXT;
+    // those that an image replaces are not drawn, but to tell takes a look through each image, so only once it matters
+    units.iter().map(letters).sum::<usize>() > most && units.iter().filter(|u| instead(u.1).is_none()).map(letters).sum::<usize>() > most
 }
 
 /// The labels a display leaves in of those with these keys.
@@ -1014,6 +1050,8 @@ const SMALL: f64 = 0.5;
 /// top, right and bottom, and the middle of its frame's left side, where the line from its unit ends.
 fn individual(get: &dyn Fn(&str) -> String, x: f64, y: f64) -> (String, [f64; 4], (f64, f64)) {
     let symbol = render(&|k: &str| if k == "labels" { String::new() } else { get(k) });
+    let replaced = instead(get);
+    let get = &visible(get, replaced.is_some());
     let ([left, top, w, h], colour, hand) = (viewbox(&symbol).map(|v| v * SMALL), get("colour"), lettered(get));
     let labels = labelled(get, &["name", "notes", "wargear", "commander", "throng", "location", "sighted", "motto", "deeds"]);
     let labels: Vec<String> = labels.into_iter().map(|l| l.1).filter(|t| !set(t, hand).0.is_empty()).collect();
@@ -1021,7 +1059,8 @@ fn individual(get: &dyn Fn(&str) -> String, x: f64, y: f64) -> (String, [f64; 4]
     let rows = labels.len() as f64 * 28.0 + labels.iter().map(|l| taller(lines(l, hand, small).len(), small)).sum::<f64>();
     let high = h.max(rows);
     let (dx, dy, frame) = (x - left, y + (high - h) / 2.0 - top, frame_of(get).0);
-    let (middle, across) = (100.0 + frame.dy, points(frame.d).into_iter().map(|(x, y)| (y, x)).collect::<Vec<_>>());
+    let pts = replaced.map_or_else(|| points(frame.d), |image| corners(image.1));
+    let (middle, across) = (100.0 + frame.dy, pts.into_iter().map(|(x, y)| (y, x)).collect::<Vec<_>>());
     let out = format!("<g transform=\"translate({},{}) scale({SMALL})\">{}</g>", round(dx), round(dy), content(&symbol));
     let mut c = Canvas { out, bb: [x, y, x + w, y + high], ink: colours(style(get), frame_of(get).1, &get("fill"), &colour).1, hand, dry: false };
     let mut row = y + (high - rows) / 2.0 + 14.0;
@@ -1037,8 +1076,11 @@ fn content(svg: &str) -> &str {
 }
 
 /// `render`'s mark with the individuals in the unit drawn in it, one under another on the right, each on a dashed line
-/// from the unit's frame, and the box of each, as left, top, width and height.
-fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) -> (String, Vec<[f64; 4]>) {
+/// from the unit's frame; the box of each, as left, top, width and height; and the foot of the frame, where the lines to the
+/// units under it start.
+fn carry(unit: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) -> (String, Vec<[f64; 4]>, f64) {
+    let replaced = instead(unit);
+    let get = &visible(unit, replaced.is_some());
     let kit = kit(&get("mode"));
     let still = STILL.contains(&get("display").as_str());
     let find = |table: &'static [Art], key: &str| {
@@ -1053,7 +1095,7 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
     let (colour, colour2, chargecolour) = (get("colour"), get("colour2"), get("chargecolour"));
     let (fill, ink) = colours(look, rank, &get("fill"), &colour);
 
-    let pts = points(frame.d);
+    let pts = replaced.as_ref().map_or_else(|| points(frame.d), |image| corners(image.1));
     let (mut fx0, mut fy0, mut fx1, mut fy1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
     for &(x, y) in &pts {
         (fx0, fy0, fx1, fy1) = (fx0.min(x), fy0.min(y), fx1.max(x), fy1.max(y));
@@ -1069,6 +1111,7 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
     // tone where none is given, and hatching over that part, or over the whole field where there is no
     // division. With either, the fill and the outline are drawn apart, the livery between them.
     let (wide, cut) = match get("rim").as_str() {
+        _ if replaced.is_some() => (0.0, 0.0),
         "heavy" => (8.0, 0.0),
         // as a double line between units is drawn: wide, then cut down its middle in the fill's colour
         "double" => (11.0, 4.0),
@@ -1092,6 +1135,15 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
     let second = hex(&colour2).unwrap_or(tones[2]);
     for k in (0..stack).rev() {
         let at = k as f64 * 9.0;
+        if let Some((image, _)) = &replaced {
+            // the copies behind an image are blank sheets, of which only the edges are drawn: an image can have a clear ground
+            let p = |x: f64, y: f64| format!("{},{}", round(x + at), round(y + at));
+            let _ = match k {
+                0 => write!(c.out, "{image}"),
+                _ => write!(c.out, "<path d=\"M{} L{} L{} L{} L{}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"5\"/>", p(fx1 - 9.0, fy0), p(fx1, fy0), p(fx1, fy1), p(fx0, fy1), p(fx0, fy1 - 9.0), look.paper, look.ink),
+            };
+            continue;
+        }
         // a frame cut with gaps, as the spirits' is, has no closed outline to fill, so it is filled across them
         if !frame.d.contains('Z') {
             let whole = c.place(&format!("{} Z", frame.d.replace(" M", " L")), 1.0, at, at, 0.0);
@@ -1308,7 +1360,7 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
 
     let [x0, y0, x1, y1] = c.bb;
     let (w, h, k) = (x1 - x0 + 8.0, y1 - y0 + 8.0, scale(get));
-    (document([x0 - 4.0, y0 - 4.0, w, h], k, &esc(&describe(get)), &c.out), boxes)
+    (document([x0 - 4.0, y0 - 4.0, w, h], k, &esc(&describe(unit)), &c.out), boxes, span(&pts, cx).1)
 }
 
 /// An SVG document: the box it shows, how many times that its size in pixels is, its title as markup, and what it draws.
@@ -2292,7 +2344,7 @@ pub fn checks(units: &[Unit]) -> Vec<(String, Option<usize>)> {
     for i in 0..units.len() {
         let get = units[i].1;
         let gear = get("wargear").trim().to_lowercase();
-        if gear.is_empty() || embedded(units, i) {
+        if gear.is_empty() || embedded(units, i) || instead(get).is_some() {
             continue;
         }
         let marks = |get: &dyn Fn(&str) -> String| (get("mod1"), if kit_of(&gear).is_empty() { String::new() } else { get("mod2") });
@@ -2306,9 +2358,9 @@ pub fn checks(units: &[Unit]) -> Vec<(String, Option<usize>)> {
             None => first.push((alike, i)),
         }
     }
-    for i in 0..units.len() {
+    for (i, u) in units.iter().enumerate() {
         // a ratio just under 3 to 1 shown as 2.9, never as 3.0
-        out.extend(faint(units[i].1).into_iter().map(|(a, b, r)| (format!("{}: {a} is too faint on {b} (contrast {:.1}:1, needs 3:1).", who(i), r.min(2.9)), None)));
+        out.extend(faint(u.1).into_iter().filter(|_| instead(u.1).is_none()).map(|(a, b, r)| (format!("{}: {a} is too faint on {b} (contrast {:.1}:1, needs 3:1).", who(i), r.min(2.9)), None)));
     }
     if crowded(units, &LABELS) {
         out.push((format!("This chart has too much text. Labels are cut to {MAX_TEXT} characters."), None));
@@ -2555,19 +2607,27 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
         let (at, vb) = (svg.find("</title>").map_or(0, |at| at + "</title>".len()), viewbox(&svg));
         (svg[at..svg.len() - "</svg>".len()].to_string(), vb, round(k.min(ROW / vb[3])))
     };
+    // what an image replaces is not on the chart, so a sample of what such a unit shows looks like the first symbol that is
+    let replaced: Vec<bool> = units.iter().map(|u| instead(u.1).is_some()).collect();
+    let model = |i: usize| if replaced[i] { replaced.iter().position(|r| !r).unwrap_or(i) } else { i };
     // a mark of one thing alone, in the frame, colours and lettering of the unit `i` that first shows it, shrunk to a row
     let bare = |i: usize, k: &str| match k {
-        "mode" | "style" | "frames" | "lettering" | "folk" | "standing" | "fill" | "colour" | "charge" | "chargecolour" | "livery" | "colour2" | "rim" | "hatch" | "pip" => units[i].1(k),
+        "mode" | "style" | "frames" | "lettering" | "folk" | "standing" | "fill" | "colour" | "charge" | "chargecolour" | "livery" | "colour2" | "rim" | "hatch" | "pip" => units[model(i)].1(k),
         _ => String::new(),
     };
     let sample = |i: usize, set: &[(&str, &str)]| cut(render(&|k: &str| set.iter().find(|s| s.0 == k).map_or_else(|| bare(i, k), |s| s.1.to_string())), 0.45);
     let find = |table: &'static [Art], id: String| table.iter().find(|a| a.id == id);
+    // the strength table says how many "PERS" the HQ of a formation holds, also of one that an image replaces
+    let staffed = (0..units.len()).any(|i| replaced[i] && leads(units, i) && count_of(&units[i].1("hqcount")).is_some());
+    let gets: Vec<_> = units.iter().zip(&replaced).map(|(u, &replaced)| visible(u.1, replaced)).collect();
+    let units = &units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<Unit>>()[..];
 
     // frames: by standing where the look shapes them so, else by folk or service, with the standing if there are several
     let framing = knob(top, "frames", look.framing, imperial::FRAMINGS);
-    let ranks: Vec<usize> = units.iter().map(|u| frame_of(u.1).1).collect();
-    for (i, u) in units.iter().enumerate() {
-        let (frame, rank) = frame_of(u.1);
+    let symbols = || (0..units.len()).filter(|&i| !replaced[i]);
+    let ranks: Vec<usize> = symbols().map(|i| frame_of(units[i].1).1).collect();
+    for i in symbols() {
+        let (frame, rank) = frame_of(units[i].1);
         let standing = kit.standings[rank].1;
         let words = match framing {
             "app6" | "plain" => standing.to_string(),
@@ -2667,10 +2727,10 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
     if let Some((i, p)) = (0..units.len()).find(|&i| embedded(units, i)).and_then(|i| Some((i, over(units, i)?))) {
         put(("", ""), cut(carry(&|k: &str| bare(p, k), &[&|k: &str| bare(i, k)]).0, 0.45), RELATIONS[EMBEDDED - 1].1);
     }
-    if units.iter().any(|u| strength(&u.1("count")).ends_with(PERS)) {
+    if staffed || units.iter().any(|u| strength(&u.1("count")).ends_with(PERS)) {
         put(("", ""), (String::new(), [0.0; 4], 1.0), MARKS[5]);
     }
-    // Label positions: the top unit's bare frame, with the name of each field the chart shows written where that field
+    // Label positions: the bare frame of the first symbol, with the name of each field the chart shows written where that field
     // stands, and the first badge where badges stand. Only for a chart that uses a row a unit writes of its own, so
     // that a chart made before keeps its key.
     let shown = |u: &Unit, key: &str| match key {
@@ -2686,7 +2746,7 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
     if ["tag1", "tag2", "sizetext", "motto", "deeds"].into_iter().any(uses) {
         let badge = units.iter().map(|u| u.1("badge")).find(|b| draws(b)).unwrap_or_default();
         let svg = render(&|k: &str| match k {
-            "mode" | "style" | "frames" | "lettering" | "folk" | "standing" => top(k),
+            "mode" | "style" | "frames" | "lettering" | "folk" | "standing" => units[model(0)].1(k),
             "labels" => "1".into(),
             "badge" => badge.clone(),
             _ => READS.iter().find(|r| r.0 == k && uses(k)).map_or(String::new(), |r| r.1.into()),
@@ -2781,7 +2841,8 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
     let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: look.ink, hand: hand(top, false), dry };
     let hand = c.hand;
     let width = |t: &str| long(t, hand).1;
-    let (mut right, mut bottom) = grid(&mut c, items, wide);
+    // where images are all that is drawn, the strengths take the place of the grid
+    let (mut right, mut bottom) = if items.is_empty() { (0.0, -48.0) } else { grid(&mut c, items, wide) };
     // the mark that reads out the fields, if there is one, under the grid and larger than the rest
     if let Some((picture, vb, k, words)) = reading {
         let y = bottom + 60.0;
@@ -2891,7 +2952,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let own: Vec<usize> = (0..units.len()).filter(|&i| !person[i]).collect();
     let n = own.len();
     let held = |i: usize| under(units, i).filter(|&j| person[j]);
-    let marks: Vec<(String, Vec<[f64; 4]>)> = own.iter().map(|&i| carry(drawn[i].1, &held(i).map(|j| drawn[j].1).collect::<Vec<_>>())).collect();
+    let marks: Vec<(String, Vec<[f64; 4]>, f64)> = own.iter().map(|&i| carry(drawn[i].1, &held(i).map(|j| drawn[j].1).collect::<Vec<_>>())).collect();
     // each mark's real size is the viewBox of its own drawing
     let shapes: Vec<(usize, [f64; 4])> = own.iter().zip(&marks).map(|(&i, m)| (units[i].0, viewbox(&m.0))).collect();
     // the units under each unit as it or the chart lays them out, one alone straight below, else the lowest level in columns
@@ -2922,7 +2983,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
 
     // the lines to the units under each, by how they stand to it, and the ground each line takes
     let (mut lines, mut body, mut boxes, mut taken) = (<[String; 4]>::default(), String::new(), vec![[0.0; 4]; units.len()], vec![]);
-    for (i, (mark, individuals)) in marks.iter().enumerate() {
+    for (i, (mark, individuals, _)) in marks.iter().enumerate() {
         let ((x, y, spine, row), b) = (spots[i], shapes[i].1);
         for (j, b) in std::iter::once((own[i], b)).chain(held(own[i]).zip(individuals.iter().copied())) {
             boxes[j] = [x + b[0], y + b[1], b[2], b[3]];
@@ -2936,8 +2997,7 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
             // or an arrow stem that lies along it shows in its own darker ink. A mark hung in a stack is
             // reached the long way: across to the stack's line, down it, and across in the clear ground
             // above the mark. Every line under a unit starts at the same foot, so their patterns keep step.
-            let frame = frame_of(units[own[p]].1).0;
-            let (mut turn, foot) = (round(head(row) - DROP / 2.0), round(spots[p].1 + span(&points(frame.d), 100.0).1));
+            let (mut turn, foot) = (round(head(row) - DROP / 2.0), round(spots[p].1 + marks[p].2));
             let to = &mut lines[relation(units, own[i])];
             let (from, x) = (round(spots[p].0 + 100.0), round(x + 100.0));
             let _ = write!(to, "M{from},{foot} L{from},{turn} ");
@@ -2973,13 +3033,14 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let left = spots.iter().filter_map(|s| s.2).fold(f64::MAX, |m, s| m.min(s - 6.0));
     let (mut x0, y0) = boxes.iter().fold((left, f64::MAX), |m, b| (m.0.min(b[0]), m.1.min(b[1])));
     let (mut x1, mut y1) = boxes.iter().fold((f64::MIN, f64::MIN), |m, b| (m.0.max(b[0] + b[2]), m.1.max(b[1] + b[3])));
-    if top("legend") == "1" {
+    // images alone have nothing to explain, but may have strengths to list
+    let legend = (top("legend") == "1").then(|| legend(&drawn, look)).filter(|l| !l.0.is_empty() || (0..drawn.len()).any(|i| leads(&drawn, i)));
+    if let Some((items, reading)) = legend {
         // the key goes where it leaves the chart least tall: under the right of the chart, or the left, clear
         // of all there by two rows' ground, or under the middle of it if it is wider than the chart
         // as wide as a third of the chart or as the whole of it, whichever leaves the chart least tall; of two
         // as tall, the narrower
         taken.extend(boxes.iter().copied());
-        let (items, reading) = legend(&drawn, look);
         let key_at = |wide: f64, dry: bool| key(&drawn, &tallies, look, (&items, reading.as_ref()), wide, dry);
         // each width is only measured, and the one chosen drawn
         let ((wide, kw, kh), (kx, ky)) = [0.35, 0.5, 0.65, 0.8, 1.0]
@@ -3889,6 +3950,7 @@ pub(crate) mod tests {
                     "labels" | "legend" => "1".into(),
                     "crest" => "own".into(),
                     "icon" => "foot".into(),
+                    "imageonly" => "1".into(),
                     _ => String::new(),
                 };
                 let svg = render(&get);
@@ -4552,6 +4614,9 @@ pub(crate) mod tests {
         // and says so
         let said = |n: usize| checks(&(0..n).map(|i| (usize::from(i > 0), &get as _)).collect::<Vec<Unit>>()).into_iter().map(|c| c.0).collect::<Vec<_>>();
         assert_eq!((said(100), said(MAX_UNITS)), (vec![], vec!["This chart has too much text. Labels are cut to 48 characters.".to_string()]));
+        // labels that an image replaces take no room
+        let replaced = |k: &str| if k == "image" { PNG.into() } else if k == "imageonly" { "1".into() } else { get(k) };
+        assert!(!crowded(&vec![(0, &replaced as _); MAX_UNITS], &LABELS));
     }
 
     /// An individual is drawn in the symbol of its unit, small, its labels beside it, and nothing of the unit's own
@@ -4573,7 +4638,7 @@ pub(crate) mod tests {
                 let (march, wrap) = ([("direction", deg.as_str())], [("wrap", if deg == "45" { "1" } else { "" }), ("deeds", if deg == "90" { LONG } else { "" })]);
                 let (unit, first, second) = ([&look[..], more, &march], [&wrap[..], look, &hero], [&look[..], &hero[..3]]);
                 let (unit, first, second) = (read(&unit), read(&first), read(&second));
-                let (alone, (svg, boxes)) = (render(&unit), carry(&unit, &[&first, &second]));
+                let (alone, (svg, boxes, _)) = (render(&unit), carry(&unit, &[&first, &second]));
                 // a badge that the unit wears too is not drawn again beside the individual
                 assert_eq!(svg, carry(&unit, &[&first, &|k: &str| if k == "badge" { unit(k) } else { second(k) }]).0);
                 assert!(content(&svg).starts_with(content(&alone)), "{look:?}: the unit itself is drawn otherwise");
@@ -4878,7 +4943,7 @@ pub(crate) mod tests {
     /// An individual has no place among them: it is in the box of its unit.
     #[test]
     fn units_stand_as_they_are_laid_out() {
-        let marks = ["icon=infantry&size=company&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB", "icon=armour&size=regiment&stack=3&labels=1&name=Ironguard of the Eastern Gate", "icon=recon&command=1&warband=1&feint=1&labels=1&count=600&wargear=Great axes&notes=Oath-sworn", "size=squad&pips=9&direction=200", "labels=1&deeds=Hollow Pass&location=Grid 38"];
+        let marks = ["icon=infantry&size=company&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB", "icon=armour&size=regiment&stack=3&labels=1&name=Ironguard of the Eastern Gate", "icon=recon&command=1&warband=1&feint=1&labels=1&count=600&wargear=Great axes&notes=Oath-sworn", "size=squad&pips=9&direction=200", "labels=1&deeds=Hollow Pass&location=Grid 38", "size=army&labels=1&name=Ironguard&stack=2&imageonly=1&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB"];
         let mut throw = dice(7);
         for round in 0..90 {
             let mut tree = vec![(0, "icon=infantry&size=army".to_string())];
@@ -5379,6 +5444,78 @@ pub(crate) mod tests {
             list("", &tree, |units| arrange(units, |units, _| units.len()))
         };
         assert_eq!((chart("name=3"), chart(&format!("name=3&image={PNG}"))), (2, 3));
+    }
+
+    /// An image that replaces the symbol is all that is drawn of a unit, whatever its fields say, and what goes by the frame
+    /// goes by the image: the lines, the individuals, and the copies behind it. The unit keeps its words, and what is not
+    /// drawn is neither in the key nor an issue. A tick without an image replaces nothing.
+    #[test]
+    fn an_image_replaces_the_symbol() {
+        let (drawing, alone) = (|svg: &str| svg.split_once("</title>").unwrap().1.trim_end_matches("</svg>").to_string(), [("image", PNG), ("imageonly", "1")]);
+        let (image, title) = (drawing(&mark(&alone)), |svg: &str| svg.split("title>").nth(1).unwrap().to_string());
+        assert_eq!((image.matches('<').count(), placed(&image), viewbox(&mark(&alone))), (1, [25.0, 50.0, 150.0, 100.0], [21.0, 46.0, 158.0, 108.0]));
+        let marks = [("labels", "1"), ("count", "900"), ("size", "army"), ("inscription", "IRON"), ("tag1", "IX"), ("tag2", "3"), ("sizetext", "CLAN"), ("emblem", BADGE), ("badge", BADGE), ("pips", "3"), ("command", "1"), ("warband", "1"), ("feint", "1"), ("direction", "135"), ("fill", "custom"), ("colour", "#2a3f7e"), ("wrap", "1")];
+        let busy: Vec<(&str, &str)> = LABELS.iter().map(|l| (*l, "Old Brokk")).chain(marks).collect();
+        for mode in ["", "40k"] {
+            for (name, items) in choices(mode) {
+                for (id, _) in items {
+                    let unit = [&busy[..], &[("mode", mode), (name, id)]].concat();
+                    let (symbol, svg) = (mark(&unit), mark(&[&unit[..], &alone].concat()));
+                    assert!(drawing(&svg) == image && title(&svg) == title(&symbol), "{mode} {name} {id}");
+                }
+            }
+            for lost in ["", "picture:0123456789abcdef", BADGE] {
+                let unit = [&busy[..], &[("mode", mode)]].concat();
+                assert_eq!(mark(&[&unit[..], &[("image", lost), ("imageonly", "1")]].concat()), mark(&unit), "{lost}");
+            }
+        }
+
+        // of the copies behind it the edges show, each from the edge of the one before it, in the theme's colours
+        let three = mark(&[&alone[..], &[("stack", "3"), ("mode", "40k"), ("style", "dataslate"), ("scale", "200")]].concat());
+        assert!(three.contains("width=\"352\"") && three.matches("fill=\"#061309\" stroke=\"#6dff9a\"").count() == 2);
+        let sheet = |at: f64| vec![(166.0 + at, 50.0 + at), (175.0 + at, 50.0 + at), (175.0 + at, 150.0 + at), (25.0 + at, 150.0 + at), (25.0 + at, 141.0 + at)];
+        assert_eq!(paths(&three).into_iter().map(|p| p.1[0].0.clone()).collect::<Vec<_>>(), [sheet(18.0), sheet(9.0)]);
+        assert!(three.ends_with(&format!("{image}</svg>")) && viewbox(&three) == [21.0, 46.0, 176.0, 126.0]);
+
+        // a line to a unit under it starts at its foot, and one to an individual there too, and ends at the side of the image
+        // of an individual, which has no labels either
+        let tall = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB";
+        let tree = [(0, format!("image={tall}&imageonly=1&labels=1&name=Ironguard&folk=highelf")), (1, "icon=foot".into()), (1, format!("image={PNG}&imageonly=1&stack=2"))];
+        let (svg, _, boxes, _) = grim_chart("", &tree.each_ref().map(|u| (u.0, u.1.as_str())));
+        let spots = stand_clear(&tree, &svg, &boxes);
+        assert!(paths(&svg)[0].1.iter().all(|line| line.0[0].1 == spots[0].1 + 200.0));
+        let hero = [("icon", "hero"), ("labels", "1"), ("name", "Old Brokk"), ("folk", "undead")];
+        let read = |pairs: Vec<(&'static str, &'static str)>| move |k: &str| pairs.iter().rfind(|p| p.0 == k).map_or(String::new(), |p| p.1.to_string());
+        let (svg, boxes, _) = carry(&read([&hero[..], &alone].concat()), &[&read(hero.to_vec()), &read([&hero[..], &[("image", tall), ("imageonly", "1")]].concat())]);
+        let lines: Vec<Vec<(f64, f64)>> = paths(&svg).into_iter().filter(|p| p.0.contains("\"10 6\"")).map(|p| p.1[0].0.clone()).collect();
+        assert!(lines.len() == 2 && lines.iter().all(|line| line[0] == (168.0, 150.0)), "{lines:?}");
+        let ([left, top, _, high], end) = (boxes[1], lines[1][2]);
+        assert!(high == 104.0 && (end.0 - left - 2.0).abs() < 0.02 && (end.1 - top - 52.0).abs() < 0.02, "{boxes:?} {end:?}");
+        assert!(!svg.rsplit("<image ").next().unwrap().contains("<path"));
+
+        // the key names what is drawn, and there is none where only images are
+        let replaced = format!("folk=elf&standing=foe&hatch=crossed&fill=custom&colourname=Clan&icon=lord&badge={BADGE}&status=destroyed&adjust=both&motto=A&labels=1&count=9&colour=#2a3f7e&image={PNG}&imageonly=1");
+        let words = |tree: &[(usize, &str)]| keyed("", tree).0.into_iter().map(|i| i.3).collect::<Vec<_>>();
+        assert_eq!(words(&[(0, &replaced), (1, "folk=dwarf&icon=foot&standing=neutral")]), ["Dwarf", "Infantry", ORGANIC]);
+        assert_eq!((words(&[(0, &replaced)]), words(&[(0, &replaced), (1, &format!("{replaced}&stack=2&relation=attached"))])), (vec![], vec![MARKS[3].to_string(), RELATIONS[0].1.into()]));
+        assert_eq!(words(&[(0, &replaced), (1, &format!("{replaced}&relation=embedded&units=2"))]), [ORGANIC]);
+        assert_eq!(grim_chart("legend=1", &[(0, &replaced)]), grim_chart("", &[(0, &replaced)]));
+        // but the strength of a formation is listed, though its units are hidden, and the word in it explained
+        assert_eq!(words(&[(0, &format!("{replaced}&hqcount=12")), (1, &replaced)]), [ORGANIC, MARKS[5]]);
+        let folded = |look: &str| list(look, &[(0, format!("{replaced}&collapsed=1").as_str()), (1, "standing=foe&count=100")], |units| arrange(units, |units, _| chart(units).0.len()));
+        assert!(folded("legend=1") > folded(""));
+        // a sample has the frame of a symbol that is drawn, or the unit's own if none is
+        let (drawn, two) = ("folk=goblin&stack=2&labels=1&motto=Iron", format!("{replaced}&stack=2"));
+        let samples = |tree: &[(usize, &str)]| keyed("", tree).0.into_iter().filter(|i| [MARKS[3], READING].contains(&&*i.3)).map(|i| i.0).collect::<Vec<_>>();
+        assert_eq!(samples(&[(0, &two), (1, drawn)]), samples(&[(0, drawn)]));
+        assert_eq!(samples(&[(0, &two)]), samples(&[(0, &two.replace("&imageonly=1", "").replace("motto=A", ""))]));
+        // nor is what cannot be seen an issue
+        let issues = |more: &str| keyed("", &[(0, "folk=elf&icon=lord&wargear=axes"), (1, &format!("folk=elf&icon=lord&wargear=axes&mod1=shields&fill=custom&colour=#2a3f7e&image={PNG}{more}"))]).1.len();
+        assert_eq!((issues(""), issues("&imageonly=1")), (2, 0));
+
+        // alike in what is drawn, they are one symbol
+        let alike = |other: &str| list("", &[(0, "stacksubs=1"), (1, &format!("name=1&image={PNG}&imageonly=1")), (1, &format!("name=2&command=1&image={other}&imageonly=1"))], |units| arrange(units, |units, _| units.len()));
+        assert_eq!((alike(PNG), alike(tall)), (2, 3));
     }
 
     /// `cargo test gallery -- --ignored` also writes target/own-heraldry.html: devices as the icon, solid,

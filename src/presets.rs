@@ -475,6 +475,7 @@ mod tests {
         let to = html.split(" id=\"own-pad-to\"").nth(1).unwrap().split("</select>").next().unwrap();
         // a type="hidden" would keep its value when the form is reset, and the next unit picked would take the image over
         assert!(attr(tag("image"), "type") == Some("text") && attr(tag("image"), "name") == Some("image") && tag("image").contains(" hidden"), "#image is not a hidden text field");
+        assert!(form(mode, "mark").iter().any(|(n, t)| *n == "imageonly" && attr(t, "type") == Some("checkbox")), "no imageonly checkbox in the form");
         // the pad draws for each field that may hold a drawing, and for no other
         let devices = symbol::DEVICES.iter().filter(|d| **d != "image" && [form(mode, "look"), form(mode, "mark")].concat().iter().any(|f| f.0 == **d));
         assert!(tag("own-pad-to").starts_with("select ") && to.matches("<option ").count() == devices.clone().count(), "#own-pad-to is not a <select> of each field that may hold a drawing");

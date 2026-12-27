@@ -32,7 +32,7 @@ Words used here:
 
 - A fourth tab, **Family tree**. A tree holds persons and nothing else.
 - Inside the tab there are three presets: **Warhammer Fantasy**, **Warhammer 40,000** and **Free-form**. A preset is one table: which frames and icons are offered, and what the ties, marks and captions are called. All three run on the same code.
-- The tree editor is separate where it matters: separate forms (17 fields for a person, where a unit has 55), a separate kind of file, a separate renderer (`src/lineage.rs`) and the presets' tables (`src/packs.rs`). The unit editor's forms, links, files and pictures do not change.
+- The tree editor is separate where it matters: separate forms (18 fields for a person, where a unit has 56), a separate kind of file, a separate renderer (`src/lineage.rs`) and the presets' tables (`src/packs.rs`). The unit editor's forms, links, files and pictures do not change.
 - It shares what already works: the page, links and files, undo, export, drag and drop, the drawing pad, the themes, the letterings and the layout function.
 - Colour coding is by a group name typed on each person (a house, a clan, a dynasty). The tree picks a colour for each group, or the user picks one. Icons are about 30 per preset, taken by id from the icons the app already has.
 - A later use, such as a military chain of command, is one more preset table. Section 4.5 lists what else can be added and where.
@@ -153,7 +153,7 @@ depth  person   tie        reads as
 
 ### 3.3 A person's fields
 
-The person form has 17 named fields. Five names are new. The others are names the unit form uses for the same thing, so the code that reads them by name works as it is (the picture fields, the name in messages, collapse, the export size).
+The person form has 18 named fields. Five names are new. The others are names the unit form uses for the same thing, so the code that reads them by name works as it is (the picture fields, the name in messages, collapse, the export size).
 
 | Field | Control | Caption | Name also in the unit form |
 | --- | --- | --- | --- |
@@ -165,6 +165,7 @@ The person form has 17 named fields. Five names are new. The others are names th
 | `icon` | tiles, the first is None | Icon | yes |
 | `emblem` | text, 1200, written by the pad | Custom icon | yes |
 | `image` | text, hidden, written by the script | none (Choose image… and Remove image in the Image section) | yes |
+| `imageonly` | checkbox | Replace the symbol and labels with the image | yes |
 | `status` | list, the first is Living with a blank value | Status | yes, with other values |
 | `rank` | list, the first is None with a blank value | Mark above the frame | new |
 | `tie` | list, the first is Child with a blank value | Joined to the person above as | new |
