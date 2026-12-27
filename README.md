@@ -38,7 +38,8 @@ the form, or enter part of a name to find a unit type in any of them.
   column on a line down its left side, so a chart grows downward instead of wider. A very tall
   column is wrapped into several columns. This is the automatic layout, and it can be changed (see
   [Layout, stacks and hidden levels](#layout-stacks-and-hidden-levels)).
-- The page address holds the whole chart, so its link reopens the chart. A chart can hold 500 units.
+- The page address holds the whole chart except its [images](#images), so its link reopens the chart.
+  A chart can hold 500 units.
 - A theme sets the background, colours, frames and connecting lines. Chart settings add a title, a
   crest, a classification marking, a motto, a border and a seal.
 - Lettering: the fantasy mode uses carved capitals (Dwarven Stonecraft), and the Warhammer 40,000
@@ -131,7 +132,7 @@ Under the chart, the page lists:
   stacked frames, for example "1st–5th Company" with a strength of "5 × 120 PERS". It applies to
   every level below the unit, so on each top unit it stacks the whole chart. A regiment of three
   battalions, 199 units down to its squads, is drawn as five symbols.
-- Units are identical when their symbols and their displayed equipment and subordinates are the
+- Units are identical when their symbols, images and displayed equipment and subordinates are the
   same. Designations, strengths, commanders and other labels can differ. If the strengths differ,
   the symbol shows the number of units and their total. Any other label is shown only if it is the
   same for all of them. A unit with an individual in it is not stacked with others, and a collapsed
@@ -214,14 +215,14 @@ The Opposition tab compares two chart files, such as the two forces before a bat
 - Echelons have their standard names, not those of a chart's Echelon names setting.
 - Under the table, both charts are drawn as they were saved. A chart with both views is drawn as an
   administrative chart. Charts can't be edited on this tab.
-- The page address holds both charts, so its link reopens the comparison.
+- The page address holds both charts except their images, so its link reopens the comparison.
 - Export SVG and Export PNG export the table and both charts in one picture.
 
 ## Family trees
 
 The Family tree tab draws a tree of persons: a family, a noble house, a dynasty, or any other group in
-which each person stands under another. Each person has a frame, an icon or a picture, a name, a title
-or office, dates and notes. A tree can hold 500 persons, and can have several top persons.
+which each person stands under another. Each person has a frame, an icon, a name, a title or office,
+dates and notes, and can have an image. A tree can hold 500 persons, and can have several top persons.
 
 - Add child adds a person under the selected person. If that person has partners, the new person is a
   child of that person and the last partner. Add sibling adds a person under the same person or couple,
@@ -234,10 +235,11 @@ or office, dates and notes. A tree can hold 500 persons, and can have several to
   lines.
 - Status marks a person as deceased, disowned or uncertain. Mark above the frame marks the head of a
   house, the heir or the regent.
+- An image, such as a portrait, can be drawn above a person's symbol, as on [a unit](#images).
 - A custom icon, a drawing or an image can replace a person's icon, as on
   [a unit](#icon-badge-and-crest).
-- The page address holds the whole tree. Undo, the themes, the letterings and the export as SVG or PNG
-  work as they do for a chart.
+- The page address holds the whole tree except its images. Undo, the themes, the letterings and the
+  export as SVG or PNG work as they do for a chart.
 
 ### Presets
 
@@ -297,9 +299,9 @@ file opens only on the Family tree tab, and a chart file only on the Fantasy and
 - `unit` is the top person, or a list of the top persons. Each person lists the persons under them as
   `subordinates`: partners, retainers and the children of that person alone. The children of a couple
   are listed under the partner.
-- `name`, `notes`, `folk` (the frame), `icon`, `emblem`, `fill`, `colour`, `layout` and `collapsed` are
-  written as for a unit. `fill` is `custom` or left out. The fields below are only in tree files, or
-  have other values there.
+- `name`, `notes`, `folk` (the frame), `icon`, `emblem`, `image`, `fill`, `colour`, `layout` and
+  `collapsed` are written as for a unit. `fill` is `custom` or left out. The fields below are only in
+  tree files, or have other values there.
 
 | Field | Holds |
 | --- | --- |
@@ -379,14 +381,24 @@ The Customise section of the form changes the selected unit only.
   Closed shapes are filled and open ones are drawn as lines. It can be edited by hand in a chart
   file, and links and files include it like any other field.
 - An image (PNG, JPEG or WebP) can be used as it is, scaled down to 160 pixels on its longest side.
-  An image is too large for a link. It is stored in the chart file and in the browser, and the link
-  holds only a reference to it. The same link opened in another browser shows the unit type's icon
-  instead, and no badge or crest.
+- Honours are a row of up to ten stars, runes, skulls or notches above the echelon marks.
+- Mirror the icon flips the icon, for two wings that face each other.
+
+### Images
+
+- Choose image… in the Image section adds an image to the selected unit, for example a portrait or a
+  photo of a miniature. It is drawn above the symbol with its shape kept, on the chart and in exports.
+  Remove image removes it.
+- Each unit, individual or person can have one image. Duplicate copies it. Added units and persons
+  start without one, and Copy style leaves it out.
+- An image (PNG, JPEG or WebP) is scaled down to 400 pixels on its longest side, or less if it has a lot
+  of detail.
+- An image, here or as an icon, badge or crest, is too large for a link. It is stored in the chart file
+  and in the browser, and the link holds only a reference to it. The same link opened in another browser
+  shows no image, and the unit type's icon in place of an image used as the icon.
 - If the browser can't store an image, for example because its storage is full, the link holds the
   image itself. A chart with images on many units can then be too large for a link, and a message says
   so. Save chart keeps the chart in a file, which opens in a browser that has room for the images.
-- Honours are a row of up to ten stars, runes, skulls or notches above the echelon marks.
-- Mirror the icon flips the icon, for two wings that face each other.
 
 ### Reusing styles and units
 
@@ -401,7 +413,7 @@ The Customise section of the form changes the selected unit only.
   Insert unit file… adds a file's unit under the selected unit, if it is from the same mode.
 - Save to library stores a unit and its subordinates in the browser, as a tile that can be added
   under any unit. Save to library on the drawing pad stores a drawing or an image. The library holds
-  100 units, Fantasy and Warhammer 40,000 together.
+  100 units, or fewer if they have images, Fantasy and Warhammer 40,000 together.
 - Export library and Import library… move the saved units to another browser.
 - Undo and Redo, or Ctrl+Z and Ctrl+Y outside a text field, step through the last 50 changes.
 

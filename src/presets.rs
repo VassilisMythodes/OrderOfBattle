@@ -456,7 +456,7 @@ mod tests {
         // no field of the unit's: a name would write it into links and files
         assert!(tag("parent").starts_with("select ") && attr(tag("parent"), "name").is_none(), "#parent is not a <select> without a name");
         assert!(tag("template-size").starts_with("select ") && attr(tag("template-size"), "name").is_none(), "#template-size is not a <select> without a name");
-        for id in ["template-make", "add", "sibling", "individual", "partner", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "open-first", "open-second", "png", "chart-png"] {
+        for id in ["template-make", "add", "sibling", "individual", "partner", "twin", "cut", "left", "right", "undo", "redo", "copy-look", "paste-look", "dress-under", "clear-look", "keep-unit", "open", "add-json", "kept-open", "open-first", "open-second", "png", "chart-png", "image-choose", "image-remove"] {
             assert!(tag(id).starts_with("button "), "#{id} is not a <button>");
         }
         for id in ["svg", "chart-svg", "chart-json", "unit-json", "kept-json", "reset"] {
@@ -473,8 +473,10 @@ mod tests {
         assert!(tag("own-pad-paste").starts_with("textarea "), "#own-pad-paste is not a <textarea>");
         assert!(lineage || tag("icon-category").starts_with("select ") && tag("icon-find").starts_with("input "), "#icon-category is not a <select>, or #icon-find not an <input>");
         let to = html.split(" id=\"own-pad-to\"").nth(1).unwrap().split("</select>").next().unwrap();
+        // a type="hidden" would keep its value when the form is reset, and the next unit picked would take the image over
+        assert!(attr(tag("image"), "type") == Some("text") && attr(tag("image"), "name") == Some("image") && tag("image").contains(" hidden"), "#image is not a hidden text field");
         // the pad draws for each field that may hold a drawing, and for no other
-        let devices = symbol::DEVICES.iter().filter(|d| [form(mode, "look"), form(mode, "mark")].concat().iter().any(|f| f.0 == **d));
+        let devices = symbol::DEVICES.iter().filter(|d| **d != "image" && [form(mode, "look"), form(mode, "mark")].concat().iter().any(|f| f.0 == **d));
         assert!(tag("own-pad-to").starts_with("select ") && to.matches("<option ").count() == devices.clone().count(), "#own-pad-to is not a <select> of each field that may hold a drawing");
         for device in devices {
             assert!(to.contains(&format!("value=\"{device}\"")), "#own-pad-to has no {device}");

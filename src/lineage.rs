@@ -306,6 +306,7 @@ fn draw(get: &dyn Fn(&str) -> String, (fill, ink): &(String, String), most: usiz
             foot = low;
         }
     }
+    c.image(&get("image"), x);
     let across: Vec<(f64, f64)> = pts.iter().map(|p| (p.1, p.0)).collect();
     let [x0, y0, x1, y1] = c.bb;
     Card { area: [x0 - 4.0, y0 - 4.0, x1 - x0 + 8.0, y1 - y0 + 8.0], out: c.out, sides: span(&across, TIE), foot }
@@ -707,7 +708,7 @@ pub fn fresh(fields: &str, what: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::symbol::tests::{check, dice, inside, paths, LONG};
+    use crate::symbol::tests::{check, dice, inside, paths, placed, LONG};
     use crate::symbol::{viewbox, MAX_UNITS};
 
     /// Hands `with` a tree of persons, each a depth and its fields as a link writes them, with the settings `look` behind them.
@@ -858,7 +859,7 @@ mod tests {
         let bad = "\"/><script>\u{1}1e999NaN\u{fffe}";
         let far = format!("M0,0 {}Z", "L1e999,5 LNaN,3 L9,1 L-7,4 ".repeat(400));
         let values = [bad, &bad.repeat(300), &far, "1e999", "NaN", "-1e999", "picture:0123456789abcdef", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,\"/><script>", "\n\n\u{1F525}\u{4e2d}\u{6587}\n"];
-        let person = ["name", "role", "dates", "notes", "folk", "icon", "emblem", "status", "rank", "tie", "group", "fill", "colour", "layout", "collapsed", "scale"];
+        let person = ["name", "role", "dates", "notes", "folk", "icon", "emblem", "image", "status", "rank", "tie", "group", "fill", "colour", "layout", "collapsed", "scale"];
         for key in person.into_iter().chain(["mode", "style", "title", "flow", "lettering", "crest", "crestown", "footer", "legend", "keynames"]) {
             for value in values {
                 for pack in PACKS {
@@ -948,6 +949,11 @@ mod tests {
             let drawn: Vec<Vec<(f64, f64)>> = paths(card).into_iter().map(|p| p.1.into_iter().flat_map(|s| s.0).map(|(a, b)| (a + x, b + y)).collect()).collect();
             let b = boxes[i];
             assert!(drawn.iter().flatten().all(|p| p.0 > b[0] && p.0 < b[2] && p.1 > b[1] && p.1 < b[3]), "person {i} is drawn outside the box");
+            // an image stands over all else of the person
+            if card.contains("<image ") {
+                let [left, top, wide, high] = placed(card);
+                assert!(x + left > b[0] && y + top > b[1] && x + left + wide < b[2] && drawn.iter().flatten().all(|p| p.1 > y + top + high), "the image of person {i} is out of place");
+            }
             let foot = drawn[0].iter().map(|p| p.1).fold(f64::MIN, f64::max);
             words.push(drawn.iter().map(|d| d.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |e, p| [e[0].min(p.0), e[1].min(p.1), e[2].max(p.0), e[3].max(p.1)])).filter(|w| w[1] > foot).collect::<Vec<_>>());
             frames.push(drawn[0].clone());
@@ -1049,7 +1055,8 @@ mod tests {
                 tree.push((depth, format!("{word}&folk={folk}&tie={}&rank={}&status={}", TIES[tie].0, ["", "head", "heir", "regent"][throw(4)], ["", "deceased", "exiled", "uncertain"][throw(4)])));
                 // the trees of every third round are as they were before there were columns
                 if round % 3 > 0 {
-                    let more = format!("&layout={}&collapsed={}", ["", "", "vertical", "horizontal"][throw(4)], ["", "", "", "", "1"][throw(5)]);
+                    let image = if tree.len().is_multiple_of(3) { "&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB" } else { "" };
+                    let more = format!("&layout={}&collapsed={}{image}", ["", "", "vertical", "horizontal"][throw(4)], ["", "", "", "", "1"][throw(5)]);
                     tree.last_mut().unwrap().1 += &more;
                 }
             }
