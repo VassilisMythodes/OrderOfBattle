@@ -16,6 +16,7 @@ mod typefaces;
 use js_sys::{Array, Object, Reflect, JSON};
 use packs::{pack, Pack};
 use std::cell::{Cell, LazyCell, RefCell};
+use std::collections::HashMap;
 use std::fmt::Write;
 use std::ops::Range;
 use symbol::{branch, Laid, Spot};
@@ -31,8 +32,9 @@ const STEP: i32 = 4;
 // ponytail: pictures kept so are never cleared, as the browser cannot tell which links still name one; a "forget pictures" button if storage fills.
 const PICTURES: &str = "order-of-battle-picture-";
 
-/// The longest side a picture is shrunk to on its way in, in pixels.
-const SHRINK: f64 = 160.0;
+/// The longest side a picture is shrunk to on its way in, in pixels: for the image over a unit the first of these that makes
+/// it short enough for a field, and for an icon or a badge, which are drawn small, the last.
+const SHRINK: [f64; 4] = [400.0, 320.0, 240.0, 160.0];
 
 /// Where the browser keeps the marks kept for reuse.
 const MARKS: &str = "order-of-battle-marks";
@@ -121,6 +123,7 @@ struct Page {
     /// that is being dragged, if one is.
     panes: RefCell<Vec<Pane>>,
     dragged: RefCell<Vec<usize>>,
+    /// The save while it waits for the changes to pause, else 0, and what runs it.
     timer: Cell<i32>,
     save: Closure<dyn FnMut()>,
     /// The chart's redraw while it waits for the typing to pause, else 0, and what runs it.
@@ -129,7 +132,7 @@ struct Page {
     /// The look last copied, as a unit's fields have it: the page's own, and never the system's clipboard.
     copied: RefCell<Option<String>>,
     /// Which button the file picker is open for: "chart", "branch" or "kept", "first" or "second" on the Opposition
-    /// tab, or the pad's picture picker's, "picture" or "trace".
+    /// tab, or the picture picker's: "image" for the one over a unit, and on the pad "picture" or "trace".
     asked: Cell<&'static str>,
     /// The unit each unit is attached to, settled at the first key typed into the designation field, at the first change of
     /// the relationship, or ahead of a unit that is added or deleted, and empty until then: see `carry`.
@@ -140,6 +143,9 @@ struct Page {
     /// The chart as it stood after each of its last changes, as links, each with the unit last picked while it stood so,
     /// and which of them it stands at now.
     past: RefCell<(Vec<(String, usize)>, usize)>,
+    /// The pictures that those links name, each once, by its digits. Not left to the browser's storage, which can refuse one
+    /// now and take it later, or be cleared.
+    images: RefCell<HashMap<String, String>>,
     /// What is drawn on the pad: each shape's points on its grid, and whether it closes. While `pen` is
     /// down, the last shape takes the next point.
     pad: RefCell<Vec<(Vec<[i32; 2]>, bool)>>,
@@ -335,7 +341,9 @@ fn main() {
             let picked: Option<usize> = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.get_attribute("value")?.parse().ok());
             if let Some(i) = picked {
                 // a change still waiting to be noted is noted with the unit it was made to
-                page.record(&page.now());
+                if page.timer.get() != 0 {
+                    page.record(&page.now());
+                }
                 page.pick(i);
                 let mut past = page.past.borrow_mut();
                 let now = past.1;
@@ -456,7 +464,7 @@ fn main() {
         }
     });
     // one file picker serves the buttons that open a file, another those that take a picture, and the file goes to the one that asked
-    for (picker, button, asked) in [("file", "open", "chart"), ("file", "add-json", "branch"), ("file", "kept-open", "kept"), ("file", "open-first", "first"), ("file", "open-second", "second"), ("own-pad-file", "own-pad-picture", "picture"), ("own-pad-file", "own-pad-trace", "trace")] {
+    for (picker, button, asked) in [("file", "open", "chart"), ("file", "add-json", "branch"), ("file", "kept-open", "kept"), ("file", "open-first", "first"), ("file", "open-second", "second"), ("own-pad-file", "own-pad-picture", "picture"), ("own-pad-file", "own-pad-trace", "trace"), ("own-pad-file", "image-choose", "image")] {
         on(button, "click", move |page| {
             page.asked.set(asked);
             page.doc.get_element_by_id(picker).unwrap().unchecked_into::<HtmlElement>().click();
@@ -523,6 +531,7 @@ fn main() {
             }
         }
     });
+    on("image-remove", "click", |page| page.portray(""));
     let picture = PAGE.with(|page| page.picture.clone());
     hear(&picture, "load", |page, _| page.took());
     hear(&picture, "error", |page, _| {
@@ -802,9 +811,9 @@ fn fresh(fields: &str, what: &str) -> String {
         // a new subordinate goes where its parent unit goes, and is not itself attached; nor does it lay out units under it
         // as its parent unit does, or stand for several units; and under what is an individual in name only, as it is a top
         // unit, it is a unit
-        "add" => without(&fields.replace("relation=embedded", "relation="), &["override", "attachedto", "layout", "stacksubs", "collapsed", "stack"]),
-        // figures are overridden for one unit, not for a new one that starts as a copy of it
-        "sibling" => without(fields, &["override"]),
+        "add" => without(&fields.replace("relation=embedded", "relation="), &["image", "override", "attachedto", "layout", "stacksubs", "collapsed", "stack"]),
+        // an image is of one unit, and figures are overridden for one, not for a new one that starts as a copy of it
+        "sibling" => without(fields, &["image", "override"]),
         // an individual starts as a hero in its unit's look, with no name yet
         "individual" => format!("{}&icon=hero&relation=embedded", blank(fields)),
         _ => fields.into(),
@@ -1151,6 +1160,7 @@ impl Page {
             asked: Cell::new("chart"),
             kept: RefCell::new(kept),
             past: RefCell::default(),
+            images: RefCell::default(),
             pad: RefCell::default(),
             pen: Cell::new(false),
             marks: RefCell::new(marks),
@@ -1414,7 +1424,7 @@ impl Page {
             };
             let _ = write!(
                 html,
-                "<label draggable=\"true\" style=\"left:{}%;top:{}%;width:{}%;height:{}%\"{}{}><input type=\"radio\" name=\"{group}\" value=\"{}\" aria-label=\"{}, {}{}{}\"></label>",
+                "<label draggable=\"true\" style=\"left:{}%;top:{}%;width:{}%;height:{}%\"{}{}><input type=\"radio\" name=\"{group}\" value=\"{}\" aria-label=\"{}, {}{}{}{}\"></label>",
                 b[0] / w * 100.0,
                 b[1] / h * 100.0,
                 b[2] / w * 100.0,
@@ -1426,6 +1436,7 @@ impl Page {
                 symbol::esc(&if tree { lineage::describe(list[i].1) } else { symbol::describe(list[i].1) }),
                 symbol::esc(&place),
                 if more.is_empty() { String::new() } else { format!(", {more}") },
+                if symbol::picture(&list[i].1("image")).is_some() { ", with image" } else { "" },
                 if flag { ", check total" } else { "" }
             );
         }
@@ -1685,7 +1696,7 @@ impl Page {
     /// units that the picked one can be moved under as well, and says what its strength comes to.
     fn able(&self) {
         let (units, at, past) = (self.units.borrow(), self.at.get(), self.past.borrow());
-        let others = [("paste-look", self.copied.borrow().is_none()), ("dress-under", branch(&units, at) == at + 1), ("undo", past.1 == 0), ("redo", past.1 + 1 >= past.0.len())];
+        let others = [("image-remove", self.held("image").is_empty()), ("paste-look", self.copied.borrow().is_none()), ("dress-under", branch(&units, at) == at + 1), ("undo", past.1 == 0), ("redo", past.1 + 1 >= past.0.len())];
         for (what, idle) in BUTTONS.map(|what| (what, self.idle(what))).into_iter().chain(others) {
             self.doc.get_element_by_id(what).unwrap().set_attribute("aria-disabled", if idle { "true" } else { "false" }).unwrap();
         }
@@ -1842,6 +1853,14 @@ impl Page {
         self.take_up();
     }
 
+    /// Puts an image over the picked unit or person, or with none takes away the one there is.
+    fn portray(&self, image: &str) {
+        let _ = Reflect::set(&self.doc.get_element_by_id("image").unwrap(), &"value".into(), &image.into());
+        self.units.borrow_mut()[self.at.get()].1 = query(&self.form);
+        self.draw();
+        self.later();
+    }
+
     /// Takes up on the pad what the field its choice names holds, if that is a device the pad could
     /// have drawn, and else leaves the pad empty: so a step on the pad never writes over a picture, a
     /// pasted path or another unit's mark. What the pad itself wrote it holds already, and keeps its pen.
@@ -1970,35 +1989,48 @@ impl Page {
         self.put(&d);
     }
 
-    /// Wears the picture just loaded, shrunk to `SHRINK` pixels on its longest side, or traces it into a
-    /// device, as the pad's button asked; or says why not.
+    /// Puts the picture just loaded over the picked unit, or wears it or traces it into a device on the pad, as the button
+    /// asked; or says why not.
     fn took(&self) {
-        let img = &self.picture;
-        let _ = web_sys::Url::revoke_object_url(&img.src());
-        let (w, h) = (f64::from(img.natural_width()), f64::from(img.natural_height()));
-        let k = (SHRINK / w.max(h).max(1.0)).min(1.0);
-        let (w, h) = ((w * k).round().max(1.0), (h * k).round().max(1.0));
-        let Ok(canvas) = self.doc.create_element("canvas") else { return };
-        let canvas: HtmlCanvasElement = canvas.unchecked_into();
-        canvas.set_width(w as u32);
-        canvas.set_height(h as u32);
-        let Ok(Some(ctx)) = canvas.get_context("2d") else { return };
-        let ctx: CanvasRenderingContext2d = ctx.unchecked_into();
-        let unread = || String::from("This image couldn't be read. Try another file.");
-        let worn = if ctx.draw_image_with_html_image_element_and_dw_and_dh(img, 0.0, 0.0, w, h).is_err() {
-            Err(unread())
-        } else if self.asked.get() == "trace" {
-            ctx.get_image_data(0.0, 0.0, w, h).map_err(|_| unread()).and_then(|data| own::trace(&data.data(), w as usize, h as usize))
-        } else {
-            // WebP, which a browser that cannot write it gives as PNG; JPEG where that is too long
-            // ponytail: JPEG has no transparency, so a clear ground comes out black; lay white under it if that is met
-            let fits = |url: &String| url.len() <= symbol::MAX_PICTURE && symbol::picture(url).is_some();
-            ["image/webp", "image/jpeg"].iter().find_map(|kind| canvas.to_data_url_with_type(kind).ok().filter(fits)).ok_or_else(|| String::from("That image is too detailed to embed, even scaled down. Try a simpler one."))
-        };
+        let _ = web_sys::Url::revoke_object_url(&self.picture.src());
+        let (image, mut worn) = (self.asked.get() == "image", Err(String::new()));
+        for &most in if image { &SHRINK[..] } else { &SHRINK[3..] } {
+            worn = worn.or_else(|_| self.shrunk(most));
+        }
         match worn {
+            Ok(worn) if image => self.portray(&worn),
             Ok(worn) => self.put(&worn),
             Err(why) => self.say(&why),
         }
+    }
+
+    /// The picture just loaded, shrunk to `most` pixels on its longest side, as a field holds it, or traced into a device.
+    fn shrunk(&self, most: f64) -> Result<String, String> {
+        let img = &self.picture;
+        let (w, h) = (f64::from(img.natural_width()), f64::from(img.natural_height()));
+        let k = (most / w.max(h).max(1.0)).min(1.0);
+        let (w, h) = ((w * k).round().max(1.0), (h * k).round().max(1.0));
+        let unread = |_: JsValue| String::from("This image couldn't be read. Try another file.");
+        let canvas: HtmlCanvasElement = self.doc.create_element("canvas").map_err(unread)?.unchecked_into();
+        canvas.set_width(w as u32);
+        canvas.set_height(h as u32);
+        let ctx: CanvasRenderingContext2d = canvas.get_context("2d").and_then(|ctx| ctx.ok_or(JsValue::NULL)).map_err(unread)?.unchecked_into();
+        // at its default, Chrome leaves a large photo with jagged edges
+        let _ = Reflect::set(&ctx, &"imageSmoothingQuality".into(), &"high".into());
+        ctx.draw_image_with_html_image_element_and_dw_and_dh(img, 0.0, 0.0, w, h).map_err(unread)?;
+        if self.asked.get() == "trace" {
+            return own::trace(&ctx.get_image_data(0.0, 0.0, w, h).map_err(unread)?.data(), w as usize, h as usize);
+        }
+        // WebP, which a browser that cannot write it gives as PNG; JPEG where that is too long, on white, as a clear ground
+        // would come out black
+        let written = |kind: &str| canvas.to_data_url_with_type(kind).ok().filter(|url| symbol::picture(url).is_some());
+        let jpeg = || {
+            let _ = ctx.set_global_composite_operation("destination-over");
+            ctx.set_fill_style_str("white");
+            ctx.fill_rect(0.0, 0.0, w, h);
+            written("image/jpeg")
+        };
+        written("image/webp").or_else(jpeg).ok_or_else(|| "That image is too detailed to embed, even scaled down. Try a simpler one.".into())
     }
 
     /// Keeps the kept marks in the browser, if asked and if it will, and shows them: a tile for each, a
@@ -2031,7 +2063,7 @@ impl Page {
 
     /// A link with its pictures put away in the browser, as the address keeps them. A picture the browser
     /// will not keep (no storage, no room, or another one under its digits) stays whole in the link.
-    // ponytail: a picture worn by many units is written into every one of them, here and in Undo's fifty links; one copy per chart if memory tells.
+    // ponytail: a picture worn by many units is written into every one of them here; one copy per chart if memory tells.
     fn stow(&self, link: &str) -> String {
         let store = self.win.local_storage().ok().flatten();
         symbol::stow(link, &mut |hex, picture| {
@@ -2294,15 +2326,18 @@ impl Page {
         format!("{}&{}", query(&self.look), symbol::to_link(&self.units.borrow()))
     }
 
-    /// Notes the chart as it stands, for Undo to come back to: see `note`.
+    /// Notes the chart as it stands, for Undo to come back to: see `note`. Its pictures are put away in `images`, or the
+    /// fifty links would each hold them all.
     fn record(&self, link: &str) {
-        note(&mut self.past.borrow_mut(), link, self.at.get());
+        let mut images = self.images.borrow_mut();
+        let link = symbol::stow(link, &mut |hex, picture| images.entry(hex.into()).or_insert_with(|| picture.into()) == picture);
+        note(&mut self.past.borrow_mut(), &link, self.at.get());
     }
 
     /// Undo, or Redo: brings the chart back as it stood before its last change, or after it.
     fn walk(&self, back: bool) {
         // a change still waiting to be noted is noted first, so that it is the one taken back
-        self.win.clear_timeout_with_handle(self.timer.get());
+        self.win.clear_timeout_with_handle(self.timer.replace(0));
         self.record(&self.now());
         let link = {
             let mut past = self.past.borrow_mut();
@@ -2316,7 +2351,7 @@ impl Page {
         // the address is written once, for the chart as it then stands
         let Some((link, at)) = link else { return self.save() };
         // as a link opens: the head is the look's fields and the first unit's
-        let mut units = symbol::from_link(&link);
+        let mut units = symbol::from_link(&symbol::unstow(&link, &|hex| self.images.borrow().get(hex).cloned()));
         // the limits on the chart's size share the look's form but belong to the screen, and stay as they are
         let limits = LIMITS.map(|id| self.doc.get_element_by_id(id).unwrap().unchecked_into::<web_sys::HtmlInputElement>());
         let values = limits.each_ref().map(|field| field.value());
@@ -2394,6 +2429,7 @@ impl Page {
     }
 
     fn save(&self) {
+        self.timer.set(0);
         // the address of the Opposition tab holds its two charts, and no chart of the form's may take their place
         if self.sides.is_some() {
             return;
@@ -2469,14 +2505,14 @@ mod tests {
     /// for three units, as its parent unit does, would count nine times in the totals above it.
     #[test]
     fn a_new_unit_takes_over_what_it_should() {
-        let unit = "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=embedded&attachedto=B&layout=column&stacksubs=1&collapsed=1&stack=3&override=1";
+        let unit = "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=embedded&attachedto=B&layout=column&stacksubs=1&collapsed=1&stack=3&override=1&image=C";
         assert_eq!(fresh(unit, "add"), "name=A&folk=guard&standing=foe&count=10&fill=custom&colour=%23a9b98a&relation=");
-        assert_eq!(fresh(unit, "sibling"), unit.replace("&override=1", ""));
+        assert_eq!(fresh(unit, "sibling"), unit.replace("&override=1&image=C", ""));
         assert_eq!(fresh(unit, "twin"), unit);
         let hero = fresh(unit, "individual");
         let has = |field: &str| hero.split('&').any(|f| f == field);
         assert!(["folk=guard", "standing=foe", "icon=hero", "relation=embedded", "labels=1", "fill=custom", "colour=%23a9b98a"].iter().all(|f| has(f)), "{hero}");
-        assert!(["name=", "count=", "attachedto=", "layout=", "stacksubs=", "collapsed=", "stack=", "override="].iter().all(|f| !hero.contains(f)), "{hero}");
+        assert!(["name=", "count=", "attachedto=", "layout=", "stacksubs=", "collapsed=", "stack=", "override=", "image="].iter().all(|f| !hero.contains(f)), "{hero}");
         assert_eq!(blank(unit), "fill=custom&colour=%23a9b98a&folk=guard&standing=foe&labels=1");
         // a field is left out by its whole name
         assert_eq!(without("name=A&stack=3&stacksubs=1&override=1", &["stack", "override"]), "name=A&stacksubs=1");

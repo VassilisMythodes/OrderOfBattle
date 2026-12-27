@@ -392,13 +392,12 @@ pub fn worn(get: &dyn Fn(&str) -> String) -> Vec<String> {
     ["colour", "colour2", "chargecolour"].into_iter().zip(on).filter(|w| w.1).filter_map(|w| hex(&get(w.0)).map(str::to_lowercase)).collect()
 }
 
-/// The most a picture a unit wears may take, in characters. The page shrinks every picture to 160
-/// pixels on its longest side, which takes a small part of this.
+/// The most a picture a unit wears may take, in characters. The page shrinks every picture until it fits.
 pub const MAX_PICTURE: usize = 65_536;
 
-/// The fields a device or a picture may stand in: a unit's own icon and badge, and the chart's crest.
-/// No other field takes a picture, however a link or a file fills it.
-pub const DEVICES: &[&str] = &["emblem", "badge", "crestown"];
+/// The fields a picture may stand in: a unit's own icon and badge and the chart's crest, each of which can hold a device
+/// as well, and the image over a unit or a person. No other field takes a picture, however a link or a file fills it.
+pub const DEVICES: &[&str] = &["emblem", "badge", "crestown", "image"];
 
 /// A picture as a field gives it, if it is one: a PNG, JPEG or WebP data URL in base64, no longer than
 /// `MAX_PICTURE`. Nothing else reaches an `<image>`, where it could break out of its attribute, or
@@ -408,6 +407,29 @@ pub fn picture(v: &str) -> Option<&str> {
     let data = body.trim_end_matches('=');
     let base64 = !data.is_empty() && body.len() - data.len() <= 2 && data.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/');
     (base64 && v.len() <= MAX_PICTURE).then_some(v)
+}
+
+/// The width and height of a picture that `picture` passes, in pixels, as the start of its file says.
+// shortcut: reads only the first 3 KB, so a JPEG with more than that before its size, as a camera writes, has none; read on if the page ever keeps a file as it was chosen.
+fn pixels(picture: &str) -> Option<(f64, f64)> {
+    let file = bytes(&picture.split_once(',')?.1.chars().take(4096).map(|c| match c { '+' => '-', '/' => '_', c => c }).collect::<String>());
+    let two = |i: usize| Some([*file.get(i)?, *file.get(i + 1)?]);
+    let (big, little) = (|i| two(i).map(u16::from_be_bytes), |i| two(i).map(u16::from_le_bytes));
+    let (w, h) = match (file.first()?, file.get(15)?) {
+        // a PNG, a JPEG, in which the size stands in the first part that is a frame, and the three kinds of WebP
+        (0x89, _) => (big(18)?, big(22)?),
+        (0xFF, _) => {
+            let mut at = 2;
+            while !matches!(file.get(at + 1)?, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
+                at += 2 + usize::from(big(at + 2)?);
+            }
+            (big(at + 7)?, big(at + 5)?)
+        }
+        (_, b'X') => (little(24)?.saturating_add(1), little(27)?.saturating_add(1)),
+        (_, b'L') => ((little(21)? & 0x3FFF) + 1, (little(22)? >> 6 | little(23)? >> 8 << 10 & 0x3FFF) + 1),
+        _ => (little(26)? & 0x3FFF, little(28)? & 0x3FFF),
+    };
+    (w > 0 && h > 0).then(|| (w.into(), h.into()))
 }
 
 /// The symbol in words, e.g. "Dwarf, Infantry, II Regiment, Ironguard".
@@ -781,6 +803,16 @@ impl Canvas<'_> {
         self.stroke(&turn(&strokes), 1.0, x, y, width, " stroke-linejoin=\"bevel\"");
         self.solid(&turn(&solid), 1.0, x, y);
         !(solid.is_empty() && strokes.is_empty())
+    }
+
+    /// The image of a unit or a person, if `v` is a picture: over all that is drawn so far, its middle at `x`, as large as
+    /// fits 150 by 200. Its box has the picture's shape, or blank ground would part it from the line that ends over it.
+    pub(crate) fn image(&mut self, v: &str, x: f64) {
+        if let Some(picture) = picture(v) {
+            let (w, h) = pixels(picture).unwrap_or((1.0, 1.0));
+            let k = (150.0 / w).min(200.0 / h);
+            self.device(picture, x, self.bb[1] - 9.0 - h * k / 2.0, (w * k, h * k), 0.0, false);
+        }
     }
 
     /// A label on its row, its middle at `y`, as `text` sets it: capitals 20 tall, or with `wrap` in
@@ -1272,6 +1304,7 @@ fn carry(get: &dyn Fn(&str) -> String, individuals: &[&dyn Fn(&str) -> String]) 
         boxes.push([x0, y0, x1 - x0, y1 - y0]);
         foot = y1;
     }
+    c.image(&get("image"), cx);
 
     let [x0, y0, x1, y1] = c.bb;
     let (w, h, k) = (x1 - x0 + 8.0, y1 - y0 + 8.0, scale(get));
@@ -3343,8 +3376,13 @@ pub fn pack(link: &str) -> String {
 /// that unpacks to more than any chart, is no chart at all.
 pub fn unpack(link: &str) -> String {
     let Some(packed) = link.strip_prefix(PACKED) else { return link.into() };
+    miniz_oxide::inflate::decompress_to_vec_with_limit(&bytes(packed), MAX_UNPACKED).ok().and_then(|text| String::from_utf8(text).ok()).unwrap_or_default()
+}
+
+/// What URL-safe base64 holds, up to the first character that is no part of it.
+fn bytes(text: &str) -> Vec<u8> {
     let (mut bytes, mut n, mut bits) = (vec![], 0u32, 0);
-    for c in packed.bytes() {
+    for c in text.bytes() {
         let Some(v) = BASE64.iter().position(|&b| b == c) else { break };
         (n, bits) = (n << 6 | v as u32, bits + 6);
         if bits >= 8 {
@@ -3352,7 +3390,7 @@ pub fn unpack(link: &str) -> String {
             bytes.push((n >> bits) as u8);
         }
     }
-    miniz_oxide::inflate::decompress_to_vec_with_limit(&bytes, MAX_UNPACKED).ok().and_then(|text| String::from_utf8(text).ok()).unwrap_or_default()
+    bytes
 }
 
 #[cfg(test)]
@@ -3386,6 +3424,12 @@ pub(crate) mod tests {
         let vb: Vec<f64> = svg.split("viewBox=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|v| v.parse().unwrap()).collect();
         assert!(vb.len() == 4 && vb[2] > 100.0 && vb[3] > 80.0, "{svg}");
         vb
+    }
+
+    /// The first image of a drawing: its left, its top, its width and its height.
+    pub(crate) fn placed(svg: &str) -> [f64; 4] {
+        let image = svg.split("<image ").nth(1).unwrap();
+        ["x", "y", "width", "height"].map(|k| image.split(&format!(" {k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse().unwrap())
     }
 
     pub(crate) type Path<'a> = (&'a str, Vec<(Vec<(f64, f64)>, bool)>);
@@ -3838,7 +3882,7 @@ pub(crate) mod tests {
         // that was never found, as a stranger's link brings it, is a gap
         let far = format!("M0,0 {}Z", "L1e999,5 LNaN,3 L9,1 L-7,4 ".repeat(400));
         let refs = ["picture:0123456789abcdef", "picture%3A0123456789abcdef", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,\"/><script>", "data:text/html,<script>"];
-        for key in ["emblem", "emblemname", "badge", "badgename", "crestown", "pips", "pip", "mirror"] {
+        for key in ["emblem", "emblemname", "badge", "badgename", "crestown", "image", "pips", "pip", "mirror"] {
             for value in [bad, &bad.repeat(300), &far, "1e999", "NaN", "-1e999", "99"].into_iter().chain(refs) {
                 let get = |k: &str| match k {
                     _ if k == key => value.to_string(),
@@ -4515,7 +4559,7 @@ pub(crate) mod tests {
     /// bearing, and of the next individual, on every frame. A dashed line ties it to the unit's frame, past every label.
     #[test]
     fn individuals_stand_clear_in_their_unit() {
-        let hero = [("icon", "hero"), ("labels", "1"), ("name", "Old Brokk"), ("notes", "Hero of the Eastern Gate"), ("motto", "Not one step"), ("size", "lone"), ("command", "1"), ("direction", "90"), ("pips", "9")];
+        let hero = [("icon", "hero"), ("labels", "1"), ("name", "Old Brokk"), ("notes", "Hero of the Eastern Gate"), ("motto", "Not one step"), ("size", "lone"), ("command", "1"), ("direction", "90"), ("pips", "9"), ("image", PNG)];
         let busy = [("labels", "1"), ("commander", "Thane Borri"), ("notes", "Oath-sworn"), ("throng", "3rd Throng"), ("motto", "Stone remembers"), ("deeds", "Hollow Pass"), ("badge", BADGE), ("stack", "4"), ("adjust", "both"), ("command", "1")];
         let wordy = [&[("notes", LONG), ("deeds", LONG)], &busy[..]].concat();
         let mut looks: Vec<Vec<(&str, &str)>> = FRAMES.iter().map(|f| vec![("folk", f.id)]).collect();
@@ -4533,6 +4577,7 @@ pub(crate) mod tests {
                 // a badge that the unit wears too is not drawn again beside the individual
                 assert_eq!(svg, carry(&unit, &[&first, &|k: &str| if k == "badge" { unit(k) } else { second(k) }]).0);
                 assert!(content(&svg).starts_with(content(&alone)), "{look:?}: the unit itself is drawn otherwise");
+                assert_eq!(svg.matches("<image ").count(), 1, "{look:?}: the image of the individual");
                 let (vb, sides) = (viewbox(&svg), boxes.iter().map(|b| [b[0], b[1], b[0] + b[2], b[1] + b[3]]).collect::<Vec<_>>());
                 assert!(sides.iter().all(|b| b[0] > vb[0] && b[1] > vb[1] && b[2] < vb[0] + vb[2] && b[3] < vb[1] + vb[3]), "{look:?}: {boxes:?} in {vb:?}");
                 assert!(sides.len() == 2 && sides[1][1] > sides[0][3] + 10.0, "{look:?}: {boxes:?}");
@@ -4833,7 +4878,7 @@ pub(crate) mod tests {
     /// An individual has no place among them: it is in the box of its unit.
     #[test]
     fn units_stand_as_they_are_laid_out() {
-        let marks = ["icon=infantry&size=company", "icon=armour&size=regiment&stack=3&labels=1&name=Ironguard of the Eastern Gate", "icon=recon&command=1&warband=1&feint=1&labels=1&count=600&wargear=Great axes&notes=Oath-sworn", "size=squad&pips=9&direction=200", "labels=1&deeds=Hollow Pass&location=Grid 38"];
+        let marks = ["icon=infantry&size=company&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB", "icon=armour&size=regiment&stack=3&labels=1&name=Ironguard of the Eastern Gate", "icon=recon&command=1&warband=1&feint=1&labels=1&count=600&wargear=Great axes&notes=Oath-sworn", "size=squad&pips=9&direction=200", "labels=1&deeds=Hollow Pass&location=Grid 38"];
         let mut throw = dice(7);
         for round in 0..90 {
             let mut tree = vec![(0, "icon=infantry&size=army".to_string())];
@@ -5115,7 +5160,7 @@ pub(crate) mod tests {
         let pic = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
         // as the form writes it: every letter but the safe ones escaped
         let enc: String = pic.bytes().map(|b| if b.is_ascii_alphanumeric() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
-        let link = format!("mode=&title={enc}&name=A+b%26c&emblem={enc}&sub=1&badge={enc}&notes={enc}&crestown=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%");
+        let link = format!("mode=&title={enc}&name=A+b%26c&emblem={enc}&sub=1&badge={enc}&image={enc}&notes={enc}&crestown=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%");
         let store = RefCell::new(HashMap::new());
         let stowed = stow(&link, &mut |hex, p| {
             store.borrow_mut().insert(hex.to_string(), p.to_string());
@@ -5124,7 +5169,7 @@ pub(crate) mod tests {
         assert_eq!(store.borrow().len(), 1, "one picture kept once, however many units wear it");
         let hex = store.borrow().keys().next().unwrap().clone();
         // only the fields that wear a picture give theirs up: one in the title or the notes stays where it is
-        assert_eq!(stowed, format!("mode=&title={enc}&name=A+b%26c&emblem=picture%3A{hex}&sub=1&badge=picture%3A{hex}&notes={enc}&crestown=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%"));
+        assert_eq!(stowed, format!("mode=&title={enc}&name=A+b%26c&emblem=picture%3A{hex}&sub=1&badge=picture%3A{hex}&image=picture%3A{hex}&notes={enc}&crestown=data%3Atext&wargear=data%3Aimage%2Fpng%3Bbase64%2C%ZZ%+1%E9%&sub=1&count=%ZZ%+1%"));
         assert_eq!(unstow(&stowed, &|h| store.borrow().get(h).cloned()), link, "found again, byte for byte");
         // nowhere to keep it: the picture stays in the link
         let mut asked = 0;
@@ -5250,15 +5295,11 @@ pub(crate) mod tests {
         check(&svg);
         assert!(svg.contains(&format!("<image href=\"{PNG}\" x=\"64\" y=\"76\" width=\"72\" height=\"48\" preserveAspectRatio=\"xMidYMid meet\"/>")), "{svg:.300}");
         let svg = worn(&[("badge", PNG)]);
-        let (vb, image) = (check(&svg), svg.split("<image ").nth(1).unwrap());
-        let at = |k: &str| image.split(&format!(" {k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse::<f64>().unwrap();
-        assert!(vb[0] + vb[2] >= at("x") + at("width") + 4.0 && vb[1] + vb[3] >= at("y") + at("height") + 4.0, "{vb:?}");
+        let (vb, [x, y, w, h]) = (check(&svg), placed(&svg));
+        assert!(vb[0] + vb[2] >= x + w + 4.0 && vb[1] + vb[3] >= y + h + 4.0, "{vb:?}");
         // the badge takes the two rows straight under the last drawn on the right, or under the (+) row beside the
         // frame's middle where none is: the rows of the dwarf's frame are 28 apart, the (+) row's at 58
-        let top = |more: &[(&str, &str)]| {
-            let svg = worn(&[&[("badge", PNG), ("adjust", "both")], more].concat());
-            svg.split(" y=\"").nth(1).unwrap().split('"').next().unwrap().parse::<f64>().unwrap()
-        };
+        let top = |more: &[(&str, &str)]| placed(&worn(&[&[("badge", PNG), ("adjust", "both")], more].concat()))[1];
         let all = [("labels", "1"), ("commander", "Borri"), ("notes", "Sworn"), ("throng", "3rd"), ("motto", "Stone"), ("deeds", "Hollow Pass")];
         assert_eq!(top(&[]), 76.0);
         assert_eq!(top(&all[1..]), 76.0, "the labels are off");
@@ -5294,6 +5335,50 @@ pub(crate) mod tests {
             let (with, without) = (grim_chart(&look, &THRONG).0, grim_chart("crest=own", &THRONG).0);
             assert_eq!(with.matches(more).count(), without.matches(more).count() + if more == "<path" { 2 } else { 1 });
         }
+    }
+
+    /// The image of a unit stands over all else that is drawn of it, as large as its place allows and in the picture's own
+    /// shape, which the start of a file of each kind gives; and units that differ in it are not drawn as one.
+    #[test]
+    fn an_image_stands_over_its_unit() {
+        let files = [
+            ("png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAIB", (300.0, 513.0)),
+            ("jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAIBASw=", (300.0, 513.0)),
+            ("webp;base64,UklGRhAbAABXRUJQVlA4IAQbAABQ7wKdASq8AogT", (700.0, 5000.0)),
+            ("webp;base64,UklGRrgAAABXRUJQVlA4TKsAAAAvu8LhBAdQjyIX", (700.0, 5000.0)),
+            ("webp;base64,UklGRs4bAABXRUJQVlA4WAoAAAAQAAAAuwIAhxMA", (700.0, 5000.0)),
+        ];
+        for (file, size) in files {
+            let whole = format!("data:image/{file}");
+            assert_eq!(pixels(picture(&whole).unwrap()), Some(size), "{file}");
+            // cut short, or with no size in it, it has none
+            assert!((0..whole.len() - 6).all(|n| pixels(&whole[..n]).is_none()), "{file}");
+        }
+        assert_eq!(["iVBORw0KGgoAAAANSUhEUgAAAAAAAAAA", "/9j/AAA/", "////////////////////////////////"].map(|file| pixels(&format!("data:image/png;base64,{file}"))), [None; 3]);
+
+        let busy = [("size", "army"), ("pips", "3"), ("warband", "1"), ("feint", "1"), ("labels", "1"), ("count", "900"), ("command", "1"), ("name", "Ironguard")];
+        for frame in FANTASY.frames.iter().map(|f| (f.id, "")).chain(GRIM.frames.iter().map(|f| (f.id, "40k"))) {
+            for more in [&[][..], &busy] {
+                let unit = [&[("folk", frame.0), ("mode", frame.1)], more].concat();
+                let (bare, svg) = (mark(&unit), mark(&[&unit[..], &[("image", PNG)]].concat()));
+                let ([x, y, w, h], vb) = (placed(&svg), check(&svg));
+                // all else is drawn as it was, under the image
+                assert_eq!(svg.matches("<path").count(), bare.matches("<path").count());
+                assert!(paths(&svg).iter().zip(paths(&bare)).all(|(a, b)| *a == b), "{unit:?}");
+                assert!((x + w / 2.0 - 100.0).abs() < 0.02 && (w, h) == (150.0, 100.0) && (y + h + 9.0 - viewbox(&bare)[1] - 4.0).abs() < 0.03, "{unit:?}: {x} {y} {w} {h}");
+                assert!(vb[0] <= x - 4.0 + 0.01 && (vb[1] - y + 4.0).abs() < 0.02 && vb[0] + vb[2] >= x + w + 4.0 - 0.01, "{unit:?}: {vb:?}");
+            }
+        }
+        // a tall one is held to its height; one of no known size takes a square
+        assert_eq!(placed(&mark(&[("image", &format!("data:image/{}", files[0].0))]))[2..], [116.96, 200.0]);
+        assert_eq!(placed(&mark(&[("image", "data:image/png;base64,AAAA")]))[2..], [150.0, 150.0]);
+
+        // stacked, three alike are one symbol, but not with one that has an image
+        let chart = |third: &str| {
+            let tree = [(0, "stacksubs=1"), (1, "name=1"), (1, "name=2"), (1, third)];
+            list("", &tree, |units| arrange(units, |units, _| units.len()))
+        };
+        assert_eq!((chart("name=3"), chart(&format!("name=3&image={PNG}"))), (2, 3));
     }
 
     /// `cargo test gallery -- --ignored` also writes target/own-heraldry.html: devices as the icon, solid,
