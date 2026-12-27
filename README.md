@@ -235,7 +235,8 @@ dates and notes, and can have an image. A tree can hold 500 persons, and can hav
   lines.
 - Status marks a person as deceased, disowned or uncertain. Mark above the frame marks the head of a
   house, the heir or the regent.
-- An image, such as a portrait, can be drawn above a person's symbol, as on [a unit](#images).
+- An image, such as a portrait, can be drawn above a person's symbol or in its place, as on
+  [a unit](#images).
 - A custom icon, a drawing or an image can replace a person's icon, as on
   [a unit](#icon-badge-and-crest).
 - The page address holds the whole tree except its images. Undo, the themes, the letterings and the
@@ -299,9 +300,9 @@ file opens only on the Family tree tab, and a chart file only on the Fantasy and
 - `unit` is the top person, or a list of the top persons. Each person lists the persons under them as
   `subordinates`: partners, retainers and the children of that person alone. The children of a couple
   are listed under the partner.
-- `name`, `notes`, `folk` (the frame), `icon`, `emblem`, `image`, `fill`, `colour`, `layout` and
-  `collapsed` are written as for a unit. `fill` is `custom` or left out. The fields below are only in
-  tree files, or have other values there.
+- `name`, `notes`, `folk` (the frame), `icon`, `emblem`, `image`, `imageonly`, `fill`, `colour`,
+  `layout` and `collapsed` are written as for a unit. `fill` is `custom` or left out. The fields below
+  are only in tree files, or have other values there.
 
 | Field | Holds |
 | --- | --- |
@@ -389,13 +390,18 @@ The Customise section of the form changes the selected unit only.
 - Choose image… in the Image section adds an image to the selected unit, for example a portrait or a
   photo of a miniature. It is drawn above the symbol with its shape kept, on the chart and in exports.
   Remove image removes it.
+- Replace the symbol and labels with the image draws only the image, without the frame, the icon, the
+  marks and the labels. The option appears once there is an image. The form keeps the details. A unit's
+  figures still count towards the totals and the key's strength table, but its symbol is left out of the
+  key. Identical units are drawn as sheets behind the image.
 - Each unit, individual or person can have one image. Duplicate copies it. Added units and persons
   start without one, and Copy style leaves it out.
 - An image (PNG, JPEG or WebP) is scaled down to 400 pixels on its longest side, or less if it has a lot
   of detail.
 - An image, here or as an icon, badge or crest, is too large for a link. It is stored in the chart file
   and in the browser, and the link holds only a reference to it. The same link opened in another browser
-  shows no image, and the unit type's icon in place of an image used as the icon.
+  shows no images. It draws the symbol and labels that an image replaced, and the unit type's icon in
+  place of an image used as the icon.
 - If the browser can't store an image, for example because its storage is full, the link holds the
   image itself. A chart with images on many units can then be too large for a link, and a message says
   so. Save chart keeps the chart in a file, which opens in a browser that has room for the images.

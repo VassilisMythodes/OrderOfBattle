@@ -248,6 +248,7 @@
   <h3>Images</h3>
   <ul>
     <li>To add an image to the selected unit, such as a portrait or a photo of a miniature, use Choose image… in the Image section. The image is drawn above the symbol, on the chart and in exports.</li>
+    <li>Replace the symbol and labels with the image draws the image alone. The unit's details stay in the form, and its figures still count towards the totals.</li>
     <li>Each unit or individual can have one image. A new subordinate or sibling starts without one. Duplicate copies it.</li>
     <li>Images are scaled down to 400 pixels, or less if they have a lot of detail.</li>
     <li>Links don't include images, so share the chart file instead.</li>
@@ -336,6 +337,7 @@
   <h3>Images and icons</h3>
   <ul>
     <li>To add an image to the selected person, such as a portrait, use Choose image… in the Image section. The image is drawn above the symbol, on the tree and in exports.</li>
+    <li>Replace the symbol and labels with the image draws the image alone. The person's details stay in the form.</li>
     <li>Each person can have one image. It is scaled down to 400 pixels, or less if it has a lot of detail.</li>
     <li>To make an icon or a crest, draw it on the drawing pad, paste an SVG path or trace an image. Use an image… replaces the icon or the crest with an image, scaled down to 160 pixels.</li>
     <li>Links don't include images, so share the tree file instead.</li>
@@ -432,7 +434,8 @@
         <!-- set by the script. Not type="hidden", as resetting the form would not clear it -->
         <input type="text" name="image" id="image" maxlength="240" hidden>
       </div>
-      <small class="hint wide" id="hint-image" aria-hidden="true">A PNG, JPEG or WebP image, for example a portrait or a photo of a miniature, drawn above the symbol. Links don't include images, so share the chart file instead.</small>
+      <small class="hint wide" id="hint-image" aria-hidden="true">A PNG, JPEG or WebP image, for example a portrait or a photo of a miniature, drawn above the symbol or in its place. Links don't include images, so share the chart file instead.</small>
+      <div class="wide checks"><label><input type="checkbox" name="imageonly" value="1"> Replace the symbol and labels with the image</label></div>
     </section>
 
     <section class="part">
@@ -604,7 +607,8 @@
         <!-- set by the script. Not type="hidden", as resetting the form would not clear it -->
         <input type="text" name="image" id="image" maxlength="240" hidden>
       </div>
-      <small class="hint wide" id="hint-image" aria-hidden="true">A PNG, JPEG or WebP image, for example a portrait, drawn above the symbol. Links don't include images, so share the tree file instead.</small>
+      <small class="hint wide" id="hint-image" aria-hidden="true">A PNG, JPEG or WebP image, for example a portrait, drawn above the symbol or in its place. Links don't include images, so share the tree file instead.</small>
+      <div class="wide checks"><label><input type="checkbox" name="imageonly" value="1"> Replace the symbol and labels with the image</label></div>
     </section>
 
     <section class="part">

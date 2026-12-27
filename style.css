@@ -448,6 +448,8 @@ a[download]:not([href]), :is(a, button)[aria-disabled=true] { color: var(--ink-3
 form:not(:has(select[name=fill] option[value=custom]:checked)) .custom { display: none; }
 /* so does the override, while there are figures to override or it is ticked: a warning until it is */
 #mark .override:has(> #mismatch:empty):not(:has(:checked)) { display: none; }
+/* and whether the image replaces the symbol, while there is one */
+#mark .pad-actions:has(> #image-remove:not([aria-disabled=false])) ~ .checks { display: none; }
 /* so do the charge's colour while the icon has a colour of its own, and the second colour while a livery is picked */
 form:not(:has(select[name=charge] option[value=custom]:checked)) .charge { display: none; }
 form:not(:has(#livery input:not([value=""]):checked)) .livery { display: none; }
