@@ -2758,7 +2758,7 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
 }
 
 /// The key's labels for a custom icon and for a badge that the unit gives no name.
-const OWN: [&str; 2] = ["Custom icon", "Unit badge"];
+pub(crate) const OWN: [&str; 2] = ["Custom icon", "Unit badge"];
 
 /// The heading of the key's last entry: a sample symbol with the name of each field written where that
 /// field is drawn. It is drawn full size, under the key's other pictures, so the names are as large as

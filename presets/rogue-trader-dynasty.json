@@ -16,7 +16,7 @@
                 "tie": "spouse", "folk": "navy", "icon": "w40-officer-of-the-fleet",
                 "subordinates": [
                   { "name": "Sabine Ambrevault", "dates": "Born 964.M41", "group": "House Ambrevault",
-                    "notes": "Comes of age in 985.M41", "folk": "friend", "rank": "heir", "emblem": "M50,0 L60,40 L100,50 L60,60 L50,100 L40,60 L0,50 L40,40 Z" }
+                    "notes": "Comes of age in 985.M41", "folk": "friend", "rank": "heir", "emblem": "M50,0 L60,40 L100,50 L60,60 L50,100 L40,60 L0,50 L40,40 Z", "emblemname": "Ambrevault crest" }
                 ] }
             ] },
           { "name": "Corentin Ambrevault", "role": "Regent since 976.M41\nCaptain of the Patient Creditor", "dates": "Born 788.M41", "group": "House Ambrevault",
