@@ -7,7 +7,7 @@
 use crate::art::{self, Art, Frame};
 use crate::imperial::{self, Style};
 use crate::packs::{pack, Pack, PACKS};
-use crate::symbol::{broken, contrast, crowded, dashes, decorate, document, draws, esc, grid, hand, hex, instead, kit, knob, layout, named, neighbour, over, picture, place, points, round, scale, sizename, span, style, tips, under, wire, Canvas, Item, Spot, Unit, DROP, MAX_LABEL, MAX_TEXT, ROW, WRAP};
+use crate::symbol::{broken, contrast, crowded, dashes, decorate, document, draws, esc, grid, hand, hex, instead, kit, knob, layout, named, neighbour, over, picture, place, points, round, scale, sizename, span, style, tips, under, wire, Canvas, Item, Spot, Unit, DROP, MAX_LABEL, MAX_TEXT, OWN, ROW, WRAP};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
@@ -149,7 +149,7 @@ pub fn describe(get: &dyn Fn(&str) -> String) -> String {
     let group = pack.words.iter().find(|w| w.0 == "word-group").map_or("House or clan", |w| w.1);
     let status = STATUSES.iter().find(|s| s.0 == get("status")).map(|s| s.1.to_string());
     let role = brief(get, "name").and_then(|_| brief(get, "role"));
-    let icon = pack.icons.iter().find(|i| i.0 == get("icon") && !draws(&get("emblem"))).map(|i| i.1.to_string());
+    let icon = if draws(&get("emblem")) { named(get, "emblemname") } else { pack.icons.iter().find(|i| i.0 == get("icon")).map(|i| i.1.to_string()) };
     let group = brief(get, "group").map(|g| format!("{group}: {g}"));
     let parts = [role, brief(get, "dates"), icon, status, term(get, pack.ranks, &get("rank")), group, brief(get, "notes")];
     std::iter::once(called(get)).chain(parts.into_iter().flatten()).collect::<Vec<_>>().join(", ")
@@ -452,8 +452,8 @@ fn joined(units: &[Unit], beside: &[bool], i: usize) -> usize {
 }
 
 /// What the key of a tree shows, as `symbol::legend`: each thing that the tree shows, once. A tree that shows no more than
-/// one kind of frame and plain lines under their usual name has no key, as nobody in it differs from another. A custom icon
-/// and the colour of a person in no group have no name to give.
+/// one kind of frame and plain lines under their usual name has no key, as nobody in it differs from another. The colour of
+/// a person in no group has no name to give.
 fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
     let top = units[0].1;
     let (mode, (up, beside)) = (top("mode"), family(units));
@@ -497,6 +497,14 @@ fn legend(units: &[Unit], look: &Style) -> Vec<Item> {
     for (id, words) in pack.icons.iter().filter(|i| icons.contains(i.0)) {
         if let Some(art) = icon(&mode, id) {
             put(alone(&|c| c.art(art, 1.0, 0.0, 0.0, 4.5, (room.bx, room.by), false)), words.to_string());
+        }
+    }
+    // the custom icons last, in the order the tree first shows them, by their names as in the key of a unit chart
+    let mut own = HashSet::new();
+    for get in symbols.iter().map(|u| u.1).filter(|get| draws(&get("emblem"))) {
+        let (device, words) = (get("emblem"), named(get, "emblemname").unwrap_or_else(|| OWN[0].into()));
+        if own.insert((device.clone(), words.clone())) {
+            put(alone(&|c| _ = c.device(&device, 0.0, 0.0, (72.0, 48.0), 4.5, false)), words);
         }
     }
     if plain && items.len() <= ties.len() + 1 {
@@ -871,7 +879,7 @@ mod tests {
         let bad = "\"/><script>\u{1}1e999NaN\u{fffe}";
         let far = format!("M0,0 {}Z", "L1e999,5 LNaN,3 L9,1 L-7,4 ".repeat(400));
         let values = [bad, &bad.repeat(300), &far, "1e999", "NaN", "-1e999", "picture:0123456789abcdef", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,\"/><script>", "\n\n\u{1F525}\u{4e2d}\u{6587}\n"];
-        let person = ["name", "role", "dates", "notes", "folk", "icon", "emblem", "image", "imageonly", "status", "rank", "tie", "group", "fill", "colour", "layout", "collapsed", "scale"];
+        let person = ["name", "role", "dates", "notes", "folk", "icon", "emblem", "emblemname", "image", "imageonly", "status", "rank", "tie", "group", "fill", "colour", "layout", "collapsed", "scale"];
         for key in person.into_iter().chain(["mode", "style", "title", "flow", "lettering", "crest", "crestown", "footer", "legend", "keynames"]) {
             for value in values {
                 for pack in PACKS {
@@ -881,6 +889,8 @@ mod tests {
                         "fill" => "custom".into(),
                         "crest" => "own".into(),
                         "legend" | "imageonly" => "1".into(),
+                        // the name of a custom icon is read only where there is one
+                        "emblem" if key == "emblemname" => "M0,0 L9,0 L9,9 Z".into(),
                         _ => String::new(),
                     };
                     let tree: [Unit; 4] = [(0, &get), (1, &get), (7, &get), (2, &get)];
@@ -1131,7 +1141,8 @@ mod tests {
             tree.push((depth, HashMap::from([
                 one("folk", pack.frames.iter().map(|f| f.0).chain(["none such"]).collect(), 3),
                 one("icon", pack.icons.iter().map(|f| f.0).chain(["none such"]).collect(), 3),
-                one("emblem", vec!["M0,0 L9,0 L9,9 Z", "nothing drawn"], 5),
+                one("emblem", vec!["M0,0 L9,0 L9,9 Z", "M0,0 L9,9 L0,9 Z", "nothing drawn"], 5),
+                one("emblemname", vec!["Captain", "Major"], 2),
                 one("group", vec!["Brand", "BRAND", " Falk", "Lenz", "Stolz"], 2),
                 one("tie", TIES.iter().map(|t| t.0).chain(["none such"]).collect(), 2),
                 one("rank", RANKS.iter().copied().chain(["none such"]).collect(), 4),
@@ -1202,6 +1213,13 @@ mod tests {
             let first = |n: usize| n == 0 && (has("folk", "") || has("folk", "none such"));
             words.extend(pack.frames.iter().enumerate().filter(|(n, f)| has("folk", f.0) || first(*n)).map(|f| f.1 .1.to_string()));
             words.extend(pack.icons.iter().filter(|a| symbols.iter().any(|&i| tree[i].1["icon"] == a.0 && !tree[i].1["emblem"].starts_with('M'))).map(|a| a.1.to_string()));
+            // the custom icons last, each drawing once under each name it has
+            let mut known = HashSet::new();
+            for (drawing, name) in symbols.iter().map(|&i| (&tree[i].1["emblem"], &tree[i].1["emblemname"])) {
+                if drawing.starts_with('M') && known.insert((drawing, name)) {
+                    words.push(if name.is_empty() { "Custom icon".into() } else { name.clone() });
+                }
+            }
             // one kind of frame or none, with or without the plain line
             let (line, frames) = (words.iter().filter(|w| *w == pack.ties[0].1).count(), words.iter().filter(|w| pack.frames.iter().any(|f| f.1 == *w)).count());
             if frames < 2 && words.len() == line + frames {
@@ -1233,6 +1251,12 @@ mod tests {
             });
         }
         assert!((20..200).contains(&without), "{without} trees without a key");
+        // a custom icon is drawn there as on the card, a drawing or an image, and is enough to call for a key
+        list("mode=tree", &[(0, "emblem=M0,0 L9,0 L9,9 Z&emblemname=Captain"), (0, "emblem=data:image/png;base64,AAAA")], |tree| {
+            let items = legend(tree, style(tree[0].1));
+            assert_eq!(items.iter().map(|i| (i.3.as_str(), i.1[2], i.1[3])).collect::<Vec<_>>()[1..], [("Captain", 48.0, 48.0), ("Custom icon", 72.0, 48.0)]);
+            assert!(items[2].0.starts_with("<image href=\"data:image/png;base64,AAAA\""));
+        });
         // unticked, there is none, nor where images are all there is
         list("mode=tree", ALDO, |tree| assert_eq!(chart(tree).0.matches("<g transform").count(), ALDO.len()));
         let image = "image=data:image/png;base64,AAAA&imageonly=1";
@@ -1326,6 +1350,7 @@ mod tests {
         assert_eq!(of("mode=tree&rank=heir&name= "), ("Unnamed person".into(), "Unnamed person, Heir".into()));
         assert_eq!(of("mode=tree&name=Aldo&icon=thane&group=Brand&notes=Lost%0Aat+sea").1, "Aldo, Thane, House or clan: Brand, Lost at sea");
         assert_eq!(of("mode=tree&name=Aldo&icon=thane&emblem=M0,0 L9,9 L0,9 Z").1, "Aldo");
+        assert_eq!(of("mode=tree&name=Aldo&icon=thane&emblem=M0,0 L9,9 L0,9 Z&emblemname=Crest of Brandt").1, "Aldo, Crest of Brandt");
         let long = |n: usize| of(&format!("mode=tree&name={}", "a".repeat(n))).0;
         assert_eq!((long(48), long(49)), ("a".repeat(48), "a".repeat(47) + "\u{2026}"));
     }

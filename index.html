@@ -311,7 +311,7 @@
     <li>A child has a solid line, an adopted child a dashed line and an illegitimate child a dotted line. A retainer has a dash-dot line and a successor a line with crosses. A spouse has a double line and a consort a dashed line.</li>
     <li>Mark above the frame shows the head of a house, the heir or the regent.</li>
     <li>Status draws a slash across the frame of a deceased person and crosses out a disowned or exiled person. An uncertain or legendary person has a dashed frame.</li>
-    <li>The key under the tree explains the groups, lines, marks, statuses, frames and icons that the tree shows. Custom icons aren't listed. A tree that shows nothing but one kind of frame and solid lines has no key.</li>
+    <li>The key under the tree explains the groups, lines, marks, statuses, frames and icons that the tree shows. A custom icon is listed under the Icon name you enter in the Customise section. A tree that shows nothing but one kind of frame and solid lines has no key.</li>
   </ul>
   <h3>Groups and colours</h3>
   <ul>
@@ -645,6 +645,7 @@
         <!-- no name attribute, and form= points at this details element, which is not a form: the drawing pad controls are never saved with a tree, and selecting a person does not reset them -->
         <div class="grid">
           <label>Custom icon <input type="text" name="emblem" maxlength="1200" placeholder="e.g. M0,0 L40,20 L0,40 Z"></label>
+          <label>Icon name (shown in the key) <input type="text" name="emblemname" maxlength="24" placeholder="e.g. Family crest"></label>
           <label>Use the drawing as <select id="own-pad-to" form="own-pad"><option value="emblem">Person's icon</option><option value="crestown">Tree crest</option></select></label>
         </div>
         <div id="own-pad-grid" tabindex="0" aria-label="Drawing pad. Click to add a point. Press Enter to end a line."></div>

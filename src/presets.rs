@@ -313,6 +313,7 @@ mod tests {
                 }
             };
             open(mode, name, text, |list| {
+                assert!(list.iter().all(|u| u.1("emblem").is_empty() || !u.1("emblemname").is_empty()), "{name}: a custom icon that the key has no name for");
                 if pack(mode).is_some() {
                     wrong.extend(lineage::checks(list).into_iter().map(|c| format!("{name}: {c}")));
                     (0..list.len()).for_each(|i| drop(symbol::tests::check(&lineage::card(list, i))));

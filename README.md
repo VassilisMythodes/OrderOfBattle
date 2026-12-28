@@ -287,6 +287,7 @@ a new tree.
 - The key under the tree shows the groups with their colours, and the lines, marks, statuses, frames and
   icons that the tree shows. A tree that shows nothing but one kind of frame and solid
   lines has no key.
+- A custom icon is shown in the key under its Icon name, or as Custom icon if it has none.
 - Names in the key, written as `child=Reports to, head=Director`, renames lines and marks in the key.
   The names that can be changed are `child`, `adopted`, `natural`, `sworn`, `successor`, `spouse`,
   `consort`, `head`, `heir` and `regent`.
@@ -300,9 +301,9 @@ file opens only on the Family tree tab, and a chart file only on the Fantasy and
 - `unit` is the top person, or a list of the top persons. Each person lists the persons under them as
   `subordinates`: partners, retainers and the children of that person alone. The children of a couple
   are listed under the partner.
-- `name`, `notes`, `folk` (the frame), `icon`, `emblem`, `image`, `imageonly`, `fill`, `colour`,
-  `layout` and `collapsed` are written as for a unit. `fill` is `custom` or left out. The fields below
-  are only in tree files, or have other values there.
+- `name`, `notes`, `folk` (the frame), `icon`, `emblem`, `emblemname`, `image`, `imageonly`, `fill`,
+  `colour`, `layout` and `collapsed` are written as for a unit. `fill` is `custom` or left out. The
+  fields below are only in tree files, or have other values there.
 
 | Field | Holds |
 | --- | --- |
@@ -525,6 +526,7 @@ opens every one and fails if an example has:
 
 - a key that matches no field of the form, or an id its mode doesn't have;
 - a label that is too long, or that contains a character the letterings can't draw;
+- a custom icon without an Icon name for the key;
 - a figure that doesn't add up, units of the same type and equipment with different modifiers, or a
   colour with too little contrast;
 - a chart too wide to fit a window about 1220 pixels wide without scrolling.
