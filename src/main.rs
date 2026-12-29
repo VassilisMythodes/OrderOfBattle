@@ -2283,7 +2283,7 @@ impl Page {
             why.push(format!("Some units in this file weren't added ({over}). The library is full. It holds {KEEPS} units, Fantasy and Warhammer 40,000 together."));
         }
         if !taken && why.is_empty() {
-            why.push("This file has no new units for the library.".into());
+            why.push("This file has no new units for the library. A chart with several top units can't be imported. Save each one with Save unit as file, and import those files.".into());
         }
         if !why.is_empty() {
             self.say(&why.join(" "));
