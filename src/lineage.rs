@@ -69,7 +69,7 @@ fn frame(mode: &str, id: &str) -> &'static Frame {
     let pack = preset(mode);
     let id = pack.frames.iter().find(|f| f.0 == id).unwrap_or(&pack.frames[0]).0;
     let other = if pack.base == "40k" { art::FRAMES } else { imperial::SERVICES };
-    let tables = [kit(mode).frames, &imperial::APP6[..], other];
+    let tables = [kit(mode).frames, imperial::APP6, other];
     tables.into_iter().flatten().find(|f| f.id == id).unwrap_or(&kit(mode).frames[0])
 }
 

@@ -6188,7 +6188,7 @@ pub(crate) mod tests {
         let dressed = "folk=dwarf&icon=lord&size=army&fill=custom&colour=#2a3f7e&colourname=Clan Ironhand&livery=perpale&colour2=#c0392b&rim=double&hatch=crossed&charge=custom&chargecolour=#f4ecd8";
         let anvil = format!("folk=dwarf&icon=foot&size=regiment&sizetext=CLAN&pips=3&pip=rune&emblem={device}&emblemname=The Anvil");
         let badged = format!("folk=dwarf&icon=crossbows&badge={BADGE}&badgename=Clan Ironhand&pips=2&pip=rune&rim=heavy");
-        let unnamed = format!("folk=dwarf&icon=spears&emblem=M0,0 L9,9 L0,9 Z&livery=perpale&colour2=#c0392b");
+        let unnamed = "folk=dwarf&icon=spears&emblem=M0,0 L9,9 L0,9 Z&livery=perpale&colour2=#c0392b".to_string();
         let pictured = format!("folk=dwarf&icon=foot&emblem={PNG}&emblemname=Banner&hatch=upright");
         let tree = [(0, dressed), (1, anvil.as_str()), (1, badged.as_str()), (1, unnamed.as_str()), (1, pictured.as_str())];
         let (items, checked) = keyed("", &tree);

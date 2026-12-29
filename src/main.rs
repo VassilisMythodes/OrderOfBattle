@@ -2482,7 +2482,7 @@ mod tests {
         for d in ["M1,0", "M0,0 L76,0", "M-4,0", "M+4,0", "M04,0", "M0,0  L4,4", "L4,4", "M0,0 Z Z", "M0,0 Z L4,4", "Z", "M0,0 L4,4 C8,8", "M1e999,0", "MNaN,0", "M0,0,4", "<svg>", "data:image/png;base64,AAAA", "picture:0123456789abcdef", &many] {
             assert_eq!(drawn(d), None, "{d}");
         }
-        assert_eq!(drawn(&"M0,0 ".repeat(own::MAX_SUBPATHS + 1).trim_end().to_string()), None, "more shapes than a mark holds");
+        assert_eq!(drawn("M0,0 ".repeat(own::MAX_SUBPATHS + 1).trim_end()), None, "more shapes than a mark holds");
     }
 
     /// Undo goes back over the last fifty changes, each with the unit that was picked, and a change after an undo ends what

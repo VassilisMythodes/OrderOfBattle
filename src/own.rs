@@ -41,7 +41,7 @@ impl Sub {
 
     /// Width plus height of its bounding box: the smallest are dropped first.
     fn extent(&self) -> f64 {
-        let [x0, y0, x1, y1] = bounds(&[self.clone()]);
+        let [x0, y0, x1, y1] = bounds(std::slice::from_ref(self));
         x1 - x0 + y1 - y0
     }
 
@@ -408,7 +408,7 @@ pub fn import(d: &str) -> Result<String, String> {
             b'H' => pen.to((base.0 + v[0], at.1)),
             b'V' => pen.to((at.0, base.1 + v[0])),
             b'C' | b'S' => {
-                let (b, c, p) = if cmd.to_ascii_uppercase() == b'C' { (pt(0), pt(2), pt(4)) } else { (mirror(b'C'), pt(0), pt(2)) };
+                let (b, c, p) = if cmd.eq_ignore_ascii_case(&b'C') { (pt(0), pt(2), pt(4)) } else { (mirror(b'C'), pt(0), pt(2)) };
                 pen.bend(|t| {
                     let (k0, k1, k2, k3) = ((1.0 - t).powi(3), 3.0 * t * (1.0 - t).powi(2), 3.0 * t * t * (1.0 - t), t.powi(3));
                     (k0 * at.0 + k1 * b.0 + k2 * c.0 + k3 * p.0, k0 * at.1 + k1 * b.1 + k2 * c.1 + k3 * p.1)
@@ -416,7 +416,7 @@ pub fn import(d: &str) -> Result<String, String> {
                 next = Some((b'C', c));
             }
             _ => {
-                let (b, p) = if cmd.to_ascii_uppercase() == b'Q' { (pt(0), pt(2)) } else { (mirror(b'Q'), pt(0)) };
+                let (b, p) = if cmd.eq_ignore_ascii_case(&b'Q') { (pt(0), pt(2)) } else { (mirror(b'Q'), pt(0)) };
                 pen.bend(|t| {
                     let (k0, k1, k2) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
                     (k0 * at.0 + k1 * b.0 + k2 * p.0, k0 * at.1 + k1 * b.1 + k2 * p.1)
