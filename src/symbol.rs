@@ -2930,13 +2930,21 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
     (c.out, right.max(c.bb[2]), bottom.max(c.bb[3]))
 }
 
-/// Where a key `kw` wide stands in a chart that reaches from `x0` to `x1`: under the right of it or under
-/// its left, whichever leaves the chart less tall, two rows' clear ground below all that is `taken` there
-/// and no higher than that below `low`; under the middle, below everything, if it is wider than the chart.
-pub(crate) fn place(taken: &[[f64; 4]], x0: f64, x1: f64, kw: f64, low: f64) -> (f64, f64) {
+/// How wide a key is drawn in a chart that reaches from `x0` to `x1` and down to `y1`, and its box, as left, top, right and
+/// bottom: about a third as wide as the chart, or up to the whole of it, whichever leaves the chart least tall, and of two as
+/// tall the narrower. It stands under the right of the chart or under its left, two rows' clear ground below all that is
+/// `taken` there and no higher than that below `low`, or under the middle, below everything, if it is wider than the chart.
+/// `size` measures a key of a width: only its second and third are read, the width and the height it takes.
+pub(crate) fn place(taken: &[[f64; 4]], [x0, x1, y1]: [f64; 3], low: f64, size: impl Fn(f64) -> (String, f64, f64)) -> (f64, [f64; 4]) {
     let floor = |a: f64, b: f64| taken.iter().filter(|t| t[0] < b && t[0] + t[2] > a).map(|t| t[1] + t[3]).fold(low, f64::max) + 2.0 * DROP;
-    let places = if kw <= x1 - x0 { vec![x1 - kw, x0] } else { vec![(x0 + x1 - kw) / 2.0] };
-    places.into_iter().map(|kx| (kx, floor(kx, kx + kw))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((x0, low))
+    let tried = [0.35, 0.5, 0.65, 0.8, 1.0].map(|share| {
+        let wide = (share * (x1 - x0)).max(1400.0);
+        let (_, kw, kh) = size(wide);
+        let places = if kw <= x1 - x0 { vec![x1 - kw, x0] } else { vec![(x0 + x1 - kw) / 2.0] };
+        let (kx, ky) = places.into_iter().map(|kx| (kx, floor(kx, kx + kw))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((x0, low));
+        (wide, [kx, ky, kx + kw, ky + kh])
+    });
+    tried.into_iter().min_by(|(_, a), (_, b)| a[3].max(y1).total_cmp(&b[3].max(y1)).then((a[2] - a[0]).total_cmp(&(b[2] - b[0])))).unwrap()
 }
 
 /// Draws an order-of-battle chart of `units`, each given as its depth and its fields: every mark just
@@ -3059,24 +3067,12 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     // images alone have nothing to explain, but may have strengths to list
     let legend = (top("legend") == "1").then(|| legend(&drawn, look)).filter(|l| !l.0.is_empty() || (0..drawn.len()).any(|i| leads(&drawn, i)));
     if let Some((items, reading)) = legend {
-        // the key goes where it leaves the chart least tall: under the right of the chart, or the left, clear
-        // of all there by two rows' ground, or under the middle of it if it is wider than the chart
-        // as wide as a third of the chart or as the whole of it, whichever leaves the chart least tall; of two
-        // as tall, the narrower
         taken.extend(boxes.iter().copied());
         let key_at = |wide: f64, dry: bool| key(&drawn, &tallies, look, (&items, reading.as_ref()), wide, dry);
         // each width is only measured, and the one chosen drawn
-        let ((wide, kw, kh), (kx, ky)) = [0.35, 0.5, 0.65, 0.8, 1.0]
-            .map(|share| {
-                let wide = (share * (x1 - x0)).max(1400.0);
-                let (_, kw, kh) = key_at(wide, true);
-                ((wide, kw, kh), place(&taken, x0, x1, kw, boxes[0][1] + boxes[0][3]))
-            })
-            .into_iter()
-            .min_by(|a, b| (a.1 .1 + a.0 .2).max(y1).total_cmp(&(b.1 .1 + b.0 .2).max(y1)).then(a.0 .1.total_cmp(&b.0 .1)))
-            .unwrap();
+        let (wide, [kx, ky, right, foot]) = place(&taken, [x0, x1, y1], boxes[0][1] + boxes[0][3], |wide| key_at(wide, true));
         let _ = write!(body, "<g transform=\"translate({},{})\">{}</g>", round(kx), round(ky), key_at(wide, false).0);
-        (x0, x1, y1) = (x0.min(kx), x1.max(kx + kw), y1.max(ky + kh));
+        (x0, x1, y1) = (x0.min(kx), x1.max(right), y1.max(foot));
     }
     let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.ink, hand: hand(top, true), dry: false };
     let m = decorate(&mut c, top, look);
@@ -5082,8 +5078,9 @@ pub(crate) mod tests {
         }
         // it stands where it leaves the chart least tall: under the right, the short side, or wider than all, under the middle
         let taken = [[0.0, 0.0, 100.0, 1000.0], [400.0, 0.0, 100.0, 200.0]];
-        assert_eq!(place(&taken, 0.0, 500.0, 200.0, 100.0), (300.0, 200.0 + 2.0 * DROP));
-        assert_eq!(place(&taken, 0.0, 500.0, 600.0, 100.0), (-50.0, 1000.0 + 2.0 * DROP));
+        let at = |kw: f64| place(&taken, [0.0, 500.0, 1000.0], 100.0, |_| (String::new(), kw, 50.0)).1;
+        assert_eq!(at(200.0)[..2], [300.0, 200.0 + 2.0 * DROP]);
+        assert_eq!(at(600.0)[..2], [-50.0, 1000.0 + 2.0 * DROP]);
     }
 
     /// `cargo test gallery -- --ignored` writes target/gallery.html: every folk against a spread

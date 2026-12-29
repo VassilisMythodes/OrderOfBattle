@@ -604,23 +604,14 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     let [mut x0, y0, mut x1, mut y1] = taken.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |m, b| [m[0].min(b[0]), m[1].min(b[1]), m[2].max(b[0] + b[2]), m[3].max(b[1] + b[3])]);
     let items = if top("legend") == "1" { legend(units, look) } else { vec![] };
     if !items.is_empty() {
-        // as wide and where it leaves the tree least tall, and of two as tall the narrower, as the key of a unit chart
         let key = |wide: f64, dry: bool| {
             let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: look.ink, hand: hand(top, false), dry };
             let (right, bottom) = grid(&mut c, &items, wide);
             (c.out, right.max(c.bb[2]), bottom.max(c.bb[3]))
         };
-        let tried = [0.35, 0.5, 0.65, 0.8, 1.0].map(|share| {
-            let wide = (share * (x1 - x0)).max(1400.0);
-            let (_, kw, kh) = key(wide, true);
-            let (kx, ky) = place(&taken, x0, x1, kw, boxes[0][1] + boxes[0][3]);
-            (wide, kw, kx, ky, ky + kh)
-        });
-        let best = tried.into_iter().min_by(|a, b| a.4.max(y1).total_cmp(&b.4.max(y1)).then(a.1.total_cmp(&b.1)));
-        if let Some((wide, kw, kx, ky, foot)) = best {
-            let _ = write!(body, "<g transform=\"translate({},{})\">{}</g>", round(kx), round(ky), key(wide, false).0);
-            (x0, x1, y1) = (x0.min(kx), x1.max(kx + kw), y1.max(foot));
-        }
+        let (wide, [kx, ky, right, foot]) = place(&taken, [x0, x1, y1], boxes[0][1] + boxes[0][3], |wide| key(wide, true));
+        let _ = write!(body, "<g transform=\"translate({},{})\">{}</g>", round(kx), round(ky), key(wide, false).0);
+        (x0, x1, y1) = (x0.min(kx), x1.max(right), y1.max(foot));
     }
     // with a little more ground at the foot: a seal pressed on the border reaches that far up
     let bb = [x0, y0, x1, y1 + 10.0];
