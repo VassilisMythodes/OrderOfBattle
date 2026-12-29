@@ -662,7 +662,12 @@ pub fn checks(units: &[Unit]) -> Vec<String> {
         out.push(format!("{} have the same colour.", listed(names, "groups")));
     }
     // a custom colour is judged once for a group, and for each person in none
-    let alone = (0..units.len()).filter(|&i| named(units[i].1, "group").is_none()).filter_map(|i| Some((called(units[i].1), custom(units[i].1)?, vec![i]))).filter(|p| instead(units[p.2[0]].1).is_none());
+    let alone: Vec<(String, String, Vec<usize>)> = (0..units.len()).filter(|&i| named(units[i].1, "group").is_none()).filter_map(|i| Some((called(units[i].1), custom(units[i].1)?, vec![i]))).filter(|p| instead(units[p.2[0]].1).is_none()).collect();
+    for (who, colour, _) in &alone {
+        if let Some(g) = groups.iter().find(|g| g.colour == *colour) {
+            out.push(format!("{who}: this person is in no group, but has the colour of {}.", g.name));
+        }
+    }
     for (who, colour, persons) in groups.into_iter().filter(|g| !g.own.is_empty()).map(|g| (g.name, g.colour, g.who)).chain(alone) {
         let icon = |&i: &usize| {
             let (get, emblem) = (units[i].1, units[i].1("emblem"));
@@ -1372,7 +1377,7 @@ mod tests {
         ("mode=tree", &[(0, "name=Aldo&group=Brand&fill=custom&colour=%23c9a227"), (1, "group=Falk&fill=custom&colour=%23c9a227")], &["Brand and Falk have the same colour."]),
         ("mode=tree&style=mono", &[(0, "group=Brand"), (1, "group=Falk"), (1, "group=Lenz")], &["Brand and Lenz have the same colour."]),
         ("mode=tree&style=ranger", &[(0, "name=Aldo&fill=custom&colour=%23f0e080"), (1, "group=Falk&fill=custom&colour=%23f0e080"), (1, "group=Falk")], &[
-            "Falk: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1).", "Aldo: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1)."]),
+            "Aldo: this person is in no group, but has the colour of Falk.", "Falk: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1).", "Aldo: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1)."]),
         ("mode=tree-40k&style=krieg", &[(0, "name=Aldo&icon=command&fill=custom&colour=%236b6860"), (1, "group=Falk&fill=custom&colour=%236b6858"), (1, "group=Falk&icon=command"), (1, "fill=custom&colour=%236b6860")], &[
             "Falk: the icon is too faint on the custom colour (contrast 2.8:1, needs 3:1).", "Aldo: the icon is too faint on the custom colour (contrast 2.8:1, needs 3:1)."]),
         // what an image replaces cannot be seen, but the rest of the group can
