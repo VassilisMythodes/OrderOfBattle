@@ -4033,6 +4033,13 @@ pub(crate) mod tests {
         }
     }
 
+    /// What a link puts in a colour or a name can't end the attribute it is written in, however short it is.
+    #[test]
+    fn attributes_can_not_be_ended() {
+        assert_eq!(["#12aBcF", "#\"><b>", "#12345", "#12345g", "#1234567", "1234567"].map(hex), [Some("#12aBcF"), None, None, None, None, None]);
+        assert_eq!(esc("a\"b<c>d&e\u{1}\u{fffe}"), "a&quot;b&lt;c&gt;d&amp;e");
+    }
+
     /// A chart of 15 units over 3 levels, in looks that stretch their marks every way. No mark comes
     /// nearer another than the chart's own spacing, every unit hangs below the one it is under, which
     /// stands midway over its own, and the lines between them turn in clear ground.
