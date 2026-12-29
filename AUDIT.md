@@ -1,5 +1,9 @@
 # Audit of 2026-12-28: what to fix, and how
 
+**Status:** Done on 2026-12-28, all but 19, which the user left out. The work is on the branch
+`audit-fixes`: one commit for each number, and six for what the check of the work found (section 2).
+It goes live when its pull request is merged. Still open are the questions D1 to D7 in section 5.
+
 **What this repo does:** A web page that draws order-of-battle charts for fantasy armies and for
 Warhammer 40,000, and family trees. It is written in Rust and runs in the browser as WebAssembly
 (compiled code that a browser can run). There is no server: a chart is kept in the page address, in
@@ -15,8 +19,7 @@ findings, one smaller fault, four clean-ups and eleven small corrections.
 Every change below is written and tested. Part A explains it. Part B has the exact lines, as
 patches. A patch is a list of lines to take out and to put in, in the form that git reads.
 
-Written against commit `b25c3ab` on `main`. All line numbers are for that commit. Nothing in the
-repository was changed for this audit.
+Written against commit `b25c3ab` on `main`. All line numbers are for that commit.
 
 ---
 
@@ -24,18 +27,16 @@ repository was changed for this audit.
 
 ## 1. How to use this file
 
-- **To do everything,** keep this file in the main folder of the repository and tell a new AI
-  session: "Implement @AUDIT.md". It follows section 2.
 - **What to read:** Sections 3 and 5 are for the owner of the app. Sections 2, 4, 6 and 7 are for
   the AI session, and "you" there means the session. Nobody has to read Part B: the script in
   section 2 unpacks it.
-- **To do a part,** name the numbers, for example "do 1 to 5 and 9". Each patch works without the
-  others, except 26, which needs 20. Keep them in the order of their numbers.
-- **To say no to one,** leave its patch out. Finding 15 is the one where you may see it differently:
-  see section 5.
+- **To do what is left** (19, D1 or D2), see the end of section 2.
+- **To take one back,** use `git revert` on its commit, which has the heading of its patch in Part B
+  as its message. The six mends come after the 30 patches. For 2, 4, 6, 14 and 15, take back the mend
+  of that number first, and for 20 take back 26 first. The others need nothing.
 - The questions in section 5 are for the user. No agent decides them.
 
-How this was tested, all in a copy of the repository:
+How the patches were tested before the work, all in a copy of the repository:
 
 - Each patch alone (26 together with 20), then one after the other, with all tests after every step.
 - All 31 together: **85 tests pass** (78 today and 7 new ones), and the release build (the finished
@@ -44,20 +45,38 @@ How this was tested, all in a copy of the repository:
 - This file: three agents followed it in fresh copies of the repository, two checked its facts, and
   two read it as the owner would.
 
-## 2. The work, step by step
+## 2. What was done, and how to do the rest
 
-One agent applies the patches. That takes less than a minute, so there is nothing to share out among
-several writers. Use the other agents for step 4, the checking.
+**Done on 2026-12-28,** on the branch `audit-fixes`, from `main` at `d7978bd`:
 
-**Step 1. Start clean, on a new branch.**
+1. The 30 patches, one commit each. All fitted as they stand in Part B. All 31 in order, and then 19
+   taken back, gives the same files.
+2. The gates in section 4.1, with the numbers given there. They are the same without 19.
+3. The pictures, as in section 4.2: the same 22, 10 and 1 files.
+4. Every row of section 4.3, in Chrome and in Firefox unless the row names one, with the result in
+   the column After. The walk through four tabs, 60 drags on five tabs and all 36 examples gave the
+   same page as before, also without 19. For 5, a page whose family trees were broken on purpose
+   passed all tests, and the new step stopped it.
+5. Four agents tried to prove the changes wrong, and four others tested what they reported. That
+   left 11 faults. In four of them the page was worse than before the work. Ten are mended, in six
+   more commits, and one is a known limit now (section 7: Back with full storage). Then 2 to 4 were
+   done again, all but the page that was broken on purpose.
 
-```bash
-git status --short          # must print nothing but AUDIT.md. If it prints more, stop and ask the user. Don't stash or delete it
-git switch -c audit-fixes main
-```
+| No. | What the check found | Now |
+| --- | --- | --- |
+| 2 | **Worse than before:** a link of 58,000 letters, with one JPEG of 12,000 empty parts in 240 units, held the page for 22 seconds at the start and for 15 at every key. | 2 seconds, and a tenth of a second a key. The size is looked for in the first 64 parts only. |
+| 2 | Images of 2000 by 2000 pixels passed. A JPEG of that size can have thousands of layers, and 20 of them took 11 seconds in Chrome and 21 in Firefox. | The limit is 160,000 pixels, the most that the page itself makes. |
+| 2 | In Firefox, a PNG with a text ahead of its size passed with a false size. | Refused. |
+| 4 | No message when the app stops while it reads a file that you chose. | The message comes. |
+| 4 | An open Help or Library panel hid the message. | The message is on top. |
+| 6 | The key didn't explain PERS in the strength "100 PERS, 4 tanks", and did for "40 TROOPERS". | It looks for the word. |
+| 14 | The new test didn't notice when the key had the wrong picture beside a name. | It does, in seven ways that were tried. |
+| 15 | **Worse than before:** stacked units that state the same strength got the total calculated under them, for example "4 units, 40+ PERS" for four units of 120. | "4 units, 480 PERS" |
+| 15 | Without a strength under them, the label still counted symbols: "2 × 240 PERS" for four units of 120. | "4 units, 480 PERS" |
+| 24 | **Worse than before:** a family tree with several top persons got the advice meant for charts. | "This file is a family tree. Open it on the Family tree tab." |
 
-**Step 2. Take the patches out of this file and apply them, one commit each.** Run this in the
-folder of the repository, in Git Bash on Windows. To leave a number out, take it out of the list.
+**To do 19, D1 or D2 later,** take the patches out of this file. Run this in the folder of the
+repository, in Git Bash on Windows, on a new branch:
 
 ```bash
 mkdir -p target/audit
@@ -66,42 +85,12 @@ tr -d '\r' < AUDIT.md | awk '
   /^~~~diff$/    { on = 1; next }
   /^~~~$/        { on = 0 }
   on             { print > ("target/audit/" n ".patch") }'
-# Only if your session adds a line to its commit messages: put it in place of THE LINE, and take away the # of the next line
-# for f in target/audit/*.msg; do printf '\n%s\n' 'THE LINE' >> $f; done
-for n in $(seq 1 31); do
-  git apply --index target/audit/$n.patch && git commit -q -F target/audit/$n.msg || { echo "Stopped at patch $n"; break; }
-done
-git log --oneline main..    # 31 commits
+git apply --index target/audit/19.patch && git commit -q -F target/audit/19.msg    # for D1 and D2, see section 5
 ```
 
-If a patch doesn't fit, because `main` has moved on since `b25c3ab`: make that change by hand. The
-finding says what the change must do, and the patch shows where. Look for the name of the function,
-not for the line number. Commit it, and go on with the next number.
-
-**Step 3. Run the gates,** the checks that must pass before the work goes on (section 4.1).
-
-**Step 4. Check, with two or three agents at a time.** More than three at once use up the usage
-limit. Each gets a copy of the branch, made by hand beside the repository:
-`git worktree add --detach ../oob-check-a audit-fixes`. This file isn't in the copies, so they read
-it in the main folder. They read and run, and change nothing in the branch. Give each one the brief
-below, the findings of its row with their patches, and sections 4, 6 and 7.
-
-| Checker | Findings | What it does |
-| --- | --- | --- |
-| Drawing code | 2, 6, 11 to 18, 27, 30, 31 | Reads each patch against its finding and looks for what it could break. Breaks each rule named in 12, 13, 14 and 27 once, sees the new test fail, and takes the break out again. Compares the pictures (section 4.2). |
-| Page | 1, 3 to 5, 7 to 10, 16, 19 to 26, 28, 29 | Reads each patch the same way. Goes through the steps of section 4.3 in Chrome and in Firefox. |
-| Texts, if you want a third | 4, 7, 8, 16, 21 to 24, 28, 29 | Tries what each changed text says, in the page or on the command line. |
-
-The brief: *"Try to prove each change wrong. Report only what you made fail, with the steps, what
-you saw and what should have happened. Say what you did not check."*
-
-**Step 5. One agent mends what they found,** with the smallest change that works, and runs the gates
-again.
-
-**Step 6. Finish.** Tick the table in section 3. Take away only the copies that you made:
-`git worktree remove ../oob-check-a`, the same for the others, and `git worktree remove ../oob-old`.
-If git refuses, a checker left a change in it: look at it first. Ask the user the questions of
-section 5. Ask before you push or open a pull request: a push to `main` publishes the public site.
+If a patch doesn't fit, because the code has moved on: make that change by hand. The finding says what
+the change must do, and the patch shows where. Look for the name of the function, not for the line
+number. Then run the gates (section 4.1), and for 19 also its row in section 4.3.
 
 ## 3. The findings at a glance
 
@@ -109,37 +98,39 @@ section 5. Ask before you push or open a pull request: a push to `main` publishe
 
 | No. | Group | Finding | Files | + | - | Done |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Must | Saved units and drawings can vanish from the library after Back | `index.html`, `main.rs` | 3 | 2 | [ ] |
-| 2 | Must | A short link can freeze the browser tab | `lineage.rs`, `symbol.rs` | 60 | 26 | [ ] |
-| 3 | Must | A line break in a name empties the field | `main.rs` | 3 | 1 | [ ] |
-| 4 | Should | The page says nothing when the app doesn't start, or stops | `index.html`, `presets.rs` | 9 | 0 | [ ] |
-| 5 | Should | The deploy check opens only the Fantasy tab | `pages.yml` | 4 | 2 | [ ] |
-| 6 | Should | The key is wrong about "PERS" | `symbol.rs` | 14 | 3 | [ ] |
-| 7 | Should | Names in the key and Echelon names are cut at 120 letters | `index.html` | 2 | 2 | [ ] |
-| 8 | Should | Help says that the library moves to another browser, but drawings stay behind | `README.md`, `index.html` | 3 | 2 | [ ] |
-| 9 | Should | Typing lags on family trees with photos | `main.rs` | 6 | 1 | [ ] |
-| 10 | Should | The Fantasy and 40K tabs start more slowly than they need to | `main.rs` | 2 | 0 | [ ] |
-| 11 | Should | Charts with many photos redraw more slowly than they need to | `symbol.rs` | 9 | 6 | [ ] |
-| 12 | Should | No test would notice if a link could put code into the page | `symbol.rs` | 7 | 0 | [ ] |
-| 13 | Should | Seven rules of the chart have no test | `symbol.rs` | 19 | 0 | [ ] |
-| 14 | Should | Sixteen mistakes in a family tree would pass every test | `lineage.rs` | 46 | 1 | [ ] |
-| 15 | Should | The chart counts three identical units as one | `symbol.rs` | 36 | 10 | [ ] |
-| 16 | Nice | A person in no group can look like a member of a group | `index.html`, `lineage.rs` | 8 | 3 | [ ] |
-| 17 | Nice | The search for the place of the key is written twice | `lineage.rs`, `symbol.rs` | 22 | 34 | [ ] |
-| 18 | Nice | A piece of the tree code never runs | `lineage.rs`, `packs.rs` | 1 | 5 | [ ] |
-| 19 | Nice | `src/main.rs` writes the same small steps again and again | `main.rs` | 43 | 59 | [ ] |
-| 20 | Nice | The drawing pad and the Image section are written twice in the page | `index.html`, `main.rs`, `presets.rs`, `style.css` | 16 | 28 | [ ] |
-| 21 | Small | Help: PNG size | `index.html` | 2 | 2 | [ ] |
-| 22 | Small | Message: file too large | `main.rs` | 1 | 1 | [ ] |
-| 23 | Small | Messages: storage full | `main.rs` | 2 | 2 | [ ] |
-| 24 | Small | Message: several top units | `main.rs` | 1 | 1 | [ ] |
-| 25 | Small | Dimmed buttons in high contrast | `style.css` | 1 | 0 | [ ] |
-| 26 | Small | Role of the drawing pad | `index.html` | 1 | 1 | [ ] |
-| 27 | Small | Tests of pasted paths and traces | `own.rs` | 16 | 0 | [ ] |
-| 28 | Small | README: fonts | `README.md` | 2 | 1 | [ ] |
-| 29 | Small | README: three lines | `README.md` | 3 | 3 | [ ] |
-| 30 | Small | Comments: `shortcut:` | `main.rs`, `own.rs`, `symbol.rs` | 9 | 9 | [ ] |
-| 31 | Small | Six clippy warnings | `lineage.rs`, `main.rs`, `own.rs`, `symbol.rs` | 6 | 6 | [ ] |
+| 1 | Must | Saved units and drawings can vanish from the library after Back | `index.html`, `main.rs` | 3 | 2 | [x] |
+| 2 | Must | A short link can freeze the browser tab | `lineage.rs`, `symbol.rs` | 60 | 26 | [x] |
+| 3 | Must | A line break in a name empties the field | `main.rs` | 3 | 1 | [x] |
+| 4 | Should | The page says nothing when the app doesn't start, or stops | `index.html`, `presets.rs` | 9 | 0 | [x] |
+| 5 | Should | The deploy check opens only the Fantasy tab | `pages.yml` | 4 | 2 | [x] |
+| 6 | Should | The key is wrong about "PERS" | `symbol.rs` | 14 | 3 | [x] |
+| 7 | Should | Names in the key and Echelon names are cut at 120 letters | `index.html` | 2 | 2 | [x] |
+| 8 | Should | Help says that the library moves to another browser, but drawings stay behind | `README.md`, `index.html` | 3 | 2 | [x] |
+| 9 | Should | Typing lags on family trees with photos | `main.rs` | 6 | 1 | [x] |
+| 10 | Should | The Fantasy and 40K tabs start more slowly than they need to | `main.rs` | 2 | 0 | [x] |
+| 11 | Should | Charts with many photos redraw more slowly than they need to | `symbol.rs` | 9 | 6 | [x] |
+| 12 | Should | No test would notice if a link could put code into the page | `symbol.rs` | 7 | 0 | [x] |
+| 13 | Should | Seven rules of the chart have no test | `symbol.rs` | 19 | 0 | [x] |
+| 14 | Should | Sixteen mistakes in a family tree would pass every test | `lineage.rs` | 46 | 1 | [x] |
+| 15 | Should | The chart counts three identical units as one | `symbol.rs` | 36 | 10 | [x] |
+| 16 | Nice | A person in no group can look like a member of a group | `index.html`, `lineage.rs` | 8 | 3 | [x] |
+| 17 | Nice | The search for the place of the key is written twice | `lineage.rs`, `symbol.rs` | 22 | 34 | [x] |
+| 18 | Nice | A piece of the tree code never runs | `lineage.rs`, `packs.rs` | 1 | 5 | [x] |
+| 19 | Nice | `src/main.rs` writes the same small steps again and again | `main.rs` | 43 | 59 | left out |
+| 20 | Nice | The drawing pad and the Image section are written twice in the page | `index.html`, `main.rs`, `presets.rs`, `style.css` | 16 | 28 | [x] |
+| 21 | Small | Help: PNG size | `index.html` | 2 | 2 | [x] |
+| 22 | Small | Message: file too large | `main.rs` | 1 | 1 | [x] |
+| 23 | Small | Messages: storage full | `main.rs` | 2 | 2 | [x] |
+| 24 | Small | Message: several top units | `main.rs` | 1 | 1 | [x] |
+| 25 | Small | Dimmed buttons in high contrast | `style.css` | 1 | 0 | [x] |
+| 26 | Small | Role of the drawing pad | `index.html` | 1 | 1 | [x] |
+| 27 | Small | Tests of pasted paths and traces | `own.rs` | 16 | 0 | [x] |
+| 28 | Small | README: fonts | `README.md` | 2 | 1 | [x] |
+| 29 | Small | README: three lines | `README.md` | 3 | 3 | [x] |
+| 30 | Small | Comments: `shortcut:` | `main.rs`, `own.rs`, `symbol.rs` | 9 | 9 | [x] |
+| 31 | Small | Six clippy warnings | `lineage.rs`, `main.rs`, `own.rs`, `symbol.rs` | 6 | 6 | [x] |
+| | | Done: 30 | | 314 | 152 | |
+| | | The mends (section 2) | `index.html`, `lineage.rs`, `main.rs`, `symbol.rs` | 50 | 23 | |
 | | | All 31 | | 357 | 211 | |
 
 ### Must fix
@@ -156,8 +147,8 @@ section 5. Ask before you push or open a pull request: a push to `main` publishe
   same way.
 - **Fix:** A page that comes back from memory reads both lists again. One attribute in `index.html`
   is enough, because the page already does this when another tab changes the library.
-- **Tried:** In Firefox all three units and all three drawings are there at the end. Chrome loaded
-  the page afresh in my runs and lost nothing, before or after.
+- **Tried:** In Firefox all three units and all three drawings are there at the end. Chrome lost
+  nothing, before or after, whether it loaded the page afresh or brought it back from memory.
 - **If we skip it:** People who use Back lose saved units and never learn why.
 
 #### 2. A short link can freeze the browser tab
@@ -171,13 +162,13 @@ section 5. Ask before you push or open a pull request: a push to `main` publishe
 - **Case:** A link of 299 letters with 20 such images. It is so short because links are packed, as
   in a zip file. Chrome drew nothing for 13 seconds and more, and Firefox for more than a minute.
   With 20 normal images it takes a quarter of a second.
-- **Fix:** Refuse an image of more than 4 million pixels, and a file whose size can't be read. The
-  page itself makes images of 160,000 pixels at most.
+- **Fix:** Refuse an image of more than 4 million pixels, and a file whose size can't be read. After
+  the check the limit is 160,000 pixels, the most that the page itself makes (section 2).
 - **Don't shorten it:** A browser goes by the content of a file and not by the name of its kind. A
   first, shorter fix was fooled by a GIF called PNG (14 seconds) and by a JPEG with a long comment
   ahead of its size (7 seconds).
-- **Side effect:** A GIF, a BMP or a damaged JPEG that somebody typed into a file by hand is no
-  longer drawn. The page never writes such images. Many tests used `AAAA` as an image. It isn't one
+- **Side effect:** A GIF, a BMP, a damaged JPEG or a larger image that somebody typed into a file by
+  hand is no longer drawn. The page never writes such images. Many tests used `AAAA` as an image. It isn't one
   now, so they use the start of a real PNG.
 - **Tried:** New test `large_pictures_are_refused`. The same link is drawn in half a second or less,
   without the images. PNG, JPEG and WebP images made by Chrome and by Firefox are still drawn.
@@ -576,17 +567,17 @@ console.log(JSON.stringify({ mode, unit: { name: 'Top', subordinates: Array.from
 
 | No. | Question | What I would do |
 | --- | --- | --- |
-| 15 | Should the chart count three identical units as three, or as one symbol? | As three, like the totals. Patch 15 does this. If you say one, leave it out, or take it back with `git revert`. |
+| 15 | Should the chart count three identical units as three, or as one symbol? | **Answered on 2026-12-28:** as three. Patch 15 is in. |
 | D1 | Delete `improvement.md`? It is the brief for the look of the page, 1,116 lines. It was finished on 2026-12-19 and hasn't changed since. | Delete it. It stays in the history of the repository. |
 | D2 | Delete the folder `unit-icons/`? The page uses the same 54 drawings from `src/imperial.rs`. Nothing reads the folder. | Delete it, unless you want to give the files to somebody. |
 | D3 | Delete `family_tree.md`? It is the design of the Family tree tab, 708 lines. | Keep it. You asked for it, and it still changes with the tab. |
 | D4 | Split `src/symbol.rs`? It has 6,293 lines and does eight jobs, such as the key, the totals and the links. | Leave it. A split makes things easier to find, but it adds 92 lines, and every open branch has to be redone. If you want it, do it last and alone, as a pure move. |
 | D5 | Add a licence? The repository is public and has no `LICENSE` file, so nobody else may use the code. The 1,500 icons came in a zip without licence terms, and the README says "original artwork". | Decide who may use what. Name the maker of the icons in the README if it wasn't you. |
 | D6 | Delete the 19 old branches on this computer? All of them are merged into `main`. | Delete only those that `git branch --merged main` lists, with `git branch -d`. The list also names `main`: never delete that one. Don't rely on `-d` alone: it also deletes a branch that was pushed but never merged. |
-| D7 | Delete this file when all is done? | Yes, as with `FIX.md` and `PONYTAIL.md`. This file isn't in git, so a deleted one is gone. If you want a record, commit it once, after the fixes are live. |
+| D7 | Delete this file when all is done? | Yes, as with `FIX.md` and `PONYTAIL.md`, once the fixes are live and D1 to D6 are answered. It is in git since commit `d7978bd`, so it stays in the history. |
 
-After a yes to D1 or D2, use these commands. They also take out the comments and lines that point to
-those files. D2 needs patch 29.
+After a yes to D1 or D2, unpack the patches (section 2) and use these commands. They also take out the
+comments and lines that point to those files.
 
 ```bash
 git rm -q improvement.md && git apply --index target/audit/D1.patch && sed -i -E 's/ \(T[0-9]+\)//; s/, as 6\.4 has it:/:/' style.css src/symbol.rs && git commit -qa -F target/audit/D1.msg
@@ -601,10 +592,8 @@ Keep `imperial-forces-categories.md`: a test reads it.
 
 1. Never push, merge or open a pull request without the user's word. A push to `main` publishes the
    public site.
-2. Finding 2 describes a weakness that is live today. Don't put this file on GitHub before the fix
-   is live. So don't commit it: add changed files by name, and never use `git add -A` or
-   `git add .`. A pushed branch or a pull request shows the weakness too: push only when the user is
-   ready to merge soon after.
+2. Finding 2 describes a weakness that is live until its fix is merged. This file has been on GitHub
+   since 2026-12-28 (commit `d7978bd`), so anybody can read about it: merge soon.
 3. Two agents never write to the same file at the same time.
 4. If a patch proves wrong, say why, and make the smallest change that works. No new dependency,
    setting or layer.
@@ -678,6 +667,8 @@ charts and trees.
 
 **Known limits, left as they are**
 
+- With full or blocked storage, the page warns that changes to the library will be lost. A unit or a
+  drawing saved after that is gone when you leave the page and come back with Back.
 - A change made less than 300 ms before a reload is lost.
 - The Export menu stays open after Escape. After Delete in the Library, the keyboard loses its
   place.
@@ -699,23 +690,24 @@ never cleared; the links that the page makes leave images out.
 
 ---
 
-**Verdict:** Healthy. Fix 1, 2 and 3 first, then 4 and 5, which show you the next problem early.
+**Verdict:** Healthy.
 
-**Lean:** -1,378 lines, -0 dependencies possible: 44 lines of code and page (17 to 20), and 1,334
-lines of old files (D1 and D2). The other patches add 190 lines. All in all, the program and the
-page get 5 lines longer and the tests 141 lines longer.
+**Lean:** 17, 18 and 20 took out 28 lines. 19 would take out 16 more, and D1 and D2 1,334 lines of old
+files. No dependency can go.
 
-**Not checked:** a real phone, a real screen reader and Safari. The high-contrast themes of Windows:
-only Chrome's imitation of them. The new deploy step on GitHub. A drag with the real mouse in
-Firefox: there, a script sent the events. Whether Chrome with a window loses library units as
-Firefox does. The artwork itself. `examples/outline_fonts.rs`, which needs the fonts.
+**Not checked:** a real phone, a real screen reader and Safari. Animated images within the limit, and
+images with a large colour profile. The high-contrast themes of Windows: only Chrome's imitation of
+them. The new deploy step on GitHub: only on this computer. A drag with the real mouse in Firefox:
+there, a script sent the events. The artwork itself. `examples/outline_fonts.rs`, which needs the
+fonts.
 
 ---
 
 # Part B: the patches
 
-For the script in section 2. Each heading is the message of the commit. The patches are in order,
-and each one shows the file as it is after the ones before it.
+All but 19, D1 and D2 are commits now. Each heading is the message of its commit. The patches are in
+order, and each one shows the file as it is after the ones before it. The six mends of section 2 are
+not here: they are in the last six commits of code.
 
 ### Patch 1: Library: a page that comes back with Back reads the saved units and drawings again
 
