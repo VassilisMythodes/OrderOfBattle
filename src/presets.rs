@@ -415,8 +415,8 @@ mod tests {
         assert_eq!([lean("mode="), lean("mode=40k")], ["", "mode=40k"]);
     }
 
-    /// Every element the page's code looks up is in index.html, in the form the code expects (improvement.md
-    /// 3.1), on the tabs of the unit charts and on the Family tree tab. The code unwraps each lookup and the build aborts on a
+    /// Every element the page's code looks up is in index.html, in the form the code expects,
+    /// on the tabs of the unit charts and on the Family tree tab. The code unwraps each lookup and the build aborts on a
     /// panic, so one missing hook is a blank page with nothing on screen.
     #[test]
     fn every_hook_is_on_the_page() {

@@ -16,7 +16,7 @@
   --signal:  #b5146b;   /* selection and focus, nothing else */
   --signal-tint: #f3d3e3;   /* ::selection */
   --warn-ink: #7a4d00;  --warn-bg: #fff4d6;   /* the checks; semantic, not the accent */
-  --paper:   #e8e8e5;   /* the pad's ground, the same in both themes (T11) */
+  --paper:   #e8e8e5;   /* the pad's ground, the same in both themes */
   --paper-ink: #141414;   /* what is drawn on --paper: the preview's text, as the pad's own ink */
   --sheet-edge: #7d828c;   /* round the chart, the preview and the pad: 3 to 1 or more on the desk, on --paper, on white and on the darkest paper */
   --thumb-ground: transparent;   /* under a tile's picture: the marks are drawn in dark ink, so the dark theme lays paper under them */
@@ -96,7 +96,7 @@ a:hover { text-decoration-color: currentColor; }
 }
 .primary:is([href], button):not([aria-disabled=true]):hover { background: var(--ink-hover); border-color: var(--ink-hover); }
 .primary:is([href], button):not([aria-disabled=true]):active { background: var(--ink-2); border-color: var(--ink-2); }
-/* the cut corners would clip an outline: the ring is drawn inside (T13); a forced-colours theme drops shadows, so there it is an outline inside the cut */
+/* the cut corners would clip an outline: the ring is drawn inside; a forced-colours theme drops shadows, so there it is an outline inside the cut */
 .primary:focus-visible { outline: none; box-shadow: inset 0 0 0 var(--ring) var(--signal), inset 0 0 0 calc(var(--ring) * 2) var(--on-ink); }
 @media (forced-colors: active) { .primary:focus-visible { outline: var(--ring) solid; outline-offset: calc(-1 * var(--cut)); } }
 .icon { flex: none; width: var(--icon); height: var(--icon); }
@@ -235,7 +235,7 @@ aside .note { margin-top: var(--s-3); }
 /* Customise: four disclosure rows, each opening onto its fields */
 #mark details[open] { padding-bottom: var(--s-4); }
 :is(#own-colours, #own-words, #own-heraldry, #own-pad) > :not(summary, #shared-pad), #shared-pad > * { margin-top: var(--s-4); }
-/* the drawing pad: the icon's box on the mark's paper, a point at every step of its grid; its ground is light in both themes (T11) */
+/* the drawing pad: the icon's box on the mark's paper, a point at every step of its grid; its ground is light in both themes */
 #own-pad-grid { max-width: var(--pad-w); }
 #own-pad-grid svg { display: block; width: 100%; height: auto; background: var(--paper); outline: var(--line) solid var(--sheet-edge); cursor: crosshair; }
 
@@ -246,7 +246,7 @@ h1 { display: flex; flex: none; align-items: center; gap: var(--s-3); }
 .wordmark { flex: none; width: auto; height: var(--wordmark); }
 .wordmark.grim-only { height: var(--wordmark-40k); }
 .h1-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* top to bottom: the bars, the chart's settings, the chart, its checks, the unit editor, the footer (improvement.md 6.5) */
+/* top to bottom: the bars, the chart's settings, the chart, its checks, the unit editor, the footer */
 #chart > *, main, footer { width: min(var(--page), 100% - 2 * var(--gutter)); margin-left: auto; margin-right: auto; }
 /* the app bar and the toolbar span the window and stick to its top together, each one row of its own height */
 .bars { position: sticky; top: 0; z-index: 2; background: var(--surface); }
@@ -402,14 +402,14 @@ footer { margin-top: var(--s-7); padding: var(--s-4) 0 var(--s-6); border-top: v
   .appbar .fold > summary { padding: 0 var(--s-2); }
 }
 
-/* ---- behaviour (improvement.md 3.3): these rules do work that would otherwise be code. Restyle around them; keep what they do ---- */
+/* ---- behaviour: these rules do work that would otherwise be code. Restyle around them; keep what they do ---- */
 /* a PNG being painted */
 button.save[aria-disabled=true] { cursor: progress; }
 /* and says so: its own words give way to "Exporting…" until it is done, in both modes */
 button.save[aria-disabled=true] { font-size: 0; }
 button.save[aria-disabled=true]::after { content: "Exporting…"; font-size: var(--t-3); }
 /* a button that would do nothing for the picked unit: the top unit stays, a row has its ends */
-/* dimmed by colour, as 6.4 has it: an opacity would fade the keyboard's ring on a dimmed control too */
+/* dimmed by colour: an opacity would fade the keyboard's ring on a dimmed control too */
 a[download]:not([href]), :is(a, button)[aria-disabled=true] { color: var(--ink-3); cursor: default; }
 .primary:is(a[download]:not([href]), [aria-disabled=true]) { background: transparent; border-color: var(--edge); }
 @media (forced-colors: active) { :is(a, button)[aria-disabled=true] { color: GrayText; } }
