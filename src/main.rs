@@ -172,6 +172,8 @@ fn main() {
         let head = page.units.borrow()[0].1.clone();
         fill(&page.look, if head.split('&').all(|f| f.is_empty() || f.starts_with("mode=")) { "" } else { &head });
         page.behead(&mut page.units.borrow_mut());
+        // reading the form lays the page out, which takes long while the tiles of every category show
+        page.sift();
         let units = page.units.borrow().len();
         page.pass(0..units);
         page.fit(true);
