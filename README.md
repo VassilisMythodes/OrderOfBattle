@@ -559,7 +559,8 @@ checksum in the workflow too. Until then the build stops.
 - `src/art.rs`: the fantasy mode's artwork (frames, icons and modifiers) and the plain lettering,
   all as straight-line paths, and the categories of the unit types.
 - `src/typefaces.rs`: the carved capitals, blackletter, block capitals and rune-style capitals,
-  generated from the fonts in `fonts/` by `examples/outline_fonts.rs`.
+  generated from the fonts in `fonts/` by `examples/outline_fonts.rs`. The font files are not in the
+  repository. To run it, put them in `fonts/` under the paths listed in `FACES` in that file.
 - `src/imperial.rs`: the Warhammer 40,000 mode's frames, icons, categories, modifiers, echelons and
   themes.
 - `src/symbol.rs`: the fantasy mode's affiliations, echelons and themes, and the renderer, which
