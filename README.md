@@ -295,7 +295,7 @@ a new tree.
 ### Tree files
 
 Save tree downloads the tree in the format of a [chart file](#chart-files), and Open… opens it. A tree
-file opens only on the Family tree tab, and a chart file only on the Fantasy and 40K tabs.
+file opens only on the Family tree tab, and a chart file only on the other tabs.
 
 - `mode` is the preset: `tree` (Warhammer Fantasy), `tree-40k` or `tree-free`.
 - `unit` is the top person, or a list of the top persons. Each person lists the persons under them as
@@ -541,7 +541,7 @@ rustup target add wasm32-unknown-unknown
 cargo install --locked trunk
 trunk serve     # http://localhost:8080
 cargo test      # checks the renderer
-cargo test gallery -- --ignored   # writes target/gallery.html and target/gallery40k.html (the artwork, and a chart in every theme), every example to target/examples/, and target/tree-gallery.html and target/tree-tiles.html (the Family tree tab)
+cargo test gallery -- --ignored   # writes target/gallery.html and target/gallery40k.html (the artwork, and a chart in every theme), every example to target/examples/, target/tree-gallery.html and target/tree-tiles.html (the Family tree tab), and target/own-*.html (customised units and their key)
 cargo run --example outline_fonts  # outlines the fonts in fonts/ into src/typefaces.rs, after changing one
 ```
 
@@ -573,7 +573,7 @@ checksum in the workflow too. Until then the build stops.
 - `src/presets.rs` and `presets/`: the example charts and trees, and the tests that check them.
 - `unit-icons/`: the 54 icons that were added to the library of 1,500 for the forces in
   `imperial-forces-categories.md`, as SVG files. The same artwork is in `src/imperial.rs`.
-- `index.html`: the page.
+- `index.html`, `style.css` and `icons.svg`: the page, its styles and the icons of its buttons.
 
 ## Credits
 
