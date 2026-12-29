@@ -2629,8 +2629,8 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
     };
     let sample = |i: usize, set: &[(&str, &str)]| cut(render(&|k: &str| set.iter().find(|s| s.0 == k).map_or_else(|| bare(i, k), |s| s.1.to_string())), 0.45);
     let find = |table: &'static [Art], id: String| table.iter().find(|a| a.id == id);
-    // the strength table says how many "PERS" the HQ of a formation holds, also of one that an image replaces
-    let staffed = (0..units.len()).any(|i| replaced[i] && leads(units, i) && count_of(&units[i].1("hqcount")).is_some());
+    // the strength table says how many "PERS" the HQ of a formation holds
+    let staffed = (0..units.len()).any(|i| leads(units, i) && count_of(&units[i].1("hqcount")).is_some());
     let gets: Vec<_> = units.iter().zip(&replaced).map(|(u, &replaced)| visible(u.1, replaced)).collect();
     let units = &units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<Unit>>()[..];
 
@@ -2739,7 +2739,8 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
     if let Some((i, p)) = (0..units.len()).find(|&i| embedded(units, i)).and_then(|i| Some((i, over(units, i)?))) {
         put(("", ""), cut(carry(&|k: &str| bare(p, k), &[&|k: &str| bare(i, k)]).0, 0.45), RELATIONS[EMBEDDED - 1].1);
     }
-    if staffed || units.iter().any(|u| strength(&u.1("count")).ends_with(PERS)) {
+    // a strength is drawn where labels are, and never beside an individual
+    if staffed || (0..units.len()).any(|i| units[i].1("labels") == "1" && !embedded(units, i) && strength(&units[i].1("count")).ends_with(PERS)) {
         put(("", ""), (String::new(), [0.0; 4], 1.0), MARKS[5]);
     }
     // Label positions: the bare frame of the first symbol, with the name of each field the chart shows written where that field
@@ -6323,5 +6324,15 @@ pub(crate) mod tests {
         ];
         show("Units alike that wear different marks; one with its own device is a type of its own", "mode=40k&style=app6", &alike);
         std::fs::write("target/own-key.html", html).unwrap();
+    }
+
+    /// The key explains "PERS" where the chart or the strength table says it, and only there.
+    #[test]
+    fn the_key_explains_pers_where_it_stands() {
+        let said = |tree: &[(usize, &str)]| keyed("", tree).0.into_iter().any(|i| i.3 == MARKS[5]);
+        assert!(said(&[(0, "labels=1&count=4 tanks&hqcount=12"), (1, "icon=foot")]), "in the table, as the HQ element");
+        assert!(said(&[(0, "labels=1&count=100")]) && !said(&[(0, "labels=1&count=4 tanks&hqcount=12")]));
+        assert!(!said(&[(0, "count=100")]), "without labels no strength is drawn");
+        assert!(!said(&[(0, "labels=1"), (1, "labels=1&relation=embedded&count=1")]), "nor beside an individual");
     }
 }
