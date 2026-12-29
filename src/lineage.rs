@@ -858,7 +858,7 @@ mod tests {
                     });
                     check(&svg);
                     assert!(size.iter().all(|s| s.is_finite() && *s > 100.0));
-                    seen.insert(svg);
+                    seen.insert(svg.split_once("</title>").unwrap().1.to_string());
                 }
                 if ["folk", "icon", "status", "rank"].contains(&name) {
                     assert_eq!(seen.len(), items.len(), "{}: two options of {name} look the same", pack.mode);
@@ -972,6 +972,7 @@ mod tests {
             let b = boxes[i];
             assert!(drawn.iter().flatten().all(|p| p.0 > b[0] && p.0 < b[2] && p.1 > b[1] && p.1 < b[3]), "person {i} is drawn outside the box");
             // an image stands over all else of the person
+            assert_eq!(card.contains("<image "), picture(&tree[i].1("image")).is_some(), "the image of person {i}");
             if card.contains("<image ") {
                 let [left, top, wide, high] = placed(card);
                 assert!(x + left > b[0] && y + top > b[1] && x + left + wide < b[2] && drawn.iter().flatten().all(|p| p.1 > y + top + high), "the image of person {i} is out of place");
@@ -1174,6 +1175,50 @@ mod tests {
     fn read<T>(look: &str, tree: &[(usize, HashMap<&'static str, String>)], with: impl FnOnce(&[Unit]) -> T) -> T {
         let own: Vec<String> = tree.iter().map(|p| p.1.iter().map(|(k, v)| format!("{k}={}", v.replace('#', "%23"))).collect::<Vec<_>>().join("&")).collect();
         list(look, &tree.iter().zip(&own).map(|(p, own)| (p.0, own.as_str())).collect::<Vec<_>>(), with)
+    }
+
+    /// The pictures of a key are those of what it names, no two alike, and a custom icon is on the card and not in the key alone.
+    /// Children of the same parents who are joined in different ways each have a line of their pattern, below a plain one that
+    /// they share, and the lines to several partners are numbered from the first on the list, above the line.
+    #[test]
+    fn the_picture_says_what_the_fields_say() {
+        for pack in PACKS {
+            let mut all: Vec<String> = pack.frames.iter().map(|f| format!("folk={}", f.0)).chain(pack.icons.iter().map(|i| format!("icon={}", i.0))).collect();
+            all.extend(RANKS.iter().map(|r| format!("rank={r}")).chain(STATUSES.iter().map(|s| format!("status={}", s.0))));
+            // a consort has the dashed line of an adopted child
+            all.extend(TIES[..6].iter().map(|t| format!("tie={}", t.0)).chain(["emblem=M0,0 L9,0 L9,9 Z".into()]));
+            let tree: Vec<(usize, &str)> = all.iter().enumerate().map(|(i, p)| (usize::from(i > 0), p.as_str())).collect();
+            list(&format!("mode={}", pack.mode), &tree, |tree| {
+                let items = legend(tree, style(tree[0].1));
+                assert_eq!(items.len(), pack.frames.len() + pack.icons.len() + 3 + 3 + 6 + 1);
+                assert_eq!(items.iter().map(|i| &i.0).collect::<HashSet<_>>().len(), items.len(), "{}: two pictures of the key are alike", pack.mode);
+            });
+        }
+        let one = |fields: &str| list("mode=tree", &[(0, fields)], |tree| card(tree, 0));
+        assert!(one("emblem=M0,0 L9,0 L9,9 Z").matches("<path").count() > one("").matches("<path").count());
+        assert!(viewbox(&one("rank=head"))[1] < viewbox(&one(""))[1] - 30.0, "a mark stands on the frame");
+        for flow in ["", "vertical"] {
+            let wires = list(&format!("mode=tree&flow={flow}"), &[(0, ""), (1, "tie=adopted"), (1, "tie=natural"), (1, "tie=sworn")], |tree| chart(tree).0);
+            let look = &kit("").looks[0];
+            for pattern in ["solid", "dashed", "dotted", "chain"] {
+                assert!(wires.contains(&wire("", look.line, pattern, look.paper)["<path d=\"".len()..]), "{flow}: no {pattern} line");
+            }
+        }
+        let (svg, _, boxes) = list("mode=tree", &[(0, ""), (1, "tie=spouse"), (1, "tie=spouse")], chart);
+        let (left, line) = (viewbox(&svg)[0] + boxes[0][0], TIE - 5.0);
+        let numbers: Vec<(bool, usize)> = paths(&svg).into_iter().filter(|p| !p.0.contains("stroke")).map(|p| {
+            let points: Vec<(f64, f64)> = p.1.into_iter().flat_map(|s| s.0).collect();
+            assert!(points.iter().all(|p| p.1 < line), "a number stands on the line");
+            (points[0].0 > left, points.len())
+        }).collect();
+        let digit = |t: &str| {
+            let mut c = Canvas { out: String::new(), bb: [0.0; 4], ink: "#000", hand: hand(&|k: &str| if k == "mode" { "tree".into() } else { String::new() }, false), dry: false };
+            c.text(t, 0.0, 0.0, 14.0, 0.0);
+            c.out.matches(',').count()
+        };
+        assert!(digit("1") != digit("2") && numbers.contains(&(true, digit("1"))) && numbers.contains(&(false, digit("2"))), "{numbers:?}");
+        let wide = |fields: &str| list("mode=tree", &[(0, fields)], |tree| chart(tree).0.split(" width=\"").nth(1).unwrap().split('"').next().unwrap().parse::<f64>().unwrap());
+        assert!((wide("scale=200") / wide("scale=100") - 2.0).abs() < 0.02, "the export size of the first person");
     }
 
     /// The key names all that the tree shows and nothing else, each once and in order, by the names that the user gave; what
