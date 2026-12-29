@@ -395,8 +395,8 @@ pub fn worn(get: &dyn Fn(&str) -> String) -> Vec<String> {
 /// The most a picture a unit wears may take, in characters. The page shrinks every picture until it fits.
 pub const MAX_PICTURE: usize = 65_536;
 
-/// The most pixels a picture may have: the page's own have 160,000 at most.
-const MAX_PIXELS: f64 = 4e6;
+/// The most pixels a picture may have, which is the most that the page's own have.
+const MAX_PIXELS: f64 = 160e3;
 
 /// The fields a picture may stand in: a unit's own icon and badge and the chart's crest, each of which can hold a device
 /// as well, and the image over a unit or a person. No other field takes a picture, however a link or a file fills it.
@@ -424,13 +424,15 @@ fn pixels(picture: &str) -> Option<(f64, f64)> {
     let (w, h) = match (get(0)?, get(15)?) {
         // a PNG, a JPEG, in which the size stands in the first part that is a frame, and the three kinds of WebP.
         // The first and the last kind have room for a size of more than two bytes, which is none here
-        (0x89, _) if (big(16)?, big(20)?) == (0, 0) => (big(18)?, big(22)?),
+        (0x89, _) if [two(12)?, two(14)?, two(16)?, two(20)?] == [*b"IH", *b"DR", [0, 0], [0, 0]] => (big(18)?, big(22)?),
         (0xFF, _) => {
-            let mut at = 2;
+            let (mut at, mut parts) = (2, 0);
             loop {
+                parts += 1;
                 match (get(at)?, get(at + 1)?) {
                     (0xFF, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) => break (big(at + 7)?, big(at + 5)?),
-                    (0xFF, 0xC4 | 0xC8 | 0xCC | 0xDA..=0xFE) => at += 2 + usize::from(big(at + 2)?),
+                    // a photo has a dozen parts ahead of its size, and a file of thousands would take long at every redraw
+                    (0xFF, 0xC4 | 0xC8 | 0xCC | 0xDA..=0xFE) if parts < 64 => at += 2 + usize::from(big(at + 2)?),
                     // a browser reads on past anything else, to a size that is not seen here
                     _ => return None,
                 }
@@ -3913,8 +3915,9 @@ pub(crate) mod tests {
     /// where only a browser finds it.
     #[test]
     fn large_pictures_are_refused() {
-        // PNGs of 2000 by 2000, 2000 by 2001 and 65537 by 1, a WebP of 16383 by 16383, a GIF, and JPEGs of 64 by 64, with 4 KB
-        // of comment ahead of that, and with a byte ahead of it that a browser skips
+        // PNGs of 400 by 400, 400 by 401 and 65537 by 1, and one with a text ahead of its size, which Firefox reads all the
+        // same, WebPs of 1 by 1 and 16383 by 16383, a GIF, and JPEGs of 64 by 64, with 4 KB of comment ahead of that, with a
+        // byte ahead of it that a browser skips, and with thousands of empty comments
         let jpeg = |ahead: &[u8]| {
             let file = [&[0xFF, 0xD8], ahead, &[0xFF, 0xC0, 0, 11, 8, 0, 64, 0, 64, 1, 1, 0x11, 0, 0, 0, 0]].concat();
             let text: String = file.chunks(3).flat_map(|c| { let n = c.iter().fold(0, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - c.len())); (0..=c.len()).map(move |i| BASE64[(n >> (18 - 6 * i) & 63) as usize] as char) }).collect();
@@ -3922,9 +3925,9 @@ pub(crate) mod tests {
         };
         let comment = [&[0xFF, 0xFE, 0x10, 0x02][..], &[0; 4096]].concat();
         let files = [
-            ("png;base64,iVBORw0KGgoAAAANSUhEUgAAB9AAAAfQ".into(), true), ("png;base64,iVBORw0KGgoAAAANSUhEUgAAB9AAAAfR".into(), false), ("png;base64,iVBORw0KGgoAAAANSUhEUgABAAEAAAAB".into(), false),
-            ("webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAv/r//DwfQ//73v/+BiOh/AAA=".into(), false), ("png;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==".into(), false),
-            (jpeg(&[]), true), (jpeg(&comment), true), (jpeg(&[0xFF]), false), (jpeg(&[0]), false),
+            ("png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAGQ".into(), true), ("png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAGR".into(), false), ("png;base64,iVBORw0KGgoAAAANSUhEUgABAAEAAAAB".into(), false), ("png;base64,iVBORw0KGgoAAAAIdEVYdAAAAAgAAAAI".into(), false),
+            ("webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=".into(), true), ("webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAv/r//DwfQ//73v/+BiOh/AAA=".into(), false), ("png;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==".into(), false),
+            (jpeg(&[]), true), (jpeg(&comment), true), (jpeg(&[0xFF]), false), (jpeg(&[0]), false), (jpeg(&[0xFF, 0xFE, 0, 2].repeat(9000)), false),
         ];
         for (file, drawn) in files {
             assert_eq!(picture(&format!("data:image/{file}")).is_some(), drawn, "{file:.60}");
@@ -5467,7 +5470,7 @@ pub(crate) mod tests {
         ];
         for (file, size) in files {
             let whole = format!("data:image/{file}");
-            assert_eq!(pixels(picture(&whole).unwrap()), Some(size), "{file}");
+            assert_eq!(pixels(&whole), Some(size), "{file}");
             // cut short, or with no size in it, it has none
             assert!((0..whole.len() - 6).all(|n| pixels(&whole[..n]).is_none()), "{file}");
         }
