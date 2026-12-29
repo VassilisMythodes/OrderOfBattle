@@ -279,11 +279,6 @@ fn draw(get: &dyn Fn(&str) -> String, (fill, ink): &(String, String), most: usiz
     let pts = points(frame.d);
     let [x0, y0, x1, y1] = pts.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
     let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink, hand: hand(get, false), dry: false };
-    // a frame cut with gaps has no closed outline to fill, so it is filled across them, as a unit's is
-    if !frame.d.contains('Z') {
-        let whole = c.place(&format!("{} Z", frame.d.replace(" M", " L")), 1.0, 0.0, 0.0, 0.0);
-        let _ = write!(c.out, "<path d=\"{whole}\" fill=\"{fill}\"/>");
-    }
     let (d, dash) = (c.place(frame.d, 1.0, 0.0, 0.0, 2.5), if status == "uncertain" { dashes(&pts) } else { String::new() });
     let _ = write!(c.out, "<path d=\"{d}\" fill=\"{fill}\" stroke=\"{ink}\" stroke-width=\"5\"{dash}/>");
     for (x, y) in tips(&pts, 5.0) {

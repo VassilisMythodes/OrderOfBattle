@@ -132,6 +132,7 @@ mod tests {
             for (id, _) in pack.frames {
                 let frame = frames.into_iter().flatten().find(|f| f.id == *id).unwrap_or_else(|| panic!("{}: no frame {id}", pack.mode));
                 holds("folk", id, &[frame.d]);
+                assert!(frame.d.contains('Z'), "{id}: a frame with gaps is not filled on a tree");
             }
             for (id, _) in pack.icons {
                 let icon = icons.into_iter().flatten().find(|i| i.id == *id).unwrap_or_else(|| panic!("{}: no icon {id}", pack.mode));
