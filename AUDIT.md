@@ -1,8 +1,9 @@
 # Audit of 2026-12-28: what to fix, and how
 
-**Status:** Done on 2026-12-28, all but 19, which the user left out. The work is on the branch
-`audit-fixes`: one commit for each number, and six for what the check of the work found (section 2).
-It goes live when its pull request is merged. Still open are the questions D1 to D7 in section 5.
+**Status:** Done, all of it. 30 of the 31 patches went live on 2026-12-28 with pull request 21, and with
+them six commits for what the check of the work found. Patch 19, D1 and D2 followed the same evening on
+the branch `audit-open-items`. The questions in section 5 are answered. Nothing is left to do, so the
+last commit of that branch deletes this file.
 
 **What this repo does:** A web page that draws order-of-battle charts for fantasy armies and for
 Warhammer 40,000, and family trees. It is written in Rust and runs in the browser as WebAssembly
@@ -30,11 +31,11 @@ Written against commit `b25c3ab` on `main`. All line numbers are for that commit
 - **What to read:** Sections 3 and 5 are for the owner of the app. Sections 2, 4, 6 and 7 are for
   the AI session, and "you" there means the session. Nobody has to read Part B: the script in
   section 2 unpacks it.
-- **To do what is left** (19, D1 or D2), see the end of section 2.
 - **To take one back,** use `git revert` on its commit, which has the heading of its patch in Part B
   as its message. The six mends come after the 30 patches. For 2, 4, 6, 14 and 15, take back the mend
-  of that number first, and for 20 take back 26 first. The others need nothing.
-- The questions in section 5 are for the user. No agent decides them.
+  of that number first. For 20 take back D1 and 26 first, and for 29 take back D2 first. The others need
+  nothing.
+- The questions in section 5 were for the user, who answered them on 2026-12-28.
 
 How the patches were tested before the work, all in a copy of the repository:
 
@@ -45,7 +46,7 @@ How the patches were tested before the work, all in a copy of the repository:
 - This file: three agents followed it in fresh copies of the repository, two checked its facts, and
   two read it as the owner would.
 
-## 2. What was done, and how to do the rest
+## 2. What was done
 
 **Done on 2026-12-28,** on the branch `audit-fixes`, from `main` at `d7978bd`:
 
@@ -54,7 +55,7 @@ How the patches were tested before the work, all in a copy of the repository:
 2. The gates in section 4.1, with the numbers given there. They are the same without 19.
 3. The pictures, as in section 4.2: the same 22, 10 and 1 files.
 4. Every row of section 4.3, in Chrome and in Firefox unless the row names one, with the result in
-   the column After. The walk through four tabs, 60 drags on five tabs and all 36 examples gave the
+   the column After. The walk through four tabs, 60 drags on five tabs and all 24 examples gave the
    same page as before, also without 19. For 5, a page whose family trees were broken on purpose
    passed all tests, and the new step stopped it.
 5. Four agents tried to prove the changes wrong, and four others tested what they reported. That
@@ -75,8 +76,22 @@ How the patches were tested before the work, all in a copy of the repository:
 | 15 | Without a strength under them, the label still counted symbols: "2 × 240 PERS" for four units of 120. | "4 units, 480 PERS" |
 | 24 | **Worse than before:** a family tree with several top persons got the advice meant for charts. | "This file is a family tree. Open it on the Family tree tab." |
 
-**To do 19, D1 or D2 later,** take the patches out of this file. Run this in the folder of the
-repository, in Git Bash on Windows, on a new branch:
+**Done the same evening,** on the branch `audit-open-items`, from `main` at `3a1eb98`: 19, D1 and D2, one
+commit each. All three fitted as they stand in Part B.
+
+1. The gates in section 4.1, with the numbers given there.
+2. For 19 its row in section 4.3, on the page from `main` and on the new one: the walk through four tabs,
+   60 drags on five tabs, all 24 examples, attached units, photos, and copying a unit and its look. Then
+   what that row doesn't name: adding a file of four units, the arrow keys from a hidden unit type,
+   drops on the deployment chart, and the messages on the Opposition tab. No difference in Chrome or in
+   Firefox, and no error in the console.
+3. The walk had never pressed Override, as its chart shows no such button. That is tested now, on both
+   pages and in both browsers, with the same result.
+4. An agent compared every place that 19 changes with the code before it, and found no difference. A second
+   one checked the branch and this file. It found a wrong number of examples (36, now 24), the untested
+   copying, and that 20 and 29 can't be taken back as section 1 said. All of it is put right.
+
+To take the patches out of this file, run this in the folder of the repository, in Git Bash on Windows:
 
 ```bash
 mkdir -p target/audit
@@ -85,12 +100,7 @@ tr -d '\r' < AUDIT.md | awk '
   /^~~~diff$/    { on = 1; next }
   /^~~~$/        { on = 0 }
   on             { print > ("target/audit/" n ".patch") }'
-git apply --index target/audit/19.patch && git commit -q -F target/audit/19.msg    # for D1 and D2, see section 5
 ```
-
-If a patch doesn't fit, because the code has moved on: make that change by hand. The finding says what
-the change must do, and the patch shows where. Look for the name of the function, not for the line
-number. Then run the gates (section 4.1), and for 19 also its row in section 4.3.
 
 ## 3. The findings at a glance
 
@@ -116,7 +126,7 @@ number. Then run the gates (section 4.1), and for 19 also its row in section 4.3
 | 16 | Nice | A person in no group can look like a member of a group | `index.html`, `lineage.rs` | 8 | 3 | [x] |
 | 17 | Nice | The search for the place of the key is written twice | `lineage.rs`, `symbol.rs` | 22 | 34 | [x] |
 | 18 | Nice | A piece of the tree code never runs | `lineage.rs`, `packs.rs` | 1 | 5 | [x] |
-| 19 | Nice | `src/main.rs` writes the same small steps again and again | `main.rs` | 43 | 59 | left out |
+| 19 | Nice | `src/main.rs` writes the same small steps again and again | `main.rs` | 43 | 59 | [x] |
 | 20 | Nice | The drawing pad and the Image section are written twice in the page | `index.html`, `main.rs`, `presets.rs`, `style.css` | 16 | 28 | [x] |
 | 21 | Small | Help: PNG size | `index.html` | 2 | 2 | [x] |
 | 22 | Small | Message: file too large | `main.rs` | 1 | 1 | [x] |
@@ -129,9 +139,8 @@ number. Then run the gates (section 4.1), and for 19 also its row in section 4.3
 | 29 | Small | README: three lines | `README.md` | 3 | 3 | [x] |
 | 30 | Small | Comments: `shortcut:` | `main.rs`, `own.rs`, `symbol.rs` | 9 | 9 | [x] |
 | 31 | Small | Six clippy warnings | `lineage.rs`, `main.rs`, `own.rs`, `symbol.rs` | 6 | 6 | [x] |
-| | | Done: 30 | | 314 | 152 | |
-| | | The mends (section 2) | `index.html`, `lineage.rs`, `main.rs`, `symbol.rs` | 50 | 23 | |
 | | | All 31 | | 357 | 211 | |
+| | | The mends (section 2) | `index.html`, `lineage.rs`, `main.rs`, `symbol.rs` | 50 | 23 | |
 
 ### Must fix
 
@@ -565,19 +574,19 @@ console.log(JSON.stringify({ mode, unit: { name: 'Top', subordinates: Array.from
 
 ## 5. Questions for the user
 
-| No. | Question | What I would do |
-| --- | --- | --- |
-| 15 | Should the chart count three identical units as three, or as one symbol? | **Answered on 2026-12-28:** as three. Patch 15 is in. |
-| D1 | Delete `improvement.md`? It is the brief for the look of the page, 1,116 lines. It was finished on 2026-12-19 and hasn't changed since. | Delete it. It stays in the history of the repository. |
-| D2 | Delete the folder `unit-icons/`? The page uses the same 54 drawings from `src/imperial.rs`. Nothing reads the folder. | Delete it, unless you want to give the files to somebody. |
-| D3 | Delete `family_tree.md`? It is the design of the Family tree tab, 708 lines. | Keep it. You asked for it, and it still changes with the tab. |
-| D4 | Split `src/symbol.rs`? It has 6,293 lines and does eight jobs, such as the key, the totals and the links. | Leave it. A split makes things easier to find, but it adds 92 lines, and every open branch has to be redone. If you want it, do it last and alone, as a pure move. |
-| D5 | Add a licence? The repository is public and has no `LICENSE` file, so nobody else may use the code. The 1,500 icons came in a zip without licence terms, and the README says "original artwork". | Decide who may use what. Name the maker of the icons in the README if it wasn't you. |
-| D6 | Delete the 19 old branches on this computer? All of them are merged into `main`. | Delete only those that `git branch --merged main` lists, with `git branch -d`. The list also names `main`: never delete that one. Don't rely on `-d` alone: it also deletes a branch that was pushed but never merged. |
-| D7 | Delete this file when all is done? | Yes, as with `FIX.md` and `PONYTAIL.md`, once the fixes are live and D1 to D6 are answered. It is in git since commit `d7978bd`, so it stays in the history. |
+| No. | Question | What I would do | Answer, 2026-12-28 |
+| --- | --- | --- | --- |
+| 15 | Should the chart count three identical units as three, or as one symbol? | As three. | As three. Patch 15 is in. |
+| D1 | Delete `improvement.md`? It is the brief for the look of the page, 1,116 lines. It was finished on 2026-12-19 and hasn't changed since. | Delete it. It stays in the history of the repository. | Deleted. |
+| D2 | Delete the folder `unit-icons/`? The page uses the same 54 drawings from `src/imperial.rs`. Nothing reads the folder. | Delete it, unless you want to give the files to somebody. | Deleted. All 54 drawings are in `src/imperial.rs`, letter for letter. |
+| D3 | Delete `family_tree.md`? It is the design of the Family tree tab, 708 lines. | Keep it. You asked for it, and it still changes with the tab. | Kept. |
+| D4 | Split `src/symbol.rs`? It has 6,293 lines and does eight jobs, such as the key, the totals and the links. | Leave it. A split makes things easier to find, but it adds 92 lines, and every open branch has to be redone. If you want it, do it last and alone, as a pure move. | Left as it is. |
+| D5 | Add a licence? The repository is public and has no `LICENSE` file, so nobody else may use the code. The 1,500 icons came in a zip without licence terms, and the README says "original artwork". | Decide who may use what. Name the maker of the icons in the README if it wasn't you. | No licence for now. The icons are the owner's, so "original artwork" stays. |
+| D6 | Delete the 19 old branches on this computer? All of them are merged into `main`. | Delete only those that `git branch --merged main` lists, with `git branch -d`. The list also names `main`: never delete that one. Don't rely on `-d` alone: it also deletes a branch that was pushed but never merged. | Deleted. They were 20 by then. |
+| D7 | Delete this file when all is done? | Yes, as with `FIX.md` and `PONYTAIL.md`, once the fixes are live and D1 to D6 are answered. It is in git since commit `d7978bd`, so it stays in the history. | Yes, with the last commit of `audit-open-items`. |
 
-After a yes to D1 or D2, unpack the patches (section 2) and use these commands. They also take out the
-comments and lines that point to those files.
+These commands did D1 and D2, once the patches were unpacked (section 2). They also took out the comments
+and lines that pointed to those files.
 
 ```bash
 git rm -q improvement.md && git apply --index target/audit/D1.patch && sed -i -E 's/ \(T[0-9]+\)//; s/, as 6\.4 has it:/:/' style.css src/symbol.rs && git commit -qa -F target/audit/D1.msg
@@ -592,8 +601,7 @@ Keep `imperial-forces-categories.md`: a test reads it.
 
 1. Never push, merge or open a pull request without the user's word. A push to `main` publishes the
    public site.
-2. Finding 2 describes a weakness that is live until its fix is merged. This file has been on GitHub
-   since 2026-12-28 (commit `d7978bd`), so anybody can read about it: merge soon.
+2. Finding 2 describes a weakness that was live until its fix was merged, on 2026-12-28.
 3. Two agents never write to the same file at the same time.
 4. If a patch proves wrong, say why, and make the smallest change that works. No new dependency,
    setting or layer.
@@ -693,8 +701,7 @@ never cleared; the links that the page makes leave images out.
 
 **Verdict:** Healthy.
 
-**Lean:** 17, 18 and 20 took out 28 lines. 19 would take out 16 more, and D1 and D2 1,334 lines of old
-files. No dependency can go.
+**Lean:** 17, 18 and 20 took out 28 lines, 19 took out 16 more, and D1 and D2 1,334 lines of old files. No dependency can go.
 
 **Not checked:** a real phone, a real screen reader and Safari. Animated images within the limit, and
 images with a large colour profile. The high-contrast themes of Windows: only Chrome's imitation of
@@ -706,9 +713,9 @@ fonts.
 
 # Part B: the patches
 
-All but 19, D1 and D2 are commits now. Each heading is the message of its commit. The patches are in
+All of them are commits now. Each heading is the message of its commit. The patches are in
 order, and each one shows the file as it is after the ones before it. The six mends of section 2 are
-not here: they are in the last six commits of code.
+not here: they are the last six commits of code in pull request 21.
 
 ### Patch 1: Library: a page that comes back with Back reads the saved units and drawings again
 
