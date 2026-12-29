@@ -1294,7 +1294,12 @@ impl Page {
         let get = |k: &str| data.get(k).as_string().or_else(|| look.get(k).as_string()).unwrap_or_default();
         let (svg, name, words) = match self.tree {
             // a person's colour is that of their group, which the tree has to say
-            Some(_) => (read_in(&self.units.borrow(), &self.settings(), |list| lineage::card(list, self.at.get())), lineage::called(&get), lineage::called(&get)),
+            Some(_) => {
+                // of the others only the groups and the colours count, and their images take long to read
+                let at = self.at.get();
+                let units: Vec<_> = self.units.borrow().iter().enumerate().map(|(i, u)| (u.0, if i == at { u.1.clone() } else { without(&u.1, symbol::DEVICES) })).collect();
+                (read_in(&units, &self.settings(), |list| lineage::card(list, at)), lineage::called(&get), lineage::called(&get))
+            }
             None => (symbol::render(&get), called(&get), symbol::describe(&get)),
         };
         let preview = self.doc.get_element_by_id("preview").unwrap();
