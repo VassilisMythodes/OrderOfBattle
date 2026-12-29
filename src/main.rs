@@ -29,7 +29,7 @@ const PAD: [i32; 2] = [72, 48];
 const STEP: i32 = 4;
 
 /// What the browser keeps each picture under, ahead of the 16 hex digits of its hash.
-// ponytail: pictures kept so are never cleared, as the browser cannot tell which links still name one; a "forget pictures" button if storage fills.
+// shortcut: pictures kept so are never cleared, as the browser cannot tell which links still name one; a "forget pictures" button if storage fills.
 const PICTURES: &str = "order-of-battle-picture-";
 
 /// The longest side a picture is shrunk to on its way in, in pixels: for the image over a unit the first of these that makes
@@ -2077,7 +2077,7 @@ impl Page {
 
     /// A link with its pictures put away in the browser, as the address keeps them. A picture the browser
     /// will not keep (no storage, no room, or another one under its digits) stays whole in the link.
-    // ponytail: a picture worn by many units is written into every one of them here; one copy per chart if memory tells.
+    // shortcut: a picture worn by many units is written into every one of them here; one copy per chart if memory tells.
     fn stow(&self, link: &str) -> String {
         let store = self.win.local_storage().ok().flatten();
         symbol::stow(link, &mut |hex, picture| {

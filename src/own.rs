@@ -17,10 +17,10 @@ const MAX_IMPORT: usize = 200_000;
 /// Farthest from the origin a typed point may lie: past it a point is dropped, so that no box sum overflows.
 const FAR: f64 = 1e6;
 /// Straight runs each curve of a pasted path is cut into.
-// ponytail: a fixed count, fine at 0 to 99 once thinned; cut by curvature as `Grid::bend` does if devices get finer.
+// shortcut: a fixed count, fine at 0 to 99 once thinned; cut by curvature, as `Grid::bend` in examples/outline_fonts.rs does, if devices get finer.
 const RUNS: usize = 16;
 /// Most points of one subpath that the thinning works on: past it every second, third... is taken first.
-// ponytail: bounds the thinning's worst case, quadratic in this; a raster that big is noise anyway.
+// shortcut: bounds the thinning's worst case, quadratic in this; a raster that big is noise anyway.
 const MAX_RING: usize = 4096;
 
 /// A point.
@@ -439,7 +439,7 @@ pub fn trace(rgba: &[u8], width: usize, height: usize) -> Result<String, String>
         return Err("This image couldn't be read. Try another file.".into());
     }
     // a pixel is dark when, laid on white, it is darker than middle grey
-    // ponytail: one fixed threshold; a slider or Otsu's method if scans on grey paper come out blotched
+    // shortcut: one fixed threshold; a slider or Otsu's method if scans on grey paper come out blotched
     let dark: Vec<bool> = rgba
         .chunks_exact(4)
         .map(|p| {

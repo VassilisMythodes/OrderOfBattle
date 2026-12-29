@@ -25,7 +25,7 @@ pub const MAX_TEXT: usize = 48;
 pub const MAX_LABEL: usize = 240;
 /// Drawn for a character the lettering has no glyph for.
 const UNKNOWN: &str = "M1,1.5 L3,1.5 L3,4.5 L1,4.5 Z";
-/// ponytail: the accented Latin letters of European languages are written without their accents, and letters of other
+/// shortcut: the accented Latin letters of European languages are written without their accents, and letters of other
 /// scripts as the box above. Add glyphs to the fonts when a label needs them.
 #[rustfmt::skip]
 const PLAIN: &[(&str, char)] = &[
@@ -2562,7 +2562,7 @@ fn hues_differ(a: &str, b: &str) -> bool {
     let hue = |c: &str| {
         let [r, g, b] = [1, 3, 5].map(|k| u8::from_str_radix(c.get(k..k + 2).unwrap_or("00"), 16).unwrap_or(0) as f64 / 255.0);
         let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
-        // ponytail: a fixed floor for grey; weigh chroma against lightness if pale tints are misjudged
+        // shortcut: a fixed floor for grey; weigh chroma against lightness if pale tints are misjudged
         (hi - lo >= 0.1).then(|| {
             let h = if hi == r { (g - b) / (hi - lo) } else if hi == g { 2.0 + (b - r) / (hi - lo) } else { 4.0 + (r - g) / (hi - lo) };
             (h * 60.0).rem_euclid(360.0)
@@ -3371,7 +3371,7 @@ fn unescape(v: &str) -> String {
 }
 
 /// A picture's hash, as 16 hex digits: the name the browser keeps it under.
-// ponytail: FNV-1a, not a cryptographic hash; `stow` never writes over a picture kept under the same digits, so a collision only leaves a picture whole in the address.
+// shortcut: FNV-1a, not a cryptographic hash; `stow` never writes over a picture kept under the same digits, so a collision only leaves a picture whole in the address.
 fn digest(picture: &str) -> String {
     format!("{:016x}", picture.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)))
 }
@@ -3424,7 +3424,7 @@ const STARTS: &[&str] = &[
 /// A link without the fields that are as the forms start, nearly all of them blank: a form leaves a field that a link does
 /// not name as it starts. What says something by its absence stays: a box that starts ticked, as one not named is cleared,
 /// and each unit's folk, as a unit with no field at all is a fresh one.
-// ponytail: the starts are written out, not read off the forms, as links already sent rely on them; a test holds the page to them.
+// shortcut: the starts are written out, not read off the forms, as links already sent rely on them; a test holds the page to them.
 pub fn lean(link: &str) -> String {
     // these three start with something in them, so one that is blank was cleared
     let told = |f: &&str| !STARTS.contains(f) && (!f.ends_with('=') || ["legend=", "labels=", "scale="].contains(f));
