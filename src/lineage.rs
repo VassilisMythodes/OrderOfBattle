@@ -1148,7 +1148,7 @@ mod tests {
                 one("rank", RANKS.iter().copied().chain(["none such"]).collect(), 4),
                 one("status", STATUSES.iter().map(|s| s.0).chain(["none such"]).collect(), 4),
                 one("collapsed", vec!["1", "0"], 5),
-                one("image", vec!["data:image/png;base64,AAAA", "nothing drawn"], 2),
+                one("image", vec!["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB", "nothing drawn"], 2),
                 one("imageonly", vec!["1"], 2),
                 one("fill", vec!["custom"], 4),
                 one("colour", vec!["#c9a227", "#123456", "red"], 2),
@@ -1252,14 +1252,14 @@ mod tests {
         }
         assert!((20..200).contains(&without), "{without} trees without a key");
         // a custom icon is drawn there as on the card, a drawing or an image, and is enough to call for a key
-        list("mode=tree", &[(0, "emblem=M0,0 L9,0 L9,9 Z&emblemname=Captain"), (0, "emblem=data:image/png;base64,AAAA")], |tree| {
+        list("mode=tree", &[(0, "emblem=M0,0 L9,0 L9,9 Z&emblemname=Captain"), (0, "emblem=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB")], |tree| {
             let items = legend(tree, style(tree[0].1));
             assert_eq!(items.iter().map(|i| (i.3.as_str(), i.1[2], i.1[3])).collect::<Vec<_>>()[1..], [("Captain", 48.0, 48.0), ("Custom icon", 72.0, 48.0)]);
-            assert!(items[2].0.starts_with("<image href=\"data:image/png;base64,AAAA\""));
+            assert!(items[2].0.starts_with("<image href=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB\""));
         });
         // unticked, there is none, nor where images are all there is
         list("mode=tree", ALDO, |tree| assert_eq!(chart(tree).0.matches("<g transform").count(), ALDO.len()));
-        let image = "image=data:image/png;base64,AAAA&imageonly=1";
+        let image = "image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB&imageonly=1";
         list("mode=tree&legend=1", &[(0, image), (1, image)], |tree| assert_eq!(chart(tree).0.matches("<g transform").count(), 2));
     }
 
@@ -1331,10 +1331,10 @@ mod tests {
         ("mode=tree-40k&style=krieg", &[(0, "name=Aldo&icon=command&fill=custom&colour=%236b6860"), (1, "group=Falk&fill=custom&colour=%236b6858"), (1, "group=Falk&icon=command"), (1, "fill=custom&colour=%236b6860")], &[
             "Falk: the icon is too faint on the custom colour (contrast 2.8:1, needs 3:1).", "Aldo: the icon is too faint on the custom colour (contrast 2.8:1, needs 3:1)."]),
         // what an image replaces cannot be seen, but the rest of the group can
-        ("mode=tree", &[(0, "group=Brand&fill=custom&colour=%23c9a227&image=data:image/png;base64,AAAA&imageonly=1"), (1, "group=Falk&fill=custom&colour=%23c9a227")], &[]),
-        ("mode=tree&style=ranger", &[(0, "fill=custom&colour=%23f0e080&image=data:image/png;base64,AAAA&imageonly=1")], &[]),
-        ("mode=tree-40k&style=krieg", &[(0, "group=Falk&fill=custom&colour=%236b6858"), (1, "group=Falk&icon=command&image=data:image/png;base64,AAAA&imageonly=1")], &[]),
-        ("mode=tree&style=ranger", &[(0, "group=Falk&fill=custom&colour=%23f0e080&image=data:image/png;base64,AAAA&imageonly=1"), (1, "group=Falk")], &["Falk: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1)."]),
+        ("mode=tree", &[(0, "group=Brand&fill=custom&colour=%23c9a227&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB&imageonly=1"), (1, "group=Falk&fill=custom&colour=%23c9a227")], &[]),
+        ("mode=tree&style=ranger", &[(0, "fill=custom&colour=%23f0e080&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB&imageonly=1")], &[]),
+        ("mode=tree-40k&style=krieg", &[(0, "group=Falk&fill=custom&colour=%236b6858"), (1, "group=Falk&icon=command&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB&imageonly=1")], &[]),
+        ("mode=tree&style=ranger", &[(0, "group=Falk&fill=custom&colour=%23f0e080&image=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB&imageonly=1"), (1, "group=Falk")], &["Falk: the custom colour is too faint on the background (contrast 1.1:1, needs 3:1)."]),
         ("mode=tree&keynames=foster=Foster child, adopted=Ward", &[(0, "name=Aldo")], &["Names in the key: \"foster\" isn't a line or a mark."]),
     ];
 

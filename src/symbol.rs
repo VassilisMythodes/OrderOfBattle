@@ -395,6 +395,9 @@ pub fn worn(get: &dyn Fn(&str) -> String) -> Vec<String> {
 /// The most a picture a unit wears may take, in characters. The page shrinks every picture until it fits.
 pub const MAX_PICTURE: usize = 65_536;
 
+/// The most pixels a picture may have: the page's own have 160,000 at most.
+const MAX_PIXELS: f64 = 4e6;
+
 /// The fields a picture may stand in: a unit's own icon and badge and the chart's crest, each of which can hold a device
 /// as well, and the image over a unit or a person. No other field takes a picture, however a link or a file fills it.
 pub const DEVICES: &[&str] = &["emblem", "badge", "crestown", "image"];
@@ -406,28 +409,37 @@ pub fn picture(v: &str) -> Option<&str> {
     let body = ["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,"].iter().find_map(|p| v.strip_prefix(p))?;
     let data = body.trim_end_matches('=');
     let base64 = !data.is_empty() && body.len() - data.len() <= 2 && data.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/');
-    (base64 && v.len() <= MAX_PICTURE).then_some(v)
+    // a few letters can unpack to a picture of a gigabyte, which would freeze the page
+    (base64 && v.len() <= MAX_PICTURE && pixels(v).is_some_and(|(w, h)| w * h <= MAX_PIXELS)).then_some(v)
 }
 
-/// The width and height of a picture that `picture` passes, in pixels, as the start of its file says.
-// shortcut: reads only the first 3 KB, so a JPEG with more than that before its size, as a camera writes, has none; read on if the page ever keeps a file as it was chosen.
+/// The width and height of a picture in pixels, as its file says, or none if it is no PNG, JPEG or WebP.
 fn pixels(picture: &str) -> Option<(f64, f64)> {
-    let file = bytes(&picture.split_once(',')?.1.chars().take(4096).map(|c| match c { '+' => '-', '/' => '_', c => c }).collect::<String>());
-    let two = |i: usize| Some([*file.get(i)?, *file.get(i + 1)?]);
+    let text = picture.split_once(',')?.1.as_bytes();
+    let six = |i: usize| BASE64.iter().position(|b| Some(b) == text.get(i).map(|c| match c { b'+' => &b'-', b'/' => &b'_', c => c }));
+    // four letters are three bytes. Only the bytes asked for are read, as a picture has some fifty thousand letters
+    let get = |i: usize| Some((six(i / 3 * 4 + i % 3)? << (2 + i % 3 * 2) | six(i / 3 * 4 + i % 3 + 1)? >> (4 - i % 3 * 2)) as u8);
+    let two = |i: usize| Some([get(i)?, get(i + 1)?]);
     let (big, little) = (|i| two(i).map(u16::from_be_bytes), |i| two(i).map(u16::from_le_bytes));
-    let (w, h) = match (file.first()?, file.get(15)?) {
-        // a PNG, a JPEG, in which the size stands in the first part that is a frame, and the three kinds of WebP
-        (0x89, _) => (big(18)?, big(22)?),
+    let (w, h) = match (get(0)?, get(15)?) {
+        // a PNG, a JPEG, in which the size stands in the first part that is a frame, and the three kinds of WebP.
+        // The first and the last kind have room for a size of more than two bytes, which is none here
+        (0x89, _) if (big(16)?, big(20)?) == (0, 0) => (big(18)?, big(22)?),
         (0xFF, _) => {
             let mut at = 2;
-            while !matches!(file.get(at + 1)?, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
-                at += 2 + usize::from(big(at + 2)?);
+            loop {
+                match (get(at)?, get(at + 1)?) {
+                    (0xFF, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) => break (big(at + 7)?, big(at + 5)?),
+                    (0xFF, 0xC4 | 0xC8 | 0xCC | 0xDA..=0xFE) => at += 2 + usize::from(big(at + 2)?),
+                    // a browser reads on past anything else, to a size that is not seen here
+                    _ => return None,
+                }
             }
-            (big(at + 7)?, big(at + 5)?)
         }
-        (_, b'X') => (little(24)?.saturating_add(1), little(27)?.saturating_add(1)),
-        (_, b'L') => ((little(21)? & 0x3FFF) + 1, (little(22)? >> 6 | little(23)? >> 8 << 10 & 0x3FFF) + 1),
-        _ => (little(26)? & 0x3FFF, little(28)? & 0x3FFF),
+        (b'R', b'X') if (get(26)?, get(29)?) == (0, 0) => (little(24)?.saturating_add(1), little(27)?.saturating_add(1)),
+        (b'R', b'L') => ((little(21)? & 0x3FFF) + 1, (little(22)? >> 6 | little(23)? >> 8 << 10 & 0x3FFF) + 1),
+        (b'R', b' ') => (little(26)? & 0x3FFF, little(28)? & 0x3FFF),
+        _ => return None,
     };
     (w > 0 && h > 0).then(|| (w.into(), h.into()))
 }
@@ -3887,6 +3899,28 @@ pub(crate) mod tests {
         }
     }
 
+    /// A few letters can hold a picture that fills the memory: by its size, under another kind's name, or with its size put
+    /// where only a browser finds it.
+    #[test]
+    fn large_pictures_are_refused() {
+        // PNGs of 2000 by 2000, 2000 by 2001 and 65537 by 1, a WebP of 16383 by 16383, a GIF, and JPEGs of 64 by 64, with 4 KB
+        // of comment ahead of that, and with a byte ahead of it that a browser skips
+        let jpeg = |ahead: &[u8]| {
+            let file = [&[0xFF, 0xD8], ahead, &[0xFF, 0xC0, 0, 11, 8, 0, 64, 0, 64, 1, 1, 0x11, 0, 0, 0, 0]].concat();
+            let text: String = file.chunks(3).flat_map(|c| { let n = c.iter().fold(0, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - c.len())); (0..=c.len()).map(move |i| BASE64[(n >> (18 - 6 * i) & 63) as usize] as char) }).collect();
+            format!("jpeg;base64,{}", text.replace('-', "+").replace('_', "/"))
+        };
+        let comment = [&[0xFF, 0xFE, 0x10, 0x02][..], &[0; 4096]].concat();
+        let files = [
+            ("png;base64,iVBORw0KGgoAAAANSUhEUgAAB9AAAAfQ".into(), true), ("png;base64,iVBORw0KGgoAAAANSUhEUgAAB9AAAAfR".into(), false), ("png;base64,iVBORw0KGgoAAAANSUhEUgABAAEAAAAB".into(), false),
+            ("webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAv/r//DwfQ//73v/+BiOh/AAA=".into(), false), ("png;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==".into(), false),
+            (jpeg(&[]), true), (jpeg(&comment), true), (jpeg(&[0xFF]), false), (jpeg(&[0]), false),
+        ];
+        for (file, drawn) in files {
+            assert_eq!(picture(&format!("data:image/{file}")).is_some(), drawn, "{file:.60}");
+        }
+    }
+
     #[test]
     fn hostile_input_stays_inert() {
         let svg = mark(&[
@@ -3988,7 +4022,7 @@ pub(crate) mod tests {
         assert_eq!(worn_by(&[&wells[..], &[("fill", "custom"), ("livery", "bend"), ("charge", "custom")]].concat()), ["#c9a227", "#123456", "#ffffff"]);
         assert!(worn_by(&[&[("livery", "\"><script>"), ("fill", "custom"), ("colour", bad)], &wells[..]].concat()).is_empty());
         // a picture is an image's data URL in base64, and nothing else passes for one
-        assert!(picture("data:image/png;base64,iVBORw0KGgo=").is_some() && picture("data:image/webp;base64,UklGRg").is_some());
+        assert!(picture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB").is_some());
         let long = format!("data:image/png;base64,{}", "A".repeat(MAX_PICTURE));
         for bad in ["data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,\"/><script>", "https://example.com/a.png", "data:image/png;base64,", "data:image/png;base64,QUJD===", "data:image/png,iVBOR", &long] {
             assert!(picture(bad).is_none(), "{bad:.60}");
@@ -5251,7 +5285,7 @@ pub(crate) mod tests {
         // a reference not found, not of 16 hex digits, or found to be no picture or another one, stays
         let refs = format!("emblem=picture%3A{hex}&badge=picture:{hex}&crestown=picture%3A{}&emblem=picture%3AZZ&badge=picture%3A{}", hex.to_uppercase(), "0".repeat(17));
         assert_eq!(unstow(&refs, &|_| None), refs);
-        for spoilt in ["<script>alert(1)</script>", "data:image/png;base64,AAAA\"><x", "data:image/png;base64,AAAA"] {
+        for spoilt in ["<script>alert(1)</script>", "data:image/png;base64,AAAA\"><x", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB"] {
             assert_eq!(unstow(&refs, &|_| Some(spoilt.into())), refs, "{spoilt}");
         }
         // the unescaped spelling of a reference is found as well
@@ -5434,9 +5468,9 @@ pub(crate) mod tests {
                 assert!(vb[0] <= x - 4.0 + 0.01 && (vb[1] - y + 4.0).abs() < 0.02 && vb[0] + vb[2] >= x + w + 4.0 - 0.01, "{unit:?}: {vb:?}");
             }
         }
-        // a tall one is held to its height; one of no known size takes a square
+        // a tall one is held to its height, and a square one to its width
         assert_eq!(placed(&mark(&[("image", &format!("data:image/{}", files[0].0))]))[2..], [116.96, 200.0]);
-        assert_eq!(placed(&mark(&[("image", "data:image/png;base64,AAAA")]))[2..], [150.0, 150.0]);
+        assert_eq!(placed(&mark(&[("image", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB")]))[2..], [150.0, 150.0]);
 
         // stacked, three alike are one symbol, but not with one that has an image
         let chart = |third: &str| {
