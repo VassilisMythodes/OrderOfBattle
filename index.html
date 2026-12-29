@@ -22,7 +22,7 @@
 <link data-trunk rel="rust" data-wasm-opt="0">
 <link data-trunk rel="inline" href="style.css">
 </head>
-<body onhashchange="location.reload()">
+<body onhashchange="location.reload()" onpageshow="if (event.persisted) dispatchEvent(new Event('storage'))">
 <!-- icon sprite: the buttons reference these icons with <use href="#i-…"> -->
 <link data-trunk rel="inline" type="html" href="icons.svg">
 <!-- the app bar and the toolbar are sticky together above 760 px -->

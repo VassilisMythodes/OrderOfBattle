@@ -251,7 +251,8 @@ fn main() {
     });
     // the kept units are drawn as they would join the chart, in its look: once a setting is whole, not at every key of it
     on("look", "change", |page| page.shelve(false));
-    // another tab of this page has kept or forgotten a unit or a mark: this one takes it up, or would write over it
+    // another tab of this page has kept or forgotten a unit or a mark: this one takes it up, or would write over it. So may
+    // a page in this tab, while the browser kept this one for Back: `onpageshow` in index.html then sends the same event
     let win = PAGE.with(|page| page.win.clone());
     hear(&win, "storage", |page, event| {
         // none is named when all was cleared
