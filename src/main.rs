@@ -1066,6 +1066,10 @@ impl Page {
         if tree.is_some() {
             // the forms of a tree and a person take the places of those of a chart and a unit, before anything looks for one
             let forms = by_id("tree-forms").unchecked_into::<HtmlTemplateElement>().content();
+            // the drawing pad and the Image section are the same in both
+            for part in ["pad", "image"] {
+                forms.query_selector(&format!("[data-shared={part}]")).unwrap().unwrap().replace_with_with_node_1(&by_id(&format!("shared-{part}"))).unwrap();
+            }
             for id in ["look", "mark"] {
                 let form = forms.query_selector(&format!("#{id}")).unwrap().unwrap();
                 by_id(id).replace_with_with_node_1(&form).unwrap();

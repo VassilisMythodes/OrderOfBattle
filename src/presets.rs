@@ -164,6 +164,9 @@ mod tests {
             let at = html.find(&format!("<form id=\"{id}\"")).unwrap();
             at..at + html[at..].find(end).unwrap() + end.len()
         };
+        let shared = |from: &str, to: &str| unit.split(from).nth(1).unwrap().split(to).next().unwrap();
+        let forms = &forms.replace("<div data-shared=\"pad\"></div>", shared("<div id=\"shared-pad\">", "</details>"));
+        let forms = &forms.replace("<div data-shared=\"image\"></div>", shared("id=\"shared-image\">", "</section>"));
         let tree = ["look", "mark"].iter().fold(unit.clone(), |mut page, id| {
             page.replace_range(place(&page, id), &forms[place(forms, id)]);
             page

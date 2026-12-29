@@ -434,7 +434,7 @@ addEventListener('error', e => {
       </div>
     </section>
 
-    <section class="part">
+    <section class="part" id="shared-image">
       <h2>Image</h2>
       <div class="wide pad-actions">
         <button type="button" id="image-choose" aria-describedby="hint-image"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Choose image…</button>
@@ -442,7 +442,7 @@ addEventListener('error', e => {
         <!-- set by the script. Not type="hidden", as resetting the form would not clear it -->
         <input type="text" name="image" id="image" maxlength="240" hidden>
       </div>
-      <small class="hint wide" id="hint-image" aria-hidden="true">A PNG, JPEG or WebP image, for example a portrait or a photo of a miniature, drawn above the symbol or in its place. Links don't include images, so share the chart file instead.</small>
+      <small class="hint wide" id="hint-image" aria-hidden="true" data-t="A PNG, JPEG or WebP image, for example a portrait, drawn above the symbol or in its place. Links don't include images, so share the tree file instead.">A PNG, JPEG or WebP image, for example a portrait or a photo of a miniature, drawn above the symbol or in its place. Links don't include images, so share the chart file instead.</small>
       <div class="wide checks"><label><input type="checkbox" name="imageonly" value="1"> Replace the symbol and labels with the image</label></div>
     </section>
 
@@ -541,6 +541,8 @@ addEventListener('error', e => {
         <div class="grid">
           <label>Use the drawing as <select id="own-pad-to" form="own-pad"><option value="emblem">Unit icon</option><option value="badge">Unit badge</option><option value="crestown">Chart crest</option></select></label>
         </div>
+        <!-- the Family tree tab takes this part, and the Image section, into the form of a person -->
+        <div id="shared-pad">
         <div id="own-pad-grid" tabindex="0" aria-label="Drawing pad. Click to add a point. Press Enter to end a line."></div>
         <p class="note">Click to add points. Click the first point to close and fill a shape. Click the last point, or press Enter, to end a line. Changes are applied immediately.</p>
         <div class="pad-actions">
@@ -548,12 +550,13 @@ addEventListener('error', e => {
           <button type="button" id="own-pad-clear" form="own-pad">Clear</button>
           <button type="button" id="own-pad-picture" form="own-pad" title="A PNG, JPEG or WebP image, scaled down to 160 pixels"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Use an image…</button>
           <button type="button" id="own-pad-trace" form="own-pad" title="Convert the dark shapes of an image on a light background into a drawing"><svg class="icon" aria-hidden="true"><use href="#i-trace"/></svg>Trace an image…</button>
-          <button type="button" id="own-pad-keep" form="own-pad" class="primary" title="Save the current drawing in this browser, to reuse on any unit">Save to library</button>
+          <button type="button" id="own-pad-keep" form="own-pad" class="primary" title="Save the current drawing in this browser, to reuse on any unit" data-t="Save the current drawing in this browser, to reuse on any tree or chart">Save to library</button>
           <div id="own-pad-marks" class="kept" role="group" aria-label="Saved drawings"></div>
         </div>
         <input type="file" id="own-pad-file" form="own-pad" accept="image/png,image/jpeg,image/webp" hidden>
         <label class="pad-paste">SVG path data <textarea id="own-pad-paste" form="own-pad" rows="3" placeholder="e.g. M10 10 h50 v30 C 40 50, 20 50, 10 40 z"></textarea></label>
         <div class="pad-actions"><button type="button" id="own-pad-import" form="own-pad">Use this path</button></div>
+        </div>
       </details>
     </section>
 
@@ -607,17 +610,7 @@ addEventListener('error', e => {
       <datalist id="groups"></datalist>
     </section>
 
-    <section class="part">
-      <h2>Image</h2>
-      <div class="wide pad-actions">
-        <button type="button" id="image-choose" aria-describedby="hint-image"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Choose image…</button>
-        <button type="button" id="image-remove">Remove image</button>
-        <!-- set by the script. Not type="hidden", as resetting the form would not clear it -->
-        <input type="text" name="image" id="image" maxlength="240" hidden>
-      </div>
-      <small class="hint wide" id="hint-image" aria-hidden="true">A PNG, JPEG or WebP image, for example a portrait, drawn above the symbol or in its place. Links don't include images, so share the tree file instead.</small>
-      <div class="wide checks"><label><input type="checkbox" name="imageonly" value="1"> Replace the symbol and labels with the image</label></div>
-    </section>
+    <div data-shared="image"></div>
 
     <section class="part">
       <h2>Place in the tree</h2>
@@ -656,19 +649,7 @@ addEventListener('error', e => {
           <label>Icon name (shown in the key) <input type="text" name="emblemname" maxlength="24" placeholder="e.g. Family crest"></label>
           <label>Use the drawing as <select id="own-pad-to" form="own-pad"><option value="emblem">Person's icon</option><option value="crestown">Tree crest</option></select></label>
         </div>
-        <div id="own-pad-grid" tabindex="0" aria-label="Drawing pad. Click to add a point. Press Enter to end a line."></div>
-        <p class="note">Click to add points. Click the first point to close and fill a shape. Click the last point, or press Enter, to end a line. Changes are applied immediately.</p>
-        <div class="pad-actions">
-          <button type="button" id="own-pad-undo" form="own-pad">Undo point</button>
-          <button type="button" id="own-pad-clear" form="own-pad">Clear</button>
-          <button type="button" id="own-pad-picture" form="own-pad" title="A PNG, JPEG or WebP image, scaled down to 160 pixels"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Use an image…</button>
-          <button type="button" id="own-pad-trace" form="own-pad" title="Convert the dark shapes of an image on a light background into a drawing"><svg class="icon" aria-hidden="true"><use href="#i-trace"/></svg>Trace an image…</button>
-          <button type="button" id="own-pad-keep" form="own-pad" class="primary" title="Save the current drawing in this browser, to reuse on any tree or chart">Save to library</button>
-          <div id="own-pad-marks" class="kept" role="group" aria-label="Saved drawings"></div>
-        </div>
-        <input type="file" id="own-pad-file" form="own-pad" accept="image/png,image/jpeg,image/webp" hidden>
-        <label class="pad-paste">SVG path data <textarea id="own-pad-paste" form="own-pad" rows="3" placeholder="e.g. M10 10 h50 v30 C 40 50, 20 50, 10 40 z"></textarea></label>
-        <div class="pad-actions"><button type="button" id="own-pad-import" form="own-pad">Use this path</button></div>
+        <div data-shared="pad"></div>
       </details>
     </section>
 

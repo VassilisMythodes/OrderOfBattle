@@ -234,7 +234,7 @@ aside .note { margin-top: var(--s-3); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col), 1fr)); gap: var(--s-3) var(--s-4); }
 /* Customise: four disclosure rows, each opening onto its fields */
 #mark details[open] { padding-bottom: var(--s-4); }
-:is(#own-colours, #own-words, #own-heraldry, #own-pad) > :not(summary) { margin-top: var(--s-4); }
+:is(#own-colours, #own-words, #own-heraldry, #own-pad) > :not(summary, #shared-pad), #shared-pad > * { margin-top: var(--s-4); }
 /* the drawing pad: the icon's box on the mark's paper, a point at every step of its grid; its ground is light in both themes (T11) */
 #own-pad-grid { max-width: var(--pad-w); }
 #own-pad-grid svg { display: block; width: 100%; height: auto; background: var(--paper); outline: var(--line) solid var(--sheet-edge); cursor: crosshair; }
