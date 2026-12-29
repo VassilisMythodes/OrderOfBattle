@@ -1538,7 +1538,8 @@ pub fn describe_chart(units: &[Unit]) -> String {
         view if view == VIEWS[1].0 => "order of battle and deployment",
         _ => "order of battle",
     };
-    let n: usize = (0..units.len()).filter(|&i| !embedded(units, i)).map(|i| units[i].1("units").parse().unwrap_or(1)).sum();
+    let many = many(units);
+    let n = (0..units.len()).filter(|&i| !embedded(units, i)).map(|i| units[i].1("many").parse().unwrap_or(many[i])).fold(0, u64::saturating_add);
     format!("{name}: {view}, {n} {}", if n == 1 { "unit" } else { "units" })
 }
 
@@ -1865,6 +1866,10 @@ fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<us
         return with(units, &places.iter().map(|&p| vec![p]).collect::<Vec<_>>());
     }
     let open = |i: usize| under(units, i).filter(move |&j| !shut[i] || embedded(units, j));
+    // the units left out under one, and how many units those and it are in all
+    let hidden = |i: usize| (i + 1..branch(units, i)).filter(move |&j| shut[i] && (units[j].0 > units[i].0 + 1 || !embedded(units, j)));
+    let told = |i: usize, k: &str| units[i].1(k).parse::<u64>().unwrap_or(1);
+    let number = |i: usize| hidden(i).filter(|&j| !embedded(units, j)).fold(told(i, "many"), |n, j| n.saturating_add(told(j, "many")));
     let tallies = tallies(units);
     let shown: Vec<(String, &str)> = (0..units.len()).map(|i| shown(units, &tallies, i)).collect();
     // identical units have one number: drawn alike but for what may differ, with identical units under them
@@ -1898,7 +1903,7 @@ fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<us
             }
         }
         todo.extend(next.into_iter().rev());
-        let left: Vec<usize> = group.iter().filter(|&&i| shut[i]).flat_map(|&i| (i + 1..branch(units, i)).filter(move |j| open(i).all(|k| k != *j))).collect();
+        let left: Vec<usize> = group.iter().flat_map(|&i| hidden(i)).collect();
         drawn.push((group, left));
     }
     let stand = |(group, left): &(Vec<usize>, Vec<usize>)| {
@@ -1907,27 +1912,32 @@ fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<us
             return vec![];
         }
         let sum = |of: &dyn Fn(usize) -> Tally| group.iter().fold(Tally::default(), |t, &i| t.and(&of(i)));
+        let add = |of: &dyn Fn(usize) -> u64| group.iter().fold(0u64, |n, &i| n.saturating_add(of(i)));
+        // as the strength, for one of the identical units above it
+        let share = |of: &dyn Fn(usize) -> u64| add(&|i| of(i).div_ceil(told(i, "above")));
+        let identical = share(&|i| told(i, "many"));
         let (all, hq) = (sum(&|i| tallies[i].clone()), sum(&|i| holds(units, i)));
         let [total, totalkit] = all.told();
         let each: Vec<String> = group.iter().map(|&i| strength(shown[i].0.trim())).collect();
         let count = match all.pers() {
             _ if n == 1 => shown[i].0.clone(),
-            _ if !each[0].is_empty() && each.iter().all(|t| *t == each[0]) => format!("{n} \u{d7} {}", each[0]),
-            t if t.is_empty() => format!("{n} units"),
-            t => format!("{n} units, {t} {PERS}"),
+            t if !each[0].is_empty() && (identical == n as u64 || t.is_empty()) && each.iter().all(|t| *t == each[0]) => format!("{n} \u{d7} {}", each[0]),
+            t if t.is_empty() => format!("{identical} units"),
+            t => format!("{identical} units, {t} {PERS}"),
         };
         let mut told = vec![
             ("name", together(&group.iter().map(|&i| units[i].1("name")).collect::<Vec<_>>())),
             ("count", count),
             ("adjust", shown[i].1.into()),
-            ("stack", (n as u64 * copies(units[i].1)).min(4).to_string()),
+            ("stack", identical.min(4).to_string()),
             ("total", total),
             ("totalkit", totalkit),
             ("hqcount", if hq.pers == 0 { String::new() } else { hq.pers() }),
             ("hqkit", hq.told()[1].clone()),
             ("leads", if leads(units, i) { "1" } else { "" }.into()),
             ("alike", n.to_string()),
-            ("units", (n + left.iter().filter(|&&j| !embedded(units, j)).count()).to_string()),
+            ("units", share(&number).to_string()),
+            ("many", add(&number).to_string()),
         ];
         let says = |i: usize, k: &str| units[i].1(k).trim().to_lowercase();
         told.extend(VARIES.iter().filter(|k| group.iter().any(|&j| says(j, k) != says(i, k))).map(|k| (*k, String::new())));
@@ -2089,7 +2099,7 @@ fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
         held[n] = all;
         // the HQ element of a unit that has none under it but those attached to it is what it holds itself
         let hq = |held: &str, own: &str| if !get(own).trim().is_empty() && leads(&list, n) && !leads(units, i) { get(own) } else { get(held) };
-        told[n] = vec![("count", count), ("wargear", wargear), ("hqcount", hq("hqcount", "count")), ("hqkit", hq("hqkit", "wargear")), ("total", sum), ("totalkit", sumkit)];
+        told[n] = vec![("count", count), ("wargear", wargear), ("hqcount", hq("hqcount", "count")), ("hqkit", hq("hqkit", "wargear")), ("total", sum), ("totalkit", sumkit), ("many", many[i].to_string()), ("above", each.to_string())];
         if drawn > 1 {
             told[n].push(("stack", drawn.min(4).to_string()));
         }
@@ -4078,7 +4088,7 @@ pub(crate) mod tests {
         assert!(svg.starts_with("<svg ") && svg.ends_with("</g></svg>"), "{head}");
         assert_eq!((vb[2], vb[3], boxes.len()), (round(size[0]), round(size[1]), n));
         assert!(head.contains(&format!(" width=\"{}\" height=\"{}\" ", (size[0] / 2.0).round(), (size[1] / 2.0).round())), "{head}");
-        assert!(head.ends_with("<title>Dwarf, Lord / General, XX Army / Throng, Throng of the Eastern Gate: order of battle, 15 units</title>"), "{head}");
+        assert!(head.ends_with("<title>Dwarf, Lord / General, XX Army / Throng, Throng of the Eastern Gate: order of battle, 26 units</title>"), "{head}");
         let spots = stand_clear(&units, &svg, &boxes);
         assert_eq!(spots.len(), n);
         for (i, unit) in units.iter().enumerate() {
@@ -5757,7 +5767,7 @@ pub(crate) mod tests {
                     let (t, mut all) = (tallies(list), places.concat());
                     all.sort_unstable();
                     assert!(all.into_iter().eq(0..tree.len()), "each unit is stood for once: {places:?}");
-                    let n = (0..units.len()).filter(|&i| !embedded(units, i)).count();
+                    let n: u64 = many(units).iter().enumerate().filter(|u| !embedded(units, u.0)).map(|u| u.1).sum();
                     assert!(describe_chart(list).ends_with(&format!(" {n} {}", if n == 1 { "unit" } else { "units" })), "{n}: {}", describe_chart(list));
                     let rows: Vec<String> = (0..list.len()).map(|i| format!("{} {}: {} [{}] {}", list[i].0, list[i].1("name"), shown(list, &t, i).0, list[i].1("stack"), places[i].len())).collect();
                     (rows, format!("{}, {}", t[0].pers(), listed(&t[0].kit, MAX_KINDS)))
@@ -5873,6 +5883,22 @@ pub(crate) mod tests {
                 }
             }
         }
+    }
+
+    /// The title of a chart counts identical units as the comparison does, drawn, stacked or hidden.
+    #[test]
+    fn the_title_counts_identical_units() {
+        for look in ["", "&collapsed=1", "&stacksubs=1"] {
+            let tree = [(0, format!("name=A{look}")), (1, "name=B&stack=3".into()), (1, "name=C".into())];
+            assert_eq!(list("", &tree, |units| arrange(units, |list, _| describe_chart(list))), "A: order of battle, 5 units", "{look}");
+        }
+        // so does a symbol that stands for several, but under a stacked unit it has, as its strength, those of one. A link can't set the numbers that this is worked out from
+        let says = |look: &str, tree: &[(usize, &str)]| list(look, tree, |units| arrange(units, |list, _| [list[1].1("count"), list[1].1("units"), describe_chart(list)]));
+        assert_eq!(says("", &[(0, "name=A&stacksubs=1"), (1, "stack=2&count=20"), (1, "stack=2&count=20")]), ["4 units, 80 PERS", "4", "A: order of battle, 5 units"]);
+        assert_eq!(says("", &[(0, "name=A&stack=2"), (1, "collapsed=1&many=0&above=0"), (2, "stack=3&count=5&many=7")]), ["15", "4", "A: order of battle, 10 units"]);
+        // six of each, though no more than four frames are drawn
+        let lent = [(0, "name=A&stacksubs=1"), (0, "name=B&stack=3"), (1, "stack=2&count=10&attachedto=A"), (1, "stack=2&count=20&attachedto=A")];
+        assert_eq!(says("view=deployment", &lent), ["12 units, 180 PERS", "12", "A and 1 more: deployment, 16 units"]);
     }
 
     /// The designations of identical units read as one: what they share once, and what follows on as a range.
