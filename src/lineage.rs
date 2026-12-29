@@ -1174,19 +1174,28 @@ mod tests {
     #[test]
     fn the_picture_says_what_the_fields_say() {
         for pack in PACKS {
-            let mut all: Vec<String> = pack.frames.iter().map(|f| format!("folk={}", f.0)).chain(pack.icons.iter().map(|i| format!("icon={}", i.0))).collect();
-            all.extend(RANKS.iter().map(|r| format!("rank={r}")).chain(STATUSES.iter().map(|s| format!("status={}", s.0))));
-            // a consort has the dashed line of an adopted child
-            all.extend(TIES[..6].iter().map(|t| format!("tie={}", t.0)).chain(["emblem=M0,0 L9,0 L9,9 Z".into()]));
+            // in the order of the key; a consort has the dashed line of an adopted child
+            let mut all: Vec<String> = TIES[..6].iter().map(|t| format!("tie={}", t.0)).chain(RANKS.iter().map(|r| format!("rank={r}"))).collect();
+            all.extend(STATUSES.iter().map(|s| format!("status={}", s.0)).chain(pack.frames.iter().map(|f| format!("folk={}", f.0))));
+            all.extend(pack.icons.iter().map(|i| format!("icon={}", i.0)).chain(["emblem=M0,0 L9,0 L9,9 Z".into()]));
             let tree: Vec<(usize, &str)> = all.iter().enumerate().map(|(i, p)| (usize::from(i > 0), p.as_str())).collect();
             list(&format!("mode={}", pack.mode), &tree, |tree| {
                 let items = legend(tree, style(tree[0].1));
                 assert_eq!(items.len(), pack.frames.len() + pack.icons.len() + 3 + 3 + 6 + 1);
                 assert_eq!(items.iter().map(|i| &i.0).collect::<HashSet<_>>().len(), items.len(), "{}: two pictures of the key are alike", pack.mode);
+                // the line of a tie, else what the card of that person shows, whatever its place and size
+                let bare = |svg: &str| svg.replace(|c: char| c.is_ascii_digit() || " ,.-".contains(c), "");
+                for (n, (item, person)) in items.iter().zip(tree).enumerate() {
+                    let look = style(person.1);
+                    let right = if n < 6 { item.0 == wire("M0,0 L72,0", look.line, TIES[n].1, look.paper) } else { bare(&render(person.1)).contains(&bare(&item.0)) };
+                    assert!(right, "{}: the key has another picture for {}", pack.mode, all[n]);
+                }
             });
         }
         let one = |fields: &str| list("mode=tree", &[(0, fields)], |tree| card(tree, 0));
         assert!(one("emblem=M0,0 L9,0 L9,9 Z").matches("<path").count() > one("").matches("<path").count());
+        let strokes = |status: &str| one(status).matches("<path").count() - one("").matches("<path").count();
+        assert_eq!([strokes("status=deceased"), strokes("status=exiled")], [1, 2], "one slash for the dead, two for the disowned");
         assert!(viewbox(&one("rank=head"))[1] < viewbox(&one(""))[1] - 30.0, "a mark stands on the frame");
         for flow in ["", "vertical"] {
             let wires = list(&format!("mode=tree&flow={flow}"), &[(0, ""), (1, "tie=adopted"), (1, "tie=natural"), (1, "tie=sworn")], |tree| chart(tree).0);
