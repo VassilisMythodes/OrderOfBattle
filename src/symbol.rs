@@ -2752,7 +2752,7 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
         put(("", ""), cut(carry(&|k: &str| bare(p, k), &[&|k: &str| bare(i, k)]).0, 0.45), RELATIONS[EMBEDDED - 1].1);
     }
     // a strength is drawn where labels are, and never beside an individual
-    if staffed || (0..units.len()).any(|i| units[i].1("labels") == "1" && !embedded(units, i) && strength(&units[i].1("count")).ends_with(PERS)) {
+    if staffed || (0..units.len()).any(|i| units[i].1("labels") == "1" && !embedded(units, i) && strength(&units[i].1("count")).split(|c: char| !c.is_alphanumeric()).any(|w| w.eq_ignore_ascii_case(PERS))) {
         put(("", ""), (String::new(), [0.0; 4], 1.0), MARKS[5]);
     }
     // Label positions: the bare frame of the first symbol, with the name of each field the chart shows written where that field
@@ -6387,6 +6387,7 @@ pub(crate) mod tests {
         let said = |tree: &[(usize, &str)]| keyed("", tree).0.into_iter().any(|i| i.3 == MARKS[5]);
         assert!(said(&[(0, "labels=1&count=4 tanks&hqcount=12"), (1, "icon=foot")]), "in the table, as the HQ element");
         assert!(said(&[(0, "labels=1&count=100")]) && !said(&[(0, "labels=1&count=4 tanks&hqcount=12")]));
+        assert!(said(&[(0, "labels=1&count=100 PERS, 4 tanks")]) && !said(&[(0, "labels=1&count=40 TROOPERS")]), "as a word");
         assert!(!said(&[(0, "count=100")]), "without labels no strength is drawn");
         assert!(!said(&[(0, "labels=1"), (1, "labels=1&relation=embedded&count=1")]), "nor beside an individual");
     }
