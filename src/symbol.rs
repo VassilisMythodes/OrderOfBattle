@@ -25,7 +25,7 @@ pub const MAX_TEXT: usize = 48;
 pub const MAX_LABEL: usize = 240;
 /// Drawn for a character the lettering has no glyph for.
 const UNKNOWN: &str = "M1,1.5 L3,1.5 L3,4.5 L1,4.5 Z";
-/// ponytail: the accented Latin letters of European languages are written without their accents, and letters of other
+/// shortcut: the accented Latin letters of European languages are written without their accents, and letters of other
 /// scripts as the box above. Add glyphs to the fonts when a label needs them.
 #[rustfmt::skip]
 const PLAIN: &[(&str, char)] = &[
@@ -395,6 +395,9 @@ pub fn worn(get: &dyn Fn(&str) -> String) -> Vec<String> {
 /// The most a picture a unit wears may take, in characters. The page shrinks every picture until it fits.
 pub const MAX_PICTURE: usize = 65_536;
 
+/// The most pixels a picture may have, which is the most that the page's own have.
+const MAX_PIXELS: f64 = 160e3;
+
 /// The fields a picture may stand in: a unit's own icon and badge and the chart's crest, each of which can hold a device
 /// as well, and the image over a unit or a person. No other field takes a picture, however a link or a file fills it.
 pub const DEVICES: &[&str] = &["emblem", "badge", "crestown", "image"];
@@ -406,28 +409,39 @@ pub fn picture(v: &str) -> Option<&str> {
     let body = ["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,"].iter().find_map(|p| v.strip_prefix(p))?;
     let data = body.trim_end_matches('=');
     let base64 = !data.is_empty() && body.len() - data.len() <= 2 && data.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/');
-    (base64 && v.len() <= MAX_PICTURE).then_some(v)
+    // a few letters can unpack to a picture of a gigabyte, which would freeze the page
+    (base64 && v.len() <= MAX_PICTURE && pixels(v).is_some_and(|(w, h)| w * h <= MAX_PIXELS)).then_some(v)
 }
 
-/// The width and height of a picture that `picture` passes, in pixels, as the start of its file says.
-// shortcut: reads only the first 3 KB, so a JPEG with more than that before its size, as a camera writes, has none; read on if the page ever keeps a file as it was chosen.
+/// The width and height of a picture in pixels, as its file says, or none if it is no PNG, JPEG or WebP.
 fn pixels(picture: &str) -> Option<(f64, f64)> {
-    let file = bytes(&picture.split_once(',')?.1.chars().take(4096).map(|c| match c { '+' => '-', '/' => '_', c => c }).collect::<String>());
-    let two = |i: usize| Some([*file.get(i)?, *file.get(i + 1)?]);
+    let text = picture.split_once(',')?.1.as_bytes();
+    let six = |i: usize| BASE64.iter().position(|b| Some(b) == text.get(i).map(|c| match c { b'+' => &b'-', b'/' => &b'_', c => c }));
+    // four letters are three bytes. Only the bytes asked for are read, as a picture has some fifty thousand letters
+    let get = |i: usize| Some((six(i / 3 * 4 + i % 3)? << (2 + i % 3 * 2) | six(i / 3 * 4 + i % 3 + 1)? >> (4 - i % 3 * 2)) as u8);
+    let two = |i: usize| Some([get(i)?, get(i + 1)?]);
     let (big, little) = (|i| two(i).map(u16::from_be_bytes), |i| two(i).map(u16::from_le_bytes));
-    let (w, h) = match (file.first()?, file.get(15)?) {
-        // a PNG, a JPEG, in which the size stands in the first part that is a frame, and the three kinds of WebP
-        (0x89, _) => (big(18)?, big(22)?),
+    let (w, h) = match (get(0)?, get(15)?) {
+        // a PNG, a JPEG, in which the size stands in the first part that is a frame, and the three kinds of WebP.
+        // The first and the last kind have room for a size of more than two bytes, which is none here
+        (0x89, _) if [two(12)?, two(14)?, two(16)?, two(20)?] == [*b"IH", *b"DR", [0, 0], [0, 0]] => (big(18)?, big(22)?),
         (0xFF, _) => {
-            let mut at = 2;
-            while !matches!(file.get(at + 1)?, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
-                at += 2 + usize::from(big(at + 2)?);
+            let (mut at, mut parts) = (2, 0);
+            loop {
+                parts += 1;
+                match (get(at)?, get(at + 1)?) {
+                    (0xFF, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) => break (big(at + 7)?, big(at + 5)?),
+                    // a photo has a dozen parts ahead of its size, and a file of thousands would take long at every redraw
+                    (0xFF, 0xC4 | 0xC8 | 0xCC | 0xDA..=0xFE) if parts < 64 => at += 2 + usize::from(big(at + 2)?),
+                    // a browser reads on past anything else, to a size that is not seen here
+                    _ => return None,
+                }
             }
-            (big(at + 7)?, big(at + 5)?)
         }
-        (_, b'X') => (little(24)?.saturating_add(1), little(27)?.saturating_add(1)),
-        (_, b'L') => ((little(21)? & 0x3FFF) + 1, (little(22)? >> 6 | little(23)? >> 8 << 10 & 0x3FFF) + 1),
-        _ => (little(26)? & 0x3FFF, little(28)? & 0x3FFF),
+        (b'R', b'X') if (get(26)?, get(29)?) == (0, 0) => (little(24)?.saturating_add(1), little(27)?.saturating_add(1)),
+        (b'R', b'L') => ((little(21)? & 0x3FFF) + 1, (little(22)? >> 6 | little(23)? >> 8 << 10 & 0x3FFF) + 1),
+        (b'R', b' ') => (little(26)? & 0x3FFF, little(28)? & 0x3FFF),
+        _ => return None,
     };
     (w > 0 && h > 0).then(|| (w.into(), h.into()))
 }
@@ -1526,7 +1540,8 @@ pub fn describe_chart(units: &[Unit]) -> String {
         view if view == VIEWS[1].0 => "order of battle and deployment",
         _ => "order of battle",
     };
-    let n: usize = (0..units.len()).filter(|&i| !embedded(units, i)).map(|i| units[i].1("units").parse().unwrap_or(1)).sum();
+    let many = many(units);
+    let n = (0..units.len()).filter(|&i| !embedded(units, i)).map(|i| units[i].1("many").parse().unwrap_or(many[i])).fold(0, u64::saturating_add);
     format!("{name}: {view}, {n} {}", if n == 1 { "unit" } else { "units" })
 }
 
@@ -1853,6 +1868,10 @@ fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<us
         return with(units, &places.iter().map(|&p| vec![p]).collect::<Vec<_>>());
     }
     let open = |i: usize| under(units, i).filter(move |&j| !shut[i] || embedded(units, j));
+    // the units left out under one, and how many units those and it are in all
+    let hidden = |i: usize| (i + 1..branch(units, i)).filter(move |&j| shut[i] && (units[j].0 > units[i].0 + 1 || !embedded(units, j)));
+    let told = |i: usize, k: &str| units[i].1(k).parse::<u64>().unwrap_or(1);
+    let number = |i: usize| hidden(i).filter(|&j| !embedded(units, j)).fold(told(i, "many"), |n, j| n.saturating_add(told(j, "many")));
     let tallies = tallies(units);
     let shown: Vec<(String, &str)> = (0..units.len()).map(|i| shown(units, &tallies, i)).collect();
     // identical units have one number: drawn alike but for what may differ, with identical units under them
@@ -1886,7 +1905,7 @@ fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<us
             }
         }
         todo.extend(next.into_iter().rev());
-        let left: Vec<usize> = group.iter().filter(|&&i| shut[i]).flat_map(|&i| (i + 1..branch(units, i)).filter(move |j| open(i).all(|k| k != *j))).collect();
+        let left: Vec<usize> = group.iter().flat_map(|&i| hidden(i)).collect();
         drawn.push((group, left));
     }
     let stand = |(group, left): &(Vec<usize>, Vec<usize>)| {
@@ -1895,27 +1914,35 @@ fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<us
             return vec![];
         }
         let sum = |of: &dyn Fn(usize) -> Tally| group.iter().fold(Tally::default(), |t, &i| t.and(&of(i)));
+        let add = |of: &dyn Fn(usize) -> u64| group.iter().fold(0u64, |n, &i| n.saturating_add(of(i)));
+        // as the strength, for one of the identical units above it
+        let share = |of: &dyn Fn(usize) -> u64| add(&|i| of(i).div_ceil(told(i, "above")));
+        let identical = share(&|i| told(i, "many"));
         let (all, hq) = (sum(&|i| tallies[i].clone()), sum(&|i| holds(units, i)));
         let [total, totalkit] = all.told();
         let each: Vec<String> = group.iter().map(|&i| strength(shown[i].0.trim())).collect();
+        let equal = !each[0].is_empty() && each.iter().all(|t| *t == each[0]);
         let count = match all.pers() {
             _ if n == 1 => shown[i].0.clone(),
-            _ if !each[0].is_empty() && each.iter().all(|t| *t == each[0]) => format!("{n} \u{d7} {}", each[0]),
-            t if t.is_empty() => format!("{n} units"),
-            t => format!("{n} units, {t} {PERS}"),
+            // the strength that they state, as the one calculated under them may be less
+            _ if equal && identical > n as u64 && count_of(&each[0]).is_some() => format!("{identical} units, {}", strength(&multiplied(&|_: &str| each[0].clone(), n as u64)("count"))),
+            _ if equal => format!("{n} \u{d7} {}", each[0]),
+            t if t.is_empty() => format!("{identical} units"),
+            t => format!("{identical} units, {t} {PERS}"),
         };
         let mut told = vec![
             ("name", together(&group.iter().map(|&i| units[i].1("name")).collect::<Vec<_>>())),
             ("count", count),
             ("adjust", shown[i].1.into()),
-            ("stack", (n as u64 * copies(units[i].1)).min(4).to_string()),
+            ("stack", identical.min(4).to_string()),
             ("total", total),
             ("totalkit", totalkit),
             ("hqcount", if hq.pers == 0 { String::new() } else { hq.pers() }),
             ("hqkit", hq.told()[1].clone()),
             ("leads", if leads(units, i) { "1" } else { "" }.into()),
             ("alike", n.to_string()),
-            ("units", (n + left.iter().filter(|&&j| !embedded(units, j)).count()).to_string()),
+            ("units", share(&number).to_string()),
+            ("many", add(&number).to_string()),
         ];
         let says = |i: usize, k: &str| units[i].1(k).trim().to_lowercase();
         told.extend(VARIES.iter().filter(|k| group.iter().any(|&j| says(j, k) != says(i, k))).map(|k| (*k, String::new())));
@@ -2077,7 +2104,7 @@ fn deploy<T>(units: &[Unit], with: impl FnOnce(&[Unit], &[usize]) -> T) -> T {
         held[n] = all;
         // the HQ element of a unit that has none under it but those attached to it is what it holds itself
         let hq = |held: &str, own: &str| if !get(own).trim().is_empty() && leads(&list, n) && !leads(units, i) { get(own) } else { get(held) };
-        told[n] = vec![("count", count), ("wargear", wargear), ("hqcount", hq("hqcount", "count")), ("hqkit", hq("hqkit", "wargear")), ("total", sum), ("totalkit", sumkit)];
+        told[n] = vec![("count", count), ("wargear", wargear), ("hqcount", hq("hqcount", "count")), ("hqkit", hq("hqkit", "wargear")), ("total", sum), ("totalkit", sumkit), ("many", many[i].to_string()), ("above", each.to_string())];
         if drawn > 1 {
             told[n].push(("stack", drawn.min(4).to_string()));
         }
@@ -2540,7 +2567,7 @@ fn hues_differ(a: &str, b: &str) -> bool {
     let hue = |c: &str| {
         let [r, g, b] = [1, 3, 5].map(|k| u8::from_str_radix(c.get(k..k + 2).unwrap_or("00"), 16).unwrap_or(0) as f64 / 255.0);
         let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
-        // ponytail: a fixed floor for grey; weigh chroma against lightness if pale tints are misjudged
+        // shortcut: a fixed floor for grey; weigh chroma against lightness if pale tints are misjudged
         (hi - lo >= 0.1).then(|| {
             let h = if hi == r { (g - b) / (hi - lo) } else if hi == g { 2.0 + (b - r) / (hi - lo) } else { 4.0 + (r - g) / (hi - lo) };
             (h * 60.0).rem_euclid(360.0)
@@ -2617,8 +2644,8 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
     };
     let sample = |i: usize, set: &[(&str, &str)]| cut(render(&|k: &str| set.iter().find(|s| s.0 == k).map_or_else(|| bare(i, k), |s| s.1.to_string())), 0.45);
     let find = |table: &'static [Art], id: String| table.iter().find(|a| a.id == id);
-    // the strength table says how many "PERS" the HQ of a formation holds, also of one that an image replaces
-    let staffed = (0..units.len()).any(|i| replaced[i] && leads(units, i) && count_of(&units[i].1("hqcount")).is_some());
+    // the strength table says how many "PERS" the HQ of a formation holds
+    let staffed = (0..units.len()).any(|i| leads(units, i) && count_of(&units[i].1("hqcount")).is_some());
     let gets: Vec<_> = units.iter().zip(&replaced).map(|(u, &replaced)| visible(u.1, replaced)).collect();
     let units = &units.iter().zip(&gets).map(|(u, get)| (u.0, get as _)).collect::<Vec<Unit>>()[..];
 
@@ -2727,7 +2754,8 @@ fn legend(units: &[Unit], look: &Style) -> (Vec<Item>, Option<Item>) {
     if let Some((i, p)) = (0..units.len()).find(|&i| embedded(units, i)).and_then(|i| Some((i, over(units, i)?))) {
         put(("", ""), cut(carry(&|k: &str| bare(p, k), &[&|k: &str| bare(i, k)]).0, 0.45), RELATIONS[EMBEDDED - 1].1);
     }
-    if staffed || units.iter().any(|u| strength(&u.1("count")).ends_with(PERS)) {
+    // a strength is drawn where labels are, and never beside an individual
+    if staffed || (0..units.len()).any(|i| units[i].1("labels") == "1" && !embedded(units, i) && strength(&units[i].1("count")).split(|c: char| !c.is_alphanumeric()).any(|w| w.eq_ignore_ascii_case(PERS))) {
         put(("", ""), (String::new(), [0.0; 4], 1.0), MARKS[5]);
     }
     // Label positions: the bare frame of the first symbol, with the name of each field the chart shows written where that field
@@ -2907,13 +2935,21 @@ fn key(units: &[Unit], tallies: &[Tally], look: &Style, (items, reading): (&[Ite
     (c.out, right.max(c.bb[2]), bottom.max(c.bb[3]))
 }
 
-/// Where a key `kw` wide stands in a chart that reaches from `x0` to `x1`: under the right of it or under
-/// its left, whichever leaves the chart less tall, two rows' clear ground below all that is `taken` there
-/// and no higher than that below `low`; under the middle, below everything, if it is wider than the chart.
-pub(crate) fn place(taken: &[[f64; 4]], x0: f64, x1: f64, kw: f64, low: f64) -> (f64, f64) {
+/// How wide a key is drawn in a chart that reaches from `x0` to `x1` and down to `y1`, and its box, as left, top, right and
+/// bottom: about a third as wide as the chart, or up to the whole of it, whichever leaves the chart least tall, and of two as
+/// tall the narrower. It stands under the right of the chart or under its left, two rows' clear ground below all that is
+/// `taken` there and no higher than that below `low`, or under the middle, below everything, if it is wider than the chart.
+/// `size` measures a key of a width: only its second and third are read, the width and the height it takes.
+pub(crate) fn place(taken: &[[f64; 4]], [x0, x1, y1]: [f64; 3], low: f64, size: impl Fn(f64) -> (String, f64, f64)) -> (f64, [f64; 4]) {
     let floor = |a: f64, b: f64| taken.iter().filter(|t| t[0] < b && t[0] + t[2] > a).map(|t| t[1] + t[3]).fold(low, f64::max) + 2.0 * DROP;
-    let places = if kw <= x1 - x0 { vec![x1 - kw, x0] } else { vec![(x0 + x1 - kw) / 2.0] };
-    places.into_iter().map(|kx| (kx, floor(kx, kx + kw))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((x0, low))
+    let tried = [0.35, 0.5, 0.65, 0.8, 1.0].map(|share| {
+        let wide = (share * (x1 - x0)).max(1400.0);
+        let (_, kw, kh) = size(wide);
+        let places = if kw <= x1 - x0 { vec![x1 - kw, x0] } else { vec![(x0 + x1 - kw) / 2.0] };
+        let (kx, ky) = places.into_iter().map(|kx| (kx, floor(kx, kx + kw))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((x0, low));
+        (wide, [kx, ky, kx + kw, ky + kh])
+    });
+    tried.into_iter().min_by(|(_, a), (_, b)| a[3].max(y1).total_cmp(&b[3].max(y1)).then((a[2] - a[0]).total_cmp(&(b[2] - b[0])))).unwrap()
 }
 
 /// Draws an order-of-battle chart of `units`, each given as its depth and its fields: every mark just
@@ -3036,24 +3072,12 @@ pub fn chart(units: &[Unit]) -> (String, [f64; 2], Vec<[f64; 4]>) {
     // images alone have nothing to explain, but may have strengths to list
     let legend = (top("legend") == "1").then(|| legend(&drawn, look)).filter(|l| !l.0.is_empty() || (0..drawn.len()).any(|i| leads(&drawn, i)));
     if let Some((items, reading)) = legend {
-        // the key goes where it leaves the chart least tall: under the right of the chart, or the left, clear
-        // of all there by two rows' ground, or under the middle of it if it is wider than the chart
-        // as wide as a third of the chart or as the whole of it, whichever leaves the chart least tall; of two
-        // as tall, the narrower
         taken.extend(boxes.iter().copied());
         let key_at = |wide: f64, dry: bool| key(&drawn, &tallies, look, (&items, reading.as_ref()), wide, dry);
         // each width is only measured, and the one chosen drawn
-        let ((wide, kw, kh), (kx, ky)) = [0.35, 0.5, 0.65, 0.8, 1.0]
-            .map(|share| {
-                let wide = (share * (x1 - x0)).max(1400.0);
-                let (_, kw, kh) = key_at(wide, true);
-                ((wide, kw, kh), place(&taken, x0, x1, kw, boxes[0][1] + boxes[0][3]))
-            })
-            .into_iter()
-            .min_by(|a, b| (a.1 .1 + a.0 .2).max(y1).total_cmp(&(b.1 .1 + b.0 .2).max(y1)).then(a.0 .1.total_cmp(&b.0 .1)))
-            .unwrap();
+        let (wide, [kx, ky, right, foot]) = place(&taken, [x0, x1, y1], boxes[0][1] + boxes[0][3], |wide| key_at(wide, true));
         let _ = write!(body, "<g transform=\"translate({},{})\">{}</g>", round(kx), round(ky), key_at(wide, false).0);
-        (x0, x1, y1) = (x0.min(kx), x1.max(kx + kw), y1.max(ky + kh));
+        (x0, x1, y1) = (x0.min(kx), x1.max(right), y1.max(foot));
     }
     let mut c = Canvas { out: String::new(), bb: [x0, y0, x1, y1], ink: look.ink, hand: hand(top, true), dry: false };
     let m = decorate(&mut c, top, look);
@@ -3335,12 +3359,15 @@ fn unescape(v: &str) -> String {
     let (b, mut out, mut i) = (v.as_bytes(), vec![], 0);
     while let Some(&c) = b.get(i) {
         let hex = |j: usize| b.get(j).and_then(|h| (*h as char).to_digit(16));
-        match (c, hex(i + 1), hex(i + 2)) {
-            (b'+', ..) => out.push(b' '),
-            (b'%', Some(h), Some(l)) => {
-                out.push((h * 16 + l) as u8);
-                i += 2;
-            }
+        match c {
+            b'+' => out.push(b' '),
+            b'%' => match (hex(i + 1), hex(i + 2)) {
+                (Some(h), Some(l)) => {
+                    out.push((h * 16 + l) as u8);
+                    i += 2;
+                }
+                _ => out.push(c),
+            },
             _ => out.push(c),
         }
         i += 1;
@@ -3349,7 +3376,7 @@ fn unescape(v: &str) -> String {
 }
 
 /// A picture's hash, as 16 hex digits: the name the browser keeps it under.
-// ponytail: FNV-1a, not a cryptographic hash; `stow` never writes over a picture kept under the same digits, so a collision only leaves a picture whole in the address.
+// shortcut: FNV-1a, not a cryptographic hash; `stow` never writes over a picture kept under the same digits, so a collision only leaves a picture whole in the address.
 fn digest(picture: &str) -> String {
     format!("{:016x}", picture.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)))
 }
@@ -3402,7 +3429,7 @@ const STARTS: &[&str] = &[
 /// A link without the fields that are as the forms start, nearly all of them blank: a form leaves a field that a link does
 /// not name as it starts. What says something by its absence stays: a box that starts ticked, as one not named is cleared,
 /// and each unit's folk, as a unit with no field at all is a fresh one.
-// ponytail: the starts are written out, not read off the forms, as links already sent rely on them; a test holds the page to them.
+// shortcut: the starts are written out, not read off the forms, as links already sent rely on them; a test holds the page to them.
 pub fn lean(link: &str) -> String {
     // these three start with something in them, so one that is blank was cleared
     let told = |f: &&str| !STARTS.contains(f) && (!f.ends_with('=') || ["legend=", "labels=", "scale="].contains(f));
@@ -3887,6 +3914,29 @@ pub(crate) mod tests {
         }
     }
 
+    /// A few letters can hold a picture that fills the memory: by its size, under another kind's name, or with its size put
+    /// where only a browser finds it.
+    #[test]
+    fn large_pictures_are_refused() {
+        // PNGs of 400 by 400, 400 by 401 and 65537 by 1, and one with a text ahead of its size, which Firefox reads all the
+        // same, WebPs of 1 by 1 and 16383 by 16383, a GIF, and JPEGs of 64 by 64, with 4 KB of comment ahead of that, with a
+        // byte ahead of it that a browser skips, and with thousands of empty comments
+        let jpeg = |ahead: &[u8]| {
+            let file = [&[0xFF, 0xD8], ahead, &[0xFF, 0xC0, 0, 11, 8, 0, 64, 0, 64, 1, 1, 0x11, 0, 0, 0, 0]].concat();
+            let text: String = file.chunks(3).flat_map(|c| { let n = c.iter().fold(0, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - c.len())); (0..=c.len()).map(move |i| BASE64[(n >> (18 - 6 * i) & 63) as usize] as char) }).collect();
+            format!("jpeg;base64,{}", text.replace('-', "+").replace('_', "/"))
+        };
+        let comment = [&[0xFF, 0xFE, 0x10, 0x02][..], &[0; 4096]].concat();
+        let files = [
+            ("png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAGQ".into(), true), ("png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAGR".into(), false), ("png;base64,iVBORw0KGgoAAAANSUhEUgABAAEAAAAB".into(), false), ("png;base64,iVBORw0KGgoAAAAIdEVYdAAAAAgAAAAI".into(), false),
+            ("webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=".into(), true), ("webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAv/r//DwfQ//73v/+BiOh/AAA=".into(), false), ("png;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==".into(), false),
+            (jpeg(&[]), true), (jpeg(&comment), true), (jpeg(&[0xFF]), false), (jpeg(&[0]), false), (jpeg(&[0xFF, 0xFE, 0, 2].repeat(9000)), false),
+        ];
+        for (file, drawn) in files {
+            assert_eq!(picture(&format!("data:image/{file}")).is_some(), drawn, "{file:.60}");
+        }
+    }
+
     #[test]
     fn hostile_input_stays_inert() {
         let svg = mark(&[
@@ -3988,11 +4038,18 @@ pub(crate) mod tests {
         assert_eq!(worn_by(&[&wells[..], &[("fill", "custom"), ("livery", "bend"), ("charge", "custom")]].concat()), ["#c9a227", "#123456", "#ffffff"]);
         assert!(worn_by(&[&[("livery", "\"><script>"), ("fill", "custom"), ("colour", bad)], &wells[..]].concat()).is_empty());
         // a picture is an image's data URL in base64, and nothing else passes for one
-        assert!(picture("data:image/png;base64,iVBORw0KGgo=").is_some() && picture("data:image/webp;base64,UklGRg").is_some());
+        assert!(picture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB").is_some());
         let long = format!("data:image/png;base64,{}", "A".repeat(MAX_PICTURE));
         for bad in ["data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,\"/><script>", "https://example.com/a.png", "data:image/png;base64,", "data:image/png;base64,QUJD===", "data:image/png,iVBOR", &long] {
             assert!(picture(bad).is_none(), "{bad:.60}");
         }
+    }
+
+    /// What a link puts in a colour or a name can't end the attribute it is written in, however short it is.
+    #[test]
+    fn attributes_can_not_be_ended() {
+        assert_eq!(["#12aBcF", "#\"><b>", "#12345", "#12345g", "#1234567", "1234567"].map(hex), [Some("#12aBcF"), None, None, None, None, None]);
+        assert_eq!(esc("a\"b<c>d&e\u{1}\u{fffe}"), "a&quot;b&lt;c&gt;d&amp;e");
     }
 
     /// A chart of 15 units over 3 levels, in looks that stretch their marks every way. No mark comes
@@ -4033,7 +4090,7 @@ pub(crate) mod tests {
         assert!(svg.starts_with("<svg ") && svg.ends_with("</g></svg>"), "{head}");
         assert_eq!((vb[2], vb[3], boxes.len()), (round(size[0]), round(size[1]), n));
         assert!(head.contains(&format!(" width=\"{}\" height=\"{}\" ", (size[0] / 2.0).round(), (size[1] / 2.0).round())), "{head}");
-        assert!(head.ends_with("<title>Dwarf, Lord / General, XX Army / Throng, Throng of the Eastern Gate: order of battle, 15 units</title>"), "{head}");
+        assert!(head.ends_with("<title>Dwarf, Lord / General, XX Army / Throng, Throng of the Eastern Gate: order of battle, 26 units</title>"), "{head}");
         let spots = stand_clear(&units, &svg, &boxes);
         assert_eq!(spots.len(), n);
         for (i, unit) in units.iter().enumerate() {
@@ -5027,8 +5084,9 @@ pub(crate) mod tests {
         }
         // it stands where it leaves the chart least tall: under the right, the short side, or wider than all, under the middle
         let taken = [[0.0, 0.0, 100.0, 1000.0], [400.0, 0.0, 100.0, 200.0]];
-        assert_eq!(place(&taken, 0.0, 500.0, 200.0, 100.0), (300.0, 200.0 + 2.0 * DROP));
-        assert_eq!(place(&taken, 0.0, 500.0, 600.0, 100.0), (-50.0, 1000.0 + 2.0 * DROP));
+        let at = |kw: f64| place(&taken, [0.0, 500.0, 1000.0], 100.0, |_| (String::new(), kw, 50.0)).1;
+        assert_eq!(at(200.0)[..2], [300.0, 200.0 + 2.0 * DROP]);
+        assert_eq!(at(600.0)[..2], [-50.0, 1000.0 + 2.0 * DROP]);
     }
 
     /// `cargo test gallery -- --ignored` writes target/gallery.html: every folk against a spread
@@ -5251,7 +5309,7 @@ pub(crate) mod tests {
         // a reference not found, not of 16 hex digits, or found to be no picture or another one, stays
         let refs = format!("emblem=picture%3A{hex}&badge=picture:{hex}&crestown=picture%3A{}&emblem=picture%3AZZ&badge=picture%3A{}", hex.to_uppercase(), "0".repeat(17));
         assert_eq!(unstow(&refs, &|_| None), refs);
-        for spoilt in ["<script>alert(1)</script>", "data:image/png;base64,AAAA\"><x", "data:image/png;base64,AAAA"] {
+        for spoilt in ["<script>alert(1)</script>", "data:image/png;base64,AAAA\"><x", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB"] {
             assert_eq!(unstow(&refs, &|_| Some(spoilt.into())), refs, "{spoilt}");
         }
         // the unescaped spelling of a reference is found as well
@@ -5415,7 +5473,7 @@ pub(crate) mod tests {
         ];
         for (file, size) in files {
             let whole = format!("data:image/{file}");
-            assert_eq!(pixels(picture(&whole).unwrap()), Some(size), "{file}");
+            assert_eq!(pixels(&whole), Some(size), "{file}");
             // cut short, or with no size in it, it has none
             assert!((0..whole.len() - 6).all(|n| pixels(&whole[..n]).is_none()), "{file}");
         }
@@ -5434,9 +5492,9 @@ pub(crate) mod tests {
                 assert!(vb[0] <= x - 4.0 + 0.01 && (vb[1] - y + 4.0).abs() < 0.02 && vb[0] + vb[2] >= x + w + 4.0 - 0.01, "{unit:?}: {vb:?}");
             }
         }
-        // a tall one is held to its height; one of no known size takes a square
+        // a tall one is held to its height, and a square one to its width
         assert_eq!(placed(&mark(&[("image", &format!("data:image/{}", files[0].0))]))[2..], [116.96, 200.0]);
-        assert_eq!(placed(&mark(&[("image", "data:image/png;base64,AAAA")]))[2..], [150.0, 150.0]);
+        assert_eq!(placed(&mark(&[("image", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB")]))[2..], [150.0, 150.0]);
 
         // stacked, three alike are one symbol, but not with one that has an image
         let chart = |third: &str| {
@@ -5712,7 +5770,7 @@ pub(crate) mod tests {
                     let (t, mut all) = (tallies(list), places.concat());
                     all.sort_unstable();
                     assert!(all.into_iter().eq(0..tree.len()), "each unit is stood for once: {places:?}");
-                    let n = (0..units.len()).filter(|&i| !embedded(units, i)).count();
+                    let n: u64 = many(units).iter().enumerate().filter(|u| !embedded(units, u.0)).map(|u| u.1).sum();
                     assert!(describe_chart(list).ends_with(&format!(" {n} {}", if n == 1 { "unit" } else { "units" })), "{n}: {}", describe_chart(list));
                     let rows: Vec<String> = (0..list.len()).map(|i| format!("{} {}: {} [{}] {}", list[i].0, list[i].1("name"), shown(list, &t, i).0, list[i].1("stack"), places[i].len())).collect();
                     (rows, format!("{}, {}", t[0].pers(), listed(&t[0].kit, MAX_KINDS)))
@@ -5828,6 +5886,27 @@ pub(crate) mod tests {
                 }
             }
         }
+    }
+
+    /// The title of a chart counts identical units as the comparison does, drawn, stacked or hidden.
+    #[test]
+    fn the_title_counts_identical_units() {
+        for look in ["", "&collapsed=1", "&stacksubs=1"] {
+            let tree = [(0, format!("name=A{look}")), (1, "name=B&stack=3".into()), (1, "name=C".into())];
+            assert_eq!(list("", &tree, |units| arrange(units, |list, _| describe_chart(list))), "A: order of battle, 5 units", "{look}");
+        }
+        // so does a symbol that stands for several, but under a stacked unit it has, as its strength, those of one. A link can't set the numbers that this is worked out from
+        let says = |look: &str, tree: &[(usize, &str)]| list(look, tree, |units| arrange(units, |list, _| [list[1].1("count"), list[1].1("units"), describe_chart(list)]));
+        assert_eq!(says("", &[(0, "name=A&stacksubs=1"), (1, "stack=2&count=20"), (1, "stack=2&count=20")]), ["4 units, 80 PERS", "4", "A: order of battle, 5 units"]);
+        assert_eq!(says("", &[(0, "name=A&stack=2"), (1, "collapsed=1&many=0&above=0"), (2, "stack=3&count=5&many=7")]), ["15", "4", "A: order of battle, 10 units"]);
+        // a strength that they state is not lost where the units under them leave the total open
+        for (count, label) in [("120", "4 units, 480 PERS"), ("about 120 PERS", "2 \u{d7} 2 \u{d7} about 120 PERS")] {
+            let own = format!("stack=2&hqcount=10&count={count}");
+            assert_eq!(says("", &[(0, "name=A&stacksubs=1"), (1, &own), (2, ""), (1, &own), (2, "")])[0], label);
+        }
+        // six of each, though no more than four frames are drawn
+        let lent = [(0, "name=A&stacksubs=1"), (0, "name=B&stack=3"), (1, "stack=2&count=10&attachedto=A"), (1, "stack=2&count=20&attachedto=A")];
+        assert_eq!(says("view=deployment", &lent), ["12 units, 180 PERS", "12", "A and 1 more: deployment, 16 units"]);
     }
 
     /// The designations of identical units read as one: what they share once, and what follows on as a range.
@@ -6120,7 +6199,7 @@ pub(crate) mod tests {
         let dressed = "folk=dwarf&icon=lord&size=army&fill=custom&colour=#2a3f7e&colourname=Clan Ironhand&livery=perpale&colour2=#c0392b&rim=double&hatch=crossed&charge=custom&chargecolour=#f4ecd8";
         let anvil = format!("folk=dwarf&icon=foot&size=regiment&sizetext=CLAN&pips=3&pip=rune&emblem={device}&emblemname=The Anvil");
         let badged = format!("folk=dwarf&icon=crossbows&badge={BADGE}&badgename=Clan Ironhand&pips=2&pip=rune&rim=heavy");
-        let unnamed = format!("folk=dwarf&icon=spears&emblem=M0,0 L9,9 L0,9 Z&livery=perpale&colour2=#c0392b");
+        let unnamed = "folk=dwarf&icon=spears&emblem=M0,0 L9,9 L0,9 Z&livery=perpale&colour2=#c0392b".to_string();
         let pictured = format!("folk=dwarf&icon=foot&emblem={PNG}&emblemname=Banner&hatch=upright");
         let tree = [(0, dressed), (1, anvil.as_str()), (1, badged.as_str()), (1, unnamed.as_str()), (1, pictured.as_str())];
         let (items, checked) = keyed("", &tree);
@@ -6225,6 +6304,25 @@ pub(crate) mod tests {
         assert_eq!(keyed("", &[(0, "icon=foot&fill=custom&colour=#2a3f7e&labels=1&name=A"), (1, "icon=foot&fill=custom&colour=#2a3f7e")]).1.len(), 2);
     }
 
+    /// Affiliations, relations and movement in the key, estimates and missing equipment in the checks, and foes in a stack.
+    #[test]
+    fn small_rules_hold() {
+        let words = |look: &str, tree: &[(usize, &str)]| keyed(look, tree).0.into_iter().map(|i| i.3).collect::<Vec<_>>();
+        let mixed = words("", &[(0, "folk=dwarf"), (1, "folk=dwarf&standing=foe&relation=detached"), (1, "folk=dwarf&direction=90")]);
+        assert_eq!(mixed, ["Dwarf, friendly", "Dwarf, hostile", MARKS[4], ORGANIC, "Detached"]);
+        assert!(!words("display=org", &[(0, "folk=dwarf&direction=90")]).contains(&MARKS[4].to_string()));
+        let odd = |top: &str, sub: &str| keyed("", &[(0, top), (1, sub)]).1;
+        assert!(odd("name=A&count=120", "count=100?").is_empty());
+        assert_eq!(odd("name=A&wargear=4 Cannon", "wargear=2 Axes"), ["A: equipment lists 4 Cannon, but the HQ element and subordinate units total 0."]);
+        // in black and white a foe's symbol looks like a friend's, and the two are still no stack
+        let symbols = |two: &str| list("style=mono&stacksubs=1", &[(0, ""), (1, "count=100"), (1, two)], |units| arrange(units, |list, _| list.len()));
+        assert_eq!((symbols("count=100"), symbols("count=100&standing=foe")), (2, 3));
+        // the line down a column runs left of every symbol, and barbed wire reaches 6 either side of it
+        let svg = list("flow=vertical", &[(0, ""), (1, ""), (1, "")], |units| chart(units).0);
+        let west = paths(svg.split("<g transform").next().unwrap()).iter().flat_map(|p| &p.1).flat_map(|s| &s.0).fold(f64::MAX, |m, p| m.min(p.0));
+        assert!(viewbox(&svg)[0] <= west - 6.0, "a column's line is cut off");
+    }
+
     /// `cargo test gallery -- --ignored` also writes target/own-key.html: a chart of each mode that uses everything a
     /// unit can make its own, with its key, and charts that trip each new check, their lines listed under them.
     #[test]
@@ -6289,5 +6387,16 @@ pub(crate) mod tests {
         ];
         show("Units alike that wear different marks; one with its own device is a type of its own", "mode=40k&style=app6", &alike);
         std::fs::write("target/own-key.html", html).unwrap();
+    }
+
+    /// The key explains "PERS" where the chart or the strength table says it, and only there.
+    #[test]
+    fn the_key_explains_pers_where_it_stands() {
+        let said = |tree: &[(usize, &str)]| keyed("", tree).0.into_iter().any(|i| i.3 == MARKS[5]);
+        assert!(said(&[(0, "labels=1&count=4 tanks&hqcount=12"), (1, "icon=foot")]), "in the table, as the HQ element");
+        assert!(said(&[(0, "labels=1&count=100")]) && !said(&[(0, "labels=1&count=4 tanks&hqcount=12")]));
+        assert!(said(&[(0, "labels=1&count=100 PERS, 4 tanks")]) && !said(&[(0, "labels=1&count=40 TROOPERS")]), "as a word");
+        assert!(!said(&[(0, "count=100")]), "without labels no strength is drawn");
+        assert!(!said(&[(0, "labels=1"), (1, "labels=1&relation=embedded&count=1")]), "nor beside an individual");
     }
 }

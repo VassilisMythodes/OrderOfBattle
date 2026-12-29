@@ -164,6 +164,9 @@ mod tests {
             let at = html.find(&format!("<form id=\"{id}\"")).unwrap();
             at..at + html[at..].find(end).unwrap() + end.len()
         };
+        let shared = |from: &str, to: &str| unit.split(from).nth(1).unwrap().split(to).next().unwrap();
+        let forms = &forms.replace("<div data-shared=\"pad\"></div>", shared("<div id=\"shared-pad\">", "</details>"));
+        let forms = &forms.replace("<div data-shared=\"image\"></div>", shared("id=\"shared-image\">", "</section>"));
         let tree = ["look", "mark"].iter().fold(unit.clone(), |mut page, id| {
             page.replace_range(place(&page, id), &forms[place(forms, id)]);
             page
@@ -424,6 +427,7 @@ mod tests {
 
     fn hooks(mode: &str) {
         let (html, lineage) = (page(mode), pack(mode).is_some());
+        assert!(!html.contains("data-ready"), "the deploy takes this mark, which only the code may set, as proof that the page started");
         let tags: Vec<&str> = html.split('<').filter_map(|t| t.split('>').next()).collect();
         let tag = |id: &str| {
             let found: Vec<&str> = tags.iter().copied().filter(|t| attr(t, "id") == Some(id)).collect();

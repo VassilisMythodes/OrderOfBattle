@@ -29,7 +29,7 @@ const PAD: [i32; 2] = [72, 48];
 const STEP: i32 = 4;
 
 /// What the browser keeps each picture under, ahead of the 16 hex digits of its hash.
-// ponytail: pictures kept so are never cleared, as the browser cannot tell which links still name one; a "forget pictures" button if storage fills.
+// shortcut: pictures kept so are never cleared, as the browser cannot tell which links still name one; a "forget pictures" button if storage fills.
 const PICTURES: &str = "order-of-battle-picture-";
 
 /// The longest side a picture is shrunk to on its way in, in pixels: for the image over a unit the first of these that makes
@@ -67,7 +67,7 @@ const UNDOS: usize = 50;
 const LONGEST: usize = 2_000_000;
 
 /// What the page says of a file whose link it, or the browser, would not open.
-const TOO_LARGE: &str = "This file is too large to open.";
+const TOO_LARGE: &str = "This file is too large to open. If it contains images, the browser storage may be full or blocked.";
 
 /// What the address of the Opposition tab names as its mode: ahead of the links of two charts, each packed.
 const OPPOSITION: &str = "opposition";
@@ -172,6 +172,8 @@ fn main() {
         let head = page.units.borrow()[0].1.clone();
         fill(&page.look, if head.split('&').all(|f| f.is_empty() || f.starts_with("mode=")) { "" } else { &head });
         page.behead(&mut page.units.borrow_mut());
+        // reading the form lays the page out, which takes long while the tiles of every category show
+        page.sift();
         let units = page.units.borrow().len();
         page.pass(0..units);
         page.fit(true);
@@ -251,7 +253,8 @@ fn main() {
     });
     // the kept units are drawn as they would join the chart, in its look: once a setting is whole, not at every key of it
     on("look", "change", |page| page.shelve(false));
-    // another tab of this page has kept or forgotten a unit or a mark: this one takes it up, or would write over it
+    // another tab of this page has kept or forgotten a unit or a mark: this one takes it up, or would write over it. So may
+    // a page in this tab, while the browser kept this one for Back: `onpageshow` in index.html then sends the same event
     let win = PAGE.with(|page| page.win.clone());
     hear(&win, "storage", |page, event| {
         // none is named when all was cleared
@@ -999,7 +1002,9 @@ fn fill(form: &HtmlFormElement, fields: &str) {
         } else if let (Some(v), "radio") = (saved.get(&name), kind.as_str()) {
             // only ever switches a tile on, so a value no tile carries leaves the default standing
             Reflect::set(&form.elements().named_item(&name).unwrap(), &"value".into(), &v.into()).unwrap();
-        } else if let Some(v) = saved.get(&name).map(|v| v.replace("\r\n", "\n")) {
+        } else if let Some(v) = saved.get(&name).map(|v| v.replace("\r\n", "\n").replace('\r', "\n")) {
+            // a field of one line takes no line break, and what held one would be lost whole
+            let v = if kind == "text" { v.replace('\n', " ") } else { v };
             // a keyboard is held to a field's length, and a link or a file only here, where a stranger's
             // megabyte of notes would otherwise be kept fifty times over by Undo. Never shorter than any
             // label is drawn, so no chart draws otherwise; and a picture, in a field that may hold one, is
@@ -1061,6 +1066,10 @@ impl Page {
         if tree.is_some() {
             // the forms of a tree and a person take the places of those of a chart and a unit, before anything looks for one
             let forms = by_id("tree-forms").unchecked_into::<HtmlTemplateElement>().content();
+            // the drawing pad and the Image section are the same in both
+            for part in ["pad", "image"] {
+                forms.query_selector(&format!("[data-shared={part}]")).unwrap().unwrap().replace_with_with_node_1(&by_id(&format!("shared-{part}"))).unwrap();
+            }
             for id in ["look", "mark"] {
                 let form = forms.query_selector(&format!("#{id}")).unwrap().unwrap();
                 by_id(id).replace_with_with_node_1(&form).unwrap();
@@ -1291,7 +1300,12 @@ impl Page {
         let get = |k: &str| data.get(k).as_string().or_else(|| look.get(k).as_string()).unwrap_or_default();
         let (svg, name, words) = match self.tree {
             // a person's colour is that of their group, which the tree has to say
-            Some(_) => (read_in(&self.units.borrow(), &self.settings(), |list| lineage::card(list, self.at.get())), lineage::called(&get), lineage::called(&get)),
+            Some(_) => {
+                // of the others only the groups and the colours count, and their images take long to read
+                let at = self.at.get();
+                let units: Vec<_> = self.units.borrow().iter().enumerate().map(|(i, u)| (u.0, if i == at { u.1.clone() } else { without(&u.1, symbol::DEVICES) })).collect();
+                (read_in(&units, &self.settings(), |list| lineage::card(list, at)), lineage::called(&get), lineage::called(&get))
+            }
             None => (symbol::render(&get), called(&get), symbol::describe(&get)),
         };
         let preview = self.doc.get_element_by_id("preview").unwrap();
@@ -2040,7 +2054,7 @@ impl Page {
         if store {
             let (storage, list) = (self.win.local_storage().ok().flatten(), marks.iter().map(|m| JsValue::from(m.as_str())).collect::<Array>());
             if storage.is_none_or(|s| JSON::stringify(&list).and_then(|text| s.set_item(MARKS, &String::from(text))).is_err()) {
-                self.say("Browser storage is full or blocked. Your saved drawings will be lost when this page closes.");
+                self.say("Browser storage is full or blocked. Changes to your saved drawings will be lost when this page closes.");
             }
         }
         let look = self.settings();
@@ -2063,7 +2077,7 @@ impl Page {
 
     /// A link with its pictures put away in the browser, as the address keeps them. A picture the browser
     /// will not keep (no storage, no room, or another one under its digits) stays whole in the link.
-    // ponytail: a picture worn by many units is written into every one of them here; one copy per chart if memory tells.
+    // shortcut: a picture worn by many units is written into every one of them here; one copy per chart if memory tells.
     fn stow(&self, link: &str) -> String {
         let store = self.win.local_storage().ok().flatten();
         symbol::stow(link, &mut |hex, picture| {
@@ -2237,6 +2251,12 @@ impl Page {
         let mut have: Vec<String> = kept.iter().map(|k| pretty(&k)).collect();
         let (before, mut tree, mut other, mut over) = (kept.length(), None, 0, 0);
         for file in files.iter() {
+            // asked first, as a family tree with several top persons would be passed over below
+            let mode = mode_of(&file);
+            if let Some(why) = misplaced(mode, false) {
+                tree = Some(why.to_string());
+                continue;
+            }
             let unit = Reflect::get(&file, &"unit".into()).unwrap_or_default();
             let text = pretty(&file);
             // a unit nested too deeply to be written back as text could not be saved with the rest
@@ -2244,10 +2264,7 @@ impl Page {
                 continue;
             }
             // a unit of the other mode would be kept out of sight, where it could not be forgotten
-            let mode = mode_of(&file);
-            if let Some(why) = misplaced(mode, false) {
-                tree = Some(why.to_string());
-            } else if mode != self.mode {
+            if mode != self.mode {
                 other += 1;
             } else if kept.length() >= KEEPS {
                 over += 1;
@@ -2269,7 +2286,7 @@ impl Page {
             why.push(format!("Some units in this file weren't added ({over}). The library is full. It holds {KEEPS} units, Fantasy and Warhammer 40,000 together."));
         }
         if !taken && why.is_empty() {
-            why.push("This file has no new units for the library.".into());
+            why.push("This file has no new units for the library. A chart with several top units can't be imported. Save each one with Save unit as file, and import those files.".into());
         }
         if !why.is_empty() {
             self.say(&why.join(" "));
@@ -2290,7 +2307,7 @@ impl Page {
             match JSON::stringify(&kept).map(String::from) {
                 // a browser without room for them keeps them only while the page is open, which is worth knowing
                 Ok(text) if storage.is_none_or(|s| s.set_item(KEPT, &text).is_err()) => {
-                    self.say("Browser storage is full or blocked. Your library will be lost when this page closes. Use Export library to save it as a file.");
+                    self.say("Browser storage is full or blocked. Changes to your library will be lost when this page closes. Use Export library to save it as a file.");
                 }
                 Ok(_) => {}
                 // units that cannot be written as text leave what the browser holds as it is
@@ -2468,7 +2485,7 @@ mod tests {
         for d in ["M1,0", "M0,0 L76,0", "M-4,0", "M+4,0", "M04,0", "M0,0  L4,4", "L4,4", "M0,0 Z Z", "M0,0 Z L4,4", "Z", "M0,0 L4,4 C8,8", "M1e999,0", "MNaN,0", "M0,0,4", "<svg>", "data:image/png;base64,AAAA", "picture:0123456789abcdef", &many] {
             assert_eq!(drawn(d), None, "{d}");
         }
-        assert_eq!(drawn(&"M0,0 ".repeat(own::MAX_SUBPATHS + 1).trim_end().to_string()), None, "more shapes than a mark holds");
+        assert_eq!(drawn("M0,0 ".repeat(own::MAX_SUBPATHS + 1).trim_end()), None, "more shapes than a mark holds");
     }
 
     /// Undo goes back over the last fifty changes, each with the unit that was picked, and a change after an undo ends what

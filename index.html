@@ -19,10 +19,21 @@
 <link data-trunk rel="copy-file" href="og.png">
 <link data-trunk rel="copy-file" href="OFL-GrenzeGotisch.txt">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='15 40 170 120'%3E%3Cpath d='M39,50 L161,50 L175,64 L175,136 L161,150 L39,150 L25,136 L25,64 Z' fill='%23d2a94b' stroke='%231c1612' stroke-width='12'/%3E%3C/svg%3E">
+<!-- the program can't say so itself when it does not start, or stops -->
+<script>
+// a promise may be that of an extension, so only the program's own stop counts there
+for (const kind of ['error', 'unhandledrejection']) addEventListener(kind, e => {
+  if ((kind != 'error' || 'ready' in document.body.dataset) && !((e.error ?? e.reason) instanceof WebAssembly.RuntimeError)) return;
+  document.getElementById('message').textContent = "The app couldn't start, or it has stopped working. Reload the page to continue from your last saved change.";
+  // closed and opened again, it stands over an open panel
+  document.getElementById('message').hidePopover();
+  document.getElementById('message').showPopover();
+}, true);
+</script>
 <link data-trunk rel="rust" data-wasm-opt="0">
 <link data-trunk rel="inline" href="style.css">
 </head>
-<body onhashchange="location.reload()">
+<body onhashchange="location.reload()" onpageshow="if (event.persisted) dispatchEvent(new Event('storage'))">
 <!-- icon sprite: the buttons reference these icons with <use href="#i-…"> -->
 <link data-trunk rel="inline" type="html" href="icons.svg">
 <!-- the app bar and the toolbar are sticky together above 760 px -->
@@ -113,7 +124,7 @@
             <label>Display <select name="display"><option value="">All labels</option></select></label>
             <label>Classification marking <input type="text" name="marking" maxlength="48" placeholder="e.g. For the High Thane's eyes" data-g="e.g. Vermillion level, or SECRET"></label>
             <label>Motto <input type="text" name="footer" maxlength="48" placeholder="e.g. Stone remembers" data-g="e.g. Only in death does duty end"></label>
-            <label>Echelon names <input type="text" name="sizenames" maxlength="120" placeholder="e.g. company=Clan" data-g="e.g. regiment=Chapter"></label>
+            <label>Echelon names <input type="text" name="sizenames" maxlength="750" placeholder="e.g. company=Clan" data-g="e.g. regiment=Chapter"></label>
             <div class="checks"><label><input type="checkbox" name="legend" value="1" checked> Show key</label><label><input type="checkbox" name="wrap" value="1"> Wrap long labels</label></div>
           </div>
         </details>
@@ -258,7 +269,7 @@
     <li>Copy style and Paste style copy colours, outline, hatching, lettering and badge to another unit.</li>
     <li>Apply to subordinates applies the selected unit's style to all its subordinates.</li>
     <li>Save to library stores a unit and its subordinates in this browser, to add to any chart. The library holds 100 units, or fewer if they have images, Fantasy and Warhammer 40,000 together.</li>
-    <li>Export library and Import library… move your library to another browser.</li>
+    <li>Export library and Import library… move your saved units to another browser. Saved drawings aren't included.</li>
   </ul>
   <h3>Save, share and export</h3>
   <ul>
@@ -266,7 +277,7 @@
     <li>Save chart downloads a chart file to edit or share. Open… replaces the current chart with a chart file.</li>
     <li>Your browser's Back button returns to the previous chart.</li>
     <li>Export SVG and Export PNG export the whole chart. Symbol SVG and Symbol PNG export the selected unit.</li>
-    <li>A chart is exported at the export size of its first top unit. PNG is exported at four times that resolution.</li>
+    <li>A chart is exported at the export size of its first top unit. PNG is exported at up to four times that resolution, less if the picture is large.</li>
   </ul>
   <h3>Compare two charts</h3>
   <ul>
@@ -345,7 +356,7 @@
   <h3>Issues</h3>
   <ul>
     <li>Issues are listed under the tree. A partner can't be at the top of the tree or under another partner, so such a person is drawn as a top person or as a child.</li>
-    <li>Groups are listed if two of them have the same colour, or if one has several custom colours.</li>
+    <li>Groups are listed if two of them have the same colour, or if one has several custom colours. A person without a group is listed if their custom colour is that of a group.</li>
     <li>A custom colour is listed if the icon is hard to see on it. In themes that draw outlines only, it is listed if it is hard to see on the background.</li>
     <li>Entries in Names in the key are listed if they aren't a line or a mark.</li>
   </ul>
@@ -354,7 +365,7 @@
     <li>Your tree is saved in the page address as you work. Bookmark or share the link to keep it. Links don't include images. Use Save tree to keep them. If a tree is too large for a link, a message says so. Save tree then keeps it in a file.</li>
     <li>Save tree downloads a tree file to edit or share. Open… replaces the current tree with a tree file. Chart files open on the Fantasy and 40K tabs.</li>
     <li>Export SVG and Export PNG export the whole tree. Symbol SVG and Symbol PNG export the selected person.</li>
-    <li>A tree is exported at the export size of its first person. PNG is exported at four times that resolution.</li>
+    <li>A tree is exported at the export size of its first person. PNG is exported at up to four times that resolution, less if the picture is large.</li>
   </ul>
   </div>
   <h3>Keyboard</h3>
@@ -426,7 +437,7 @@
       </div>
     </section>
 
-    <section class="part">
+    <section class="part" id="shared-image">
       <h2>Image</h2>
       <div class="wide pad-actions">
         <button type="button" id="image-choose" aria-describedby="hint-image"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Choose image…</button>
@@ -434,7 +445,7 @@
         <!-- set by the script. Not type="hidden", as resetting the form would not clear it -->
         <input type="text" name="image" id="image" maxlength="240" hidden>
       </div>
-      <small class="hint wide" id="hint-image" aria-hidden="true">A PNG, JPEG or WebP image, for example a portrait or a photo of a miniature, drawn above the symbol or in its place. Links don't include images, so share the chart file instead.</small>
+      <small class="hint wide" id="hint-image" aria-hidden="true" data-t="A PNG, JPEG or WebP image, for example a portrait, drawn above the symbol or in its place. Links don't include images, so share the tree file instead.">A PNG, JPEG or WebP image, for example a portrait or a photo of a miniature, drawn above the symbol or in its place. Links don't include images, so share the chart file instead.</small>
       <div class="wide checks"><label><input type="checkbox" name="imageonly" value="1"> Replace the symbol and labels with the image</label></div>
     </section>
 
@@ -533,19 +544,22 @@
         <div class="grid">
           <label>Use the drawing as <select id="own-pad-to" form="own-pad"><option value="emblem">Unit icon</option><option value="badge">Unit badge</option><option value="crestown">Chart crest</option></select></label>
         </div>
-        <div id="own-pad-grid" tabindex="0" aria-label="Drawing pad. Click to add a point. Press Enter to end a line."></div>
+        <!-- the Family tree tab takes this part, and the Image section, into the form of a person -->
+        <div id="shared-pad">
+        <div id="own-pad-grid" role="group" tabindex="0" aria-label="Drawing pad. Click to add a point. Press Enter to end a line."></div>
         <p class="note">Click to add points. Click the first point to close and fill a shape. Click the last point, or press Enter, to end a line. Changes are applied immediately.</p>
         <div class="pad-actions">
           <button type="button" id="own-pad-undo" form="own-pad">Undo point</button>
           <button type="button" id="own-pad-clear" form="own-pad">Clear</button>
           <button type="button" id="own-pad-picture" form="own-pad" title="A PNG, JPEG or WebP image, scaled down to 160 pixels"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Use an image…</button>
           <button type="button" id="own-pad-trace" form="own-pad" title="Convert the dark shapes of an image on a light background into a drawing"><svg class="icon" aria-hidden="true"><use href="#i-trace"/></svg>Trace an image…</button>
-          <button type="button" id="own-pad-keep" form="own-pad" class="primary" title="Save the current drawing in this browser, to reuse on any unit">Save to library</button>
+          <button type="button" id="own-pad-keep" form="own-pad" class="primary" title="Save the current drawing in this browser, to reuse on any unit" data-t="Save the current drawing in this browser, to reuse on any tree or chart">Save to library</button>
           <div id="own-pad-marks" class="kept" role="group" aria-label="Saved drawings"></div>
         </div>
         <input type="file" id="own-pad-file" form="own-pad" accept="image/png,image/jpeg,image/webp" hidden>
         <label class="pad-paste">SVG path data <textarea id="own-pad-paste" form="own-pad" rows="3" placeholder="e.g. M10 10 h50 v30 C 40 50, 20 50, 10 40 z"></textarea></label>
         <div class="pad-actions"><button type="button" id="own-pad-import" form="own-pad">Use this path</button></div>
+        </div>
       </details>
     </section>
 
@@ -574,7 +588,7 @@
             <label>Crest <select name="crest"><option value="">Default</option></select></label>
             <label class="crestown">Custom crest <input type="text" name="crestown" maxlength="1200" placeholder="e.g. M0,0 L40,0 L20,40 Z"></label>
             <label>Motto <input type="text" name="footer" id="word-footer" maxlength="48" placeholder="e.g. Stone remembers"></label>
-            <label>Names in the key <input type="text" name="keynames" id="word-keynames" maxlength="120" placeholder="e.g. adopted=Foster child" aria-describedby="hint-keynames"> <small class="hint" id="hint-keynames" aria-hidden="true">Help lists the names you can change.</small></label>
+            <label>Names in the key <input type="text" name="keynames" id="word-keynames" maxlength="600" placeholder="e.g. adopted=Foster child" aria-describedby="hint-keynames"> <small class="hint" id="hint-keynames" aria-hidden="true">Help lists the names you can change.</small></label>
             <div class="checks"><label><input type="checkbox" name="legend" value="1" checked> Show key</label></div>
           </div>
         </details>
@@ -599,17 +613,7 @@
       <datalist id="groups"></datalist>
     </section>
 
-    <section class="part">
-      <h2>Image</h2>
-      <div class="wide pad-actions">
-        <button type="button" id="image-choose" aria-describedby="hint-image"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Choose image…</button>
-        <button type="button" id="image-remove">Remove image</button>
-        <!-- set by the script. Not type="hidden", as resetting the form would not clear it -->
-        <input type="text" name="image" id="image" maxlength="240" hidden>
-      </div>
-      <small class="hint wide" id="hint-image" aria-hidden="true">A PNG, JPEG or WebP image, for example a portrait, drawn above the symbol or in its place. Links don't include images, so share the tree file instead.</small>
-      <div class="wide checks"><label><input type="checkbox" name="imageonly" value="1"> Replace the symbol and labels with the image</label></div>
-    </section>
+    <div data-shared="image"></div>
 
     <section class="part">
       <h2>Place in the tree</h2>
@@ -648,19 +652,7 @@
           <label>Icon name (shown in the key) <input type="text" name="emblemname" maxlength="24" placeholder="e.g. Family crest"></label>
           <label>Use the drawing as <select id="own-pad-to" form="own-pad"><option value="emblem">Person's icon</option><option value="crestown">Tree crest</option></select></label>
         </div>
-        <div id="own-pad-grid" tabindex="0" aria-label="Drawing pad. Click to add a point. Press Enter to end a line."></div>
-        <p class="note">Click to add points. Click the first point to close and fill a shape. Click the last point, or press Enter, to end a line. Changes are applied immediately.</p>
-        <div class="pad-actions">
-          <button type="button" id="own-pad-undo" form="own-pad">Undo point</button>
-          <button type="button" id="own-pad-clear" form="own-pad">Clear</button>
-          <button type="button" id="own-pad-picture" form="own-pad" title="A PNG, JPEG or WebP image, scaled down to 160 pixels"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Use an image…</button>
-          <button type="button" id="own-pad-trace" form="own-pad" title="Convert the dark shapes of an image on a light background into a drawing"><svg class="icon" aria-hidden="true"><use href="#i-trace"/></svg>Trace an image…</button>
-          <button type="button" id="own-pad-keep" form="own-pad" class="primary" title="Save the current drawing in this browser, to reuse on any tree or chart">Save to library</button>
-          <div id="own-pad-marks" class="kept" role="group" aria-label="Saved drawings"></div>
-        </div>
-        <input type="file" id="own-pad-file" form="own-pad" accept="image/png,image/jpeg,image/webp" hidden>
-        <label class="pad-paste">SVG path data <textarea id="own-pad-paste" form="own-pad" rows="3" placeholder="e.g. M10 10 h50 v30 C 40 50, 20 50, 10 40 z"></textarea></label>
-        <div class="pad-actions"><button type="button" id="own-pad-import" form="own-pad">Use this path</button></div>
+        <div data-shared="pad"></div>
       </details>
     </section>
 

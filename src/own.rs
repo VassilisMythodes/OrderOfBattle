@@ -17,10 +17,10 @@ const MAX_IMPORT: usize = 200_000;
 /// Farthest from the origin a typed point may lie: past it a point is dropped, so that no box sum overflows.
 const FAR: f64 = 1e6;
 /// Straight runs each curve of a pasted path is cut into.
-// ponytail: a fixed count, fine at 0 to 99 once thinned; cut by curvature as `Grid::bend` does if devices get finer.
+// shortcut: a fixed count, fine at 0 to 99 once thinned; cut by curvature, as `Grid::bend` in examples/outline_fonts.rs does, if devices get finer.
 const RUNS: usize = 16;
 /// Most points of one subpath that the thinning works on: past it every second, third... is taken first.
-// ponytail: bounds the thinning's worst case, quadratic in this; a raster that big is noise anyway.
+// shortcut: bounds the thinning's worst case, quadratic in this; a raster that big is noise anyway.
 const MAX_RING: usize = 4096;
 
 /// A point.
@@ -41,7 +41,7 @@ impl Sub {
 
     /// Width plus height of its bounding box: the smallest are dropped first.
     fn extent(&self) -> f64 {
-        let [x0, y0, x1, y1] = bounds(&[self.clone()]);
+        let [x0, y0, x1, y1] = bounds(std::slice::from_ref(self));
         x1 - x0 + y1 - y0
     }
 
@@ -408,7 +408,7 @@ pub fn import(d: &str) -> Result<String, String> {
             b'H' => pen.to((base.0 + v[0], at.1)),
             b'V' => pen.to((at.0, base.1 + v[0])),
             b'C' | b'S' => {
-                let (b, c, p) = if cmd.to_ascii_uppercase() == b'C' { (pt(0), pt(2), pt(4)) } else { (mirror(b'C'), pt(0), pt(2)) };
+                let (b, c, p) = if cmd.eq_ignore_ascii_case(&b'C') { (pt(0), pt(2), pt(4)) } else { (mirror(b'C'), pt(0), pt(2)) };
                 pen.bend(|t| {
                     let (k0, k1, k2, k3) = ((1.0 - t).powi(3), 3.0 * t * (1.0 - t).powi(2), 3.0 * t * t * (1.0 - t), t.powi(3));
                     (k0 * at.0 + k1 * b.0 + k2 * c.0 + k3 * p.0, k0 * at.1 + k1 * b.1 + k2 * c.1 + k3 * p.1)
@@ -416,7 +416,7 @@ pub fn import(d: &str) -> Result<String, String> {
                 next = Some((b'C', c));
             }
             _ => {
-                let (b, p) = if cmd.to_ascii_uppercase() == b'Q' { (pt(0), pt(2)) } else { (mirror(b'Q'), pt(0)) };
+                let (b, p) = if cmd.eq_ignore_ascii_case(&b'Q') { (pt(0), pt(2)) } else { (mirror(b'Q'), pt(0)) };
                 pen.bend(|t| {
                     let (k0, k1, k2) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
                     (k0 * at.0 + k1 * b.0 + k2 * p.0, k0 * at.1 + k1 * b.1 + k2 * p.1)
@@ -439,7 +439,7 @@ pub fn trace(rgba: &[u8], width: usize, height: usize) -> Result<String, String>
         return Err("This image couldn't be read. Try another file.".into());
     }
     // a pixel is dark when, laid on white, it is darker than middle grey
-    // ponytail: one fixed threshold; a slider or Otsu's method if scans on grey paper come out blotched
+    // shortcut: one fixed threshold; a slider or Otsu's method if scans on grey paper come out blotched
     let dark: Vec<bool> = rgba
         .chunks_exact(4)
         .map(|p| {
@@ -545,6 +545,22 @@ mod tests {
             || d.split(' ').all(|t| {
                 t == "Z" || (t.starts_with('M') || t.starts_with('L')) && t.get(1..).and_then(|r| r.split_once(',')).is_some_and(|(x, y)| [x, y].iter().all(|v| v.parse::<f64>().is_ok_and(f64::is_finite)))
             })
+    }
+
+    /// Rules of import and trace that other programs' files and scans rely on.
+    #[test]
+    fn import_and_trace_keep_their_rules() {
+        // an S mirrors a C and no Q, and nothing from before a Z
+        assert_eq!(import("M0 0 Q20 40 40 0 S70 -40 80 0"), import("M0 0 Q20 40 40 0 C40 0 70 -40 80 0"));
+        assert_eq!(import("M0 0 C0 40 40 40 40 0 z S70 -40 80 0"), import("M0 0 C0 40 40 40 40 0 z C0 0 70 -40 80 0"));
+        // grey, green and orange paper is light, dark red and blue ink is dark: the eye sees green best and blue least
+        let shade = |paper: [u8; 4], ink: [u8; 4]| trace(&(0..400).flat_map(|i| if (5..15).contains(&(i % 20)) && (100..300).contains(&i) { ink } else { paper }).collect::<Vec<u8>>(), 20, 20);
+        assert_eq!(shade([136, 136, 136, 255], [120, 120, 120, 255]), Ok("M0,0 L99,0 L99,99 L0,99 Z".into()));
+        assert_eq!(shade([0, 255, 0, 255], [200, 0, 0, 255]), Ok("M0,0 L99,0 L99,99 L0,99 Z".into()));
+        assert_eq!(shade([255, 100, 0, 255], [0, 0, 255, 255]), Ok("M0,0 L99,0 L99,99 L0,99 Z".into()));
+        // no more shapes are read than a drawing holds
+        let (_, strokes) = parse(&"M0,0 L9,9 ".repeat(40), 20.0, 20.0);
+        assert_eq!(strokes.matches('M').count(), MAX_SUBPATHS);
     }
 
     #[test]
