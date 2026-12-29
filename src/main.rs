@@ -67,7 +67,7 @@ const UNDOS: usize = 50;
 const LONGEST: usize = 2_000_000;
 
 /// What the page says of a file whose link it, or the browser, would not open.
-const TOO_LARGE: &str = "This file is too large to open.";
+const TOO_LARGE: &str = "This file is too large to open. If it contains images, the browser storage may be full or blocked.";
 
 /// What the address of the Opposition tab names as its mode: ahead of the links of two charts, each packed.
 const OPPOSITION: &str = "opposition";
