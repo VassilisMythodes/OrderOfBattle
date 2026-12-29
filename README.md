@@ -571,8 +571,6 @@ checksum in the workflow too. Until then the build stops.
 - `src/packs.rs`: the presets of the Family tree tab.
 - `src/main.rs`: connects the page to the renderers.
 - `src/presets.rs` and `presets/`: the example charts and trees, and the tests that check them.
-- `unit-icons/`: the 54 icons that were added to the library of 1,500 for the forces in
-  `imperial-forces-categories.md`, as SVG files. The same artwork is in `src/imperial.rs`.
 - `index.html`, `style.css` and `icons.svg`: the page, its styles and the icons of its buttons.
 
 ## Credits

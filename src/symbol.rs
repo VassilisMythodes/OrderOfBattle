@@ -5163,7 +5163,7 @@ pub(crate) mod tests {
     }
 
     /// A livery cuts the field where it says, on a frame of one closed ring and on the frames that are
-    /// not (T7), and hatching is cut to the part it lies over.
+    /// not, and hatching is cut to the part it lies over.
     #[test]
     fn livery_divides_the_field() {
         let area = |p: &[(f64, f64)]| (0..p.len()).map(|i| p[i].0 * p[(i + 1) % p.len()].1 - p[(i + 1) % p.len()].0 * p[i].1).sum::<f64>().abs() / 2.0;

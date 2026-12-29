@@ -223,7 +223,7 @@ fn main() {
         if key.alt_key() || key.ctrl_key() || key.meta_key() {
             return;
         }
-        let on = key.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.matches("label[hidden] > :checked").unwrap_or(false));
+        let on = target(key).is_some_and(|t| t.matches("label[hidden] > :checked").unwrap_or(false));
         if let (true, Ok(Some(tile))) = (on, page.form.query_selector(to)) {
             key.prevent_default();
             let tile: HtmlElement = tile.unchecked_into();
@@ -323,7 +323,7 @@ fn main() {
             }
             *page.hosts.borrow_mut() = symbol::shift(&hosts, gone, new);
             page.carry();
-            page.changed(at);
+            page.changed(at..at + 1);
         });
     }
     on("examples-menu", "toggle", |page| {
@@ -341,8 +341,7 @@ fn main() {
         let tree = PAGE.with(|page| page.doc.get_element_by_id(id).unwrap());
         // the chart is not drawn again for this: it has not changed, and its targets keep the keyboard's place
         hear(&tree, "change", move |page, event| {
-            let picked: Option<usize> = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.get_attribute("value")?.parse().ok());
-            if let Some(i) = picked {
+            if let Some(i) = number(&event, "value") {
                 // a change still waiting to be noted is noted with the unit it was made to
                 if page.timer.get() != 0 {
                     page.record(&page.now());
@@ -387,10 +386,10 @@ fn main() {
     }
     let checks = PAGE.with(|page| page.doc.get_element_by_id("checks").unwrap());
     hear(&checks, "click", |page, event| {
-        let Some(i) = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.get_attribute("data-override")?.parse::<usize>().ok()) else { return };
+        let Some(i) = number(&event, "data-override") else { return };
         let fields = set(&page.units.borrow()[i].1, "override", "1");
         page.units.borrow_mut()[i].1 = fields;
-        page.changed(i);
+        page.changed(i..i + 1);
     });
     on("copy-look", "click", |page| {
         *page.copied.borrow_mut() = Some(symbol::wear("", &page.units.borrow()[page.at.get()].1));
@@ -420,7 +419,7 @@ fn main() {
     hear(&doc, "keydown", |page, event| {
         let Some(key) = event.dyn_ref::<web_sys::KeyboardEvent>() else { return };
         // in a field of text or numbers the keys undo the typing, as they do anywhere
-        let typing = key.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.matches("input:is([type=text], [type=search], [type=number]), textarea").unwrap_or(false));
+        let typing = target(key).is_some_and(|t| t.matches("input:is([type=text], [type=search], [type=number]), textarea").unwrap_or(false));
         if typing || key.alt_key() || !(key.ctrl_key() || key.meta_key()) {
             return;
         }
@@ -451,17 +450,15 @@ fn main() {
     });
     let kept = PAGE.with(|page| page.doc.get_element_by_id("kept-units").unwrap());
     hear(&kept, "click", |page, event| {
-        let Some(button) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else { return };
-        let number = |k: &str| button.get_attribute(k).and_then(|i| i.parse::<u32>().ok());
-        if let Some(i) = number("data-add") {
-            let (file, depth) = (page.kept.borrow().get(i), page.units.borrow()[page.unit()].0 + 1);
+        if let Some(i) = number(&event, "data-add") {
+            let (file, depth) = (page.kept.borrow().get(i as u32), page.units.borrow()[page.unit()].0 + 1);
             page.add(page.units_of(&file, depth));
-        } else if let Some(i) = number("data-forget") {
+        } else if let Some(i) = number(&event, "data-forget") {
             // nothing brings a deleted unit back, and Delete stands beside Add
             if !page.win.confirm_with_message("Delete this unit from the library? This can't be undone.").unwrap_or(false) {
                 return;
             }
-            let rest: Array = page.kept.borrow().iter().enumerate().filter(|(j, _)| *j as u32 != i).map(|(_, file)| file).collect();
+            let rest: Array = page.kept.borrow().iter().enumerate().filter(|(j, _)| *j != i).map(|(_, file)| file).collect();
             *page.kept.borrow_mut() = rest;
             page.shelve(true);
         }
@@ -559,14 +556,12 @@ fn main() {
     });
     let rack = PAGE.with(|page| page.doc.get_element_by_id("own-pad-marks").unwrap());
     hear(&rack, "click", |page, event| {
-        let Some(button) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else { return };
-        let number = |k: &str| button.get_attribute(k).and_then(|i| i.parse::<usize>().ok());
-        if let Some(i) = number("data-add") {
+        if let Some(i) = number(&event, "data-add") {
             let mark = page.marks.borrow().get(i).cloned();
             if let Some(mark) = mark {
                 page.put(&mark);
             }
-        } else if let Some(i) = number("data-forget").filter(|&i| i < page.marks.borrow().len()) {
+        } else if let Some(i) = number(&event, "data-forget").filter(|&i| i < page.marks.borrow().len()) {
             // nothing brings a deleted drawing back, and Delete stands beside Use
             if page.win.confirm_with_message("Delete this drawing from the library? Symbols that already use it are not affected.").unwrap_or(false) {
                 page.marks.borrow_mut().remove(i);
@@ -576,7 +571,7 @@ fn main() {
     });
     // an example, the other mode or a new chart opens at once: a change still waiting to be saved is saved first, for Back
     hear(&doc, "click", |page, event| {
-        let link = event.target().and_then(|t| t.dyn_into::<Element>().ok()?.closest("#examples a, .modes a, #reset").ok()?);
+        let link = target(&event).and_then(|t| t.closest("#examples a, .modes a, #reset").ok()?);
         if link.is_some() {
             page.win.clear_timeout_with_handle(page.timer.get());
             page.save();
@@ -853,9 +848,17 @@ fn suggest(doc: &Document, id: &str, values: impl IntoIterator<Item = String>) {
 
 /// Runs `act` whenever `event` reaches the element with this id.
 fn on(id: &str, event: &str, act: impl Fn(&Page) + 'static) {
-    let heard = Closure::<dyn FnMut()>::new(move || PAGE.with(&act));
-    PAGE.with(|page| page.doc.get_element_by_id(id).unwrap().add_event_listener_with_callback(event, heard.as_ref().unchecked_ref()).unwrap());
-    heard.forget();
+    hear(&PAGE.with(|page| page.doc.get_element_by_id(id).unwrap()), event, move |page, _| act(page));
+}
+
+/// The element that an event came from.
+fn target(event: &web_sys::Event) -> Option<Element> {
+    event.target()?.dyn_into().ok()
+}
+
+/// The number that the element an event came from has in its attribute `name`: which unit, or which one of the library.
+fn number(event: &web_sys::Event, name: &str) -> Option<usize> {
+    target(event)?.get_attribute(name)?.parse().ok()
 }
 
 /// The units kept in this browser, as it holds them now. What it holds is a stranger's to the page as
@@ -930,11 +933,6 @@ fn note((links, at): &mut (Vec<(String, usize)>, usize), link: &str, picked: usi
         }
         *at = links.len() - 1;
     }
-}
-
-/// A unit's fields once it is attached to the unit named `to`, or to none.
-fn attached(fields: &str, to: &str) -> String {
-    set(fields, "attachedto", to)
 }
 
 /// Says that the units with these names, one or more, are attached no longer, as the units they were attached to, `hosts` of
@@ -1278,9 +1276,9 @@ impl Page {
         self.chart();
     }
 
-    /// Shows a change to the chart's units, with unit `at` picked, and saves it.
-    fn changed(&self, at: usize) {
-        self.pick(at);
+    /// Shows a change to the chart's units, of which `units` pass through the form and the first is picked, and saves it.
+    fn changed(&self, units: Range<usize>) {
+        self.pass(units);
         self.draw();
         self.show(None);
         self.later();
@@ -1311,9 +1309,7 @@ impl Page {
         let preview = self.doc.get_element_by_id("preview").unwrap();
         preview.set_inner_html(&svg);
         preview.set_attribute("style", &format!("background:{}", symbol::paper(&get))).unwrap();
-        if let Some(heading) = self.doc.get_element_by_id("unit-name") {
-            heading.set_text_content(Some(&name));
-        }
+        self.doc.get_element_by_id("unit-name").unwrap().set_text_content(Some(&name));
         self.export(0, &symbol::dress(&svg, &get), &symbol::slug(&words));
     }
 
@@ -1326,7 +1322,7 @@ impl Page {
         }
         let addresses = read(&self.units.borrow(), |list| symbol::addresses(list, &hosts));
         for (unit, to) in self.units.borrow_mut().iter_mut().zip(addresses).filter(|(_, to)| !to.is_empty()) {
-            unit.1 = attached(&unit.1, &to);
+            unit.1 = set(&unit.1, "attachedto", &to);
         }
     }
 
@@ -1338,7 +1334,7 @@ impl Page {
         for (i, unit) in self.units.borrow_mut().iter_mut().enumerate().filter(|(i, _)| !gone.contains(i)) {
             if let Some(host) = hosts[i].filter(|host| gone.contains(host)) {
                 names.push(symbol::who(&reader(&unit.1, &look)));
-                unit.1 = attached(&unit.1, "");
+                unit.1 = set(&unit.1, "attachedto", "");
                 if !to.contains(&host) {
                     to.push(host);
                 }
@@ -1530,7 +1526,7 @@ impl Page {
     /// Starts to drag the symbol whose target on chart `pane` `event` comes from, and picks its unit. What follows the
     /// pointer is that chart's own picture, cut to that symbol.
     fn grab(&self, pane: usize, event: &DragEvent) {
-        let label = event.target().and_then(|t| t.dyn_into::<Element>().ok());
+        let label = target(event);
         let input = label.as_ref().and_then(|label| label.first_element_child()?.dyn_into::<HtmlElement>().ok());
         let (Some(label), Some(input), Some(data)) = (label, input, event.data_transfer()) else { return };
         let unit = input.get_attribute("value").and_then(|v| v.parse().ok()).unwrap_or(usize::MAX);
@@ -1600,11 +1596,11 @@ impl Page {
             Ok(said) => {
                 for (i, to) in said {
                     let unit = &mut self.units.borrow_mut()[i].1;
-                    *unit = attached(unit, &to);
+                    *unit = set(unit, "attachedto", &to);
                 }
             }
         }
-        self.changed(moved[0]);
+        self.changed(moved[0]..moved[0] + 1);
     }
 
     /// Lists the echelons under the one chosen for a template, each with how many of it go under each unit above.
@@ -1637,10 +1633,7 @@ impl Page {
         let units: Vec<_> = units.into_iter().map(|(depth, level)| (depth, set(if depth == 0 { &first } else { &blank }, "size", &sizes[level]))).collect();
         let all = 0..units.len();
         *self.units.borrow_mut() = units;
-        self.pass(all);
-        self.draw();
-        self.show(None);
-        self.later();
+        self.changed(all);
         // the button that opened the panel is gone, so the keyboard goes to the chart
         let _ = self.doc.get_element_by_id("template").unwrap().unchecked_into::<HtmlElement>().hide_popover();
         if let Ok(Some(unit)) = self.doc.query_selector("#tree input:checked") {
@@ -1755,9 +1748,9 @@ impl Page {
         };
         let at = order.iter().position(|o| o.1 == self.at.get()).unwrap();
         let fields = |i: usize| self.units.borrow()[i].1.clone();
-        let units = order.into_iter().map(|(depth, i, to)| (depth, if to.is_empty() { fields(i) } else { attached(&fields(i), &to) })).collect();
+        let units = order.into_iter().map(|(depth, i, to)| (depth, if to.is_empty() { fields(i) } else { set(&fields(i), "attachedto", &to) })).collect();
         *self.units.borrow_mut() = units;
-        self.changed(at);
+        self.changed(at..at + 1);
     }
 
     /// Dresses the picked unit in a look, as a unit's fields hold it, and draws it so. The form is set by
@@ -1927,7 +1920,7 @@ impl Page {
     /// Shows a message on the page, where the browser's own alert would stop it: over every panel, read out
     /// once by a screen reader, and kept until the next click or edit. A second in the same step joins the first.
     fn say(&self, text: &str) {
-        let Some(region) = self.doc.get_element_by_id("message") else { return };
+        let region = self.doc.get_element_by_id("message").unwrap();
         let had = region.text_content().unwrap_or_default();
         self.raise();
         // a drag clears no message, so the save after it may find the same one still there
@@ -1946,11 +1939,9 @@ impl Page {
     /// Opens the message's region, or brings it above a panel opened since. A browser without popovers
     /// shows it where it lies in the page, under the chart.
     fn raise(&self) {
-        if let Some(region) = self.doc.get_element_by_id("message") {
-            let region: &web_sys::HtmlElement = region.unchecked_ref();
-            let _ = region.hide_popover();
-            let _ = region.show_popover();
-        }
+        let region: HtmlElement = self.doc.get_element_by_id("message").unwrap().unchecked_into();
+        let _ = region.hide_popover();
+        let _ = region.show_popover();
     }
 
     /// Says that the pad holds no more.
@@ -1991,9 +1982,7 @@ impl Page {
 
     /// Draws the pad as it stands.
     fn ruled(&self) {
-        if let Some(grid) = self.doc.get_element_by_id("own-pad-grid") {
-            grid.set_inner_html(&ruling(&self.pad.borrow(), self.pen.get()));
-        }
+        self.doc.get_element_by_id("own-pad-grid").unwrap().set_inner_html(&ruling(&self.pad.borrow(), self.pen.get()));
     }
 
     /// Draws the pad afresh, and wears what it holds where its choice says.
@@ -2070,9 +2059,7 @@ impl Page {
                 "<span>{svg}<span><button type=\"button\" form=\"own-pad\" data-add=\"{i}\" aria-label=\"Use saved drawing {n}\">Use</button><button type=\"button\" form=\"own-pad\" data-forget=\"{i}\" aria-label=\"Delete saved drawing {n}\">Delete</button></span></span>"
             );
         }
-        if let Some(rack) = self.doc.get_element_by_id("own-pad-marks") {
-            rack.set_inner_html(&html);
-        }
+        self.doc.get_element_by_id("own-pad-marks").unwrap().set_inner_html(&html);
     }
 
     /// A link with its pictures put away in the browser, as the address keeps them. A picture the browser
@@ -2227,10 +2214,7 @@ impl Page {
         }
         *self.hosts.borrow_mut() = symbol::shift(&hosts, stop..stop, more);
         self.carry();
-        self.pass(stop..stop + more);
-        self.draw();
-        self.show(None);
-        self.later();
+        self.changed(stop..stop + more);
     }
 
     /// Adds the unit of a file saved as JSON, and all under it, under the picked unit.
