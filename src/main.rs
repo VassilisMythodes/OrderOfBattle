@@ -2054,7 +2054,7 @@ impl Page {
         if store {
             let (storage, list) = (self.win.local_storage().ok().flatten(), marks.iter().map(|m| JsValue::from(m.as_str())).collect::<Array>());
             if storage.is_none_or(|s| JSON::stringify(&list).and_then(|text| s.set_item(MARKS, &String::from(text))).is_err()) {
-                self.say("Browser storage is full or blocked. Your saved drawings will be lost when this page closes.");
+                self.say("Browser storage is full or blocked. Changes to your saved drawings will be lost when this page closes.");
             }
         }
         let look = self.settings();
@@ -2304,7 +2304,7 @@ impl Page {
             match JSON::stringify(&kept).map(String::from) {
                 // a browser without room for them keeps them only while the page is open, which is worth knowing
                 Ok(text) if storage.is_none_or(|s| s.set_item(KEPT, &text).is_err()) => {
-                    self.say("Browser storage is full or blocked. Your library will be lost when this page closes. Use Export library to save it as a file.");
+                    self.say("Browser storage is full or blocked. Changes to your library will be lost when this page closes. Use Export library to save it as a file.");
                 }
                 Ok(_) => {}
                 // units that cannot be written as text leave what the browser holds as it is
