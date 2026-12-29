@@ -412,6 +412,7 @@ button.save[aria-disabled=true]::after { content: "Exporting…"; font-size: var
 /* dimmed by colour, as 6.4 has it: an opacity would fade the keyboard's ring on a dimmed control too */
 a[download]:not([href]), :is(a, button)[aria-disabled=true] { color: var(--ink-3); cursor: default; }
 .primary:is(a[download]:not([href]), [aria-disabled=true]) { background: transparent; border-color: var(--edge); }
+@media (forced-colors: active) { :is(a, button)[aria-disabled=true] { color: GrayText; } }
 .kept:empty { display: none; }
 #checks:empty { display: none; }
 /* the mark, the chart and the tiles keep their own colours in a forced-colours (high contrast) theme: they are pictures */
