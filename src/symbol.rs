@@ -6270,6 +6270,25 @@ pub(crate) mod tests {
         assert_eq!(keyed("", &[(0, "icon=foot&fill=custom&colour=#2a3f7e&labels=1&name=A"), (1, "icon=foot&fill=custom&colour=#2a3f7e")]).1.len(), 2);
     }
 
+    /// Affiliations, relations and movement in the key, estimates and missing equipment in the checks, and foes in a stack.
+    #[test]
+    fn small_rules_hold() {
+        let words = |look: &str, tree: &[(usize, &str)]| keyed(look, tree).0.into_iter().map(|i| i.3).collect::<Vec<_>>();
+        let mixed = words("", &[(0, "folk=dwarf"), (1, "folk=dwarf&standing=foe&relation=detached"), (1, "folk=dwarf&direction=90")]);
+        assert_eq!(mixed, ["Dwarf, friendly", "Dwarf, hostile", MARKS[4], ORGANIC, "Detached"]);
+        assert!(!words("display=org", &[(0, "folk=dwarf&direction=90")]).contains(&MARKS[4].to_string()));
+        let odd = |top: &str, sub: &str| keyed("", &[(0, top), (1, sub)]).1;
+        assert!(odd("name=A&count=120", "count=100?").is_empty());
+        assert_eq!(odd("name=A&wargear=4 Cannon", "wargear=2 Axes"), ["A: equipment lists 4 Cannon, but the HQ element and subordinate units total 0."]);
+        // in black and white a foe's symbol looks like a friend's, and the two are still no stack
+        let symbols = |two: &str| list("style=mono&stacksubs=1", &[(0, ""), (1, "count=100"), (1, two)], |units| arrange(units, |list, _| list.len()));
+        assert_eq!((symbols("count=100"), symbols("count=100&standing=foe")), (2, 3));
+        // the line down a column runs left of every symbol, and barbed wire reaches 6 either side of it
+        let svg = list("flow=vertical", &[(0, ""), (1, ""), (1, "")], |units| chart(units).0);
+        let west = paths(svg.split("<g transform").next().unwrap()).iter().flat_map(|p| &p.1).flat_map(|s| &s.0).fold(f64::MAX, |m, p| m.min(p.0));
+        assert!(viewbox(&svg)[0] <= west - 6.0, "a column's line is cut off");
+    }
+
     /// `cargo test gallery -- --ignored` also writes target/own-key.html: a chart of each mode that uses everything a
     /// unit can make its own, with its key, and charts that trip each new check, their lines listed under them.
     #[test]
