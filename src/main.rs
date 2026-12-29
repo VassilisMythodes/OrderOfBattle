@@ -2251,6 +2251,12 @@ impl Page {
         let mut have: Vec<String> = kept.iter().map(|k| pretty(&k)).collect();
         let (before, mut tree, mut other, mut over) = (kept.length(), None, 0, 0);
         for file in files.iter() {
+            // asked first, as a family tree with several top persons would be passed over below
+            let mode = mode_of(&file);
+            if let Some(why) = misplaced(mode, false) {
+                tree = Some(why.to_string());
+                continue;
+            }
             let unit = Reflect::get(&file, &"unit".into()).unwrap_or_default();
             let text = pretty(&file);
             // a unit nested too deeply to be written back as text could not be saved with the rest
@@ -2258,10 +2264,7 @@ impl Page {
                 continue;
             }
             // a unit of the other mode would be kept out of sight, where it could not be forgotten
-            let mode = mode_of(&file);
-            if let Some(why) = misplaced(mode, false) {
-                tree = Some(why.to_string());
-            } else if mode != self.mode {
+            if mode != self.mode {
                 other += 1;
             } else if kept.length() >= KEEPS {
                 over += 1;
