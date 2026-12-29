@@ -424,6 +424,7 @@ mod tests {
 
     fn hooks(mode: &str) {
         let (html, lineage) = (page(mode), pack(mode).is_some());
+        assert!(!html.contains("data-ready"), "the deploy takes this mark, which only the code may set, as proof that the page started");
         let tags: Vec<&str> = html.split('<').filter_map(|t| t.split('>').next()).collect();
         let tag = |id: &str| {
             let found: Vec<&str> = tags.iter().copied().filter(|t| attr(t, "id") == Some(id)).collect();
