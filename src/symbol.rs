@@ -1921,9 +1921,12 @@ fn fold<T>(units: &[Unit], places: &[usize], with: impl FnOnce(&[Unit], &[Vec<us
         let (all, hq) = (sum(&|i| tallies[i].clone()), sum(&|i| holds(units, i)));
         let [total, totalkit] = all.told();
         let each: Vec<String> = group.iter().map(|&i| strength(shown[i].0.trim())).collect();
+        let equal = !each[0].is_empty() && each.iter().all(|t| *t == each[0]);
         let count = match all.pers() {
             _ if n == 1 => shown[i].0.clone(),
-            t if !each[0].is_empty() && (identical == n as u64 || t.is_empty()) && each.iter().all(|t| *t == each[0]) => format!("{n} \u{d7} {}", each[0]),
+            // the strength that they state, as the one calculated under them may be less
+            _ if equal && identical > n as u64 && count_of(&each[0]).is_some() => format!("{identical} units, {}", strength(&multiplied(&|_: &str| each[0].clone(), n as u64)("count"))),
+            _ if equal => format!("{n} \u{d7} {}", each[0]),
             t if t.is_empty() => format!("{identical} units"),
             t => format!("{identical} units, {t} {PERS}"),
         };
@@ -5896,6 +5899,11 @@ pub(crate) mod tests {
         let says = |look: &str, tree: &[(usize, &str)]| list(look, tree, |units| arrange(units, |list, _| [list[1].1("count"), list[1].1("units"), describe_chart(list)]));
         assert_eq!(says("", &[(0, "name=A&stacksubs=1"), (1, "stack=2&count=20"), (1, "stack=2&count=20")]), ["4 units, 80 PERS", "4", "A: order of battle, 5 units"]);
         assert_eq!(says("", &[(0, "name=A&stack=2"), (1, "collapsed=1&many=0&above=0"), (2, "stack=3&count=5&many=7")]), ["15", "4", "A: order of battle, 10 units"]);
+        // a strength that they state is not lost where the units under them leave the total open
+        for (count, label) in [("120", "4 units, 480 PERS"), ("about 120 PERS", "2 \u{d7} 2 \u{d7} about 120 PERS")] {
+            let own = format!("stack=2&hqcount=10&count={count}");
+            assert_eq!(says("", &[(0, "name=A&stacksubs=1"), (1, &own), (2, ""), (1, &own), (2, "")])[0], label);
+        }
         // six of each, though no more than four frames are drawn
         let lent = [(0, "name=A&stacksubs=1"), (0, "name=B&stack=3"), (1, "stack=2&count=10&attachedto=A"), (1, "stack=2&count=20&attachedto=A")];
         assert_eq!(says("view=deployment", &lent), ["12 units, 180 PERS", "12", "A and 1 more: deployment, 16 units"]);
