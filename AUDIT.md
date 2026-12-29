@@ -668,7 +668,8 @@ charts and trees.
 **Known limits, left as they are**
 
 - With full or blocked storage, the page warns that changes to the library will be lost. A unit or a
-  drawing saved after that is gone when you leave the page and come back with Back.
+  drawing saved after that is gone when you leave the page and come back with Back. This is new since
+  patch 1: before, it was still there until the page closed.
 - A change made less than 300 ms before a reload is lost.
 - The Export menu stays open after Escape. After Delete in the Library, the keyboard loses its
   place.
