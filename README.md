@@ -421,7 +421,8 @@ The Customise section of the form changes the selected unit only.
 - Save to library stores a unit and its subordinates in the browser, as a tile that can be added
   under any unit. Save to library on the drawing pad stores a drawing or an image. The library holds
   100 units, or fewer if they have images, Fantasy and Warhammer 40,000 together.
-- Export library and Import library… move the saved units to another browser.
+- Export library and Import library… move the saved units to another browser. Saved drawings, 40 at
+  most, aren't included.
 - Undo and Redo, or Ctrl+Z and Ctrl+Y outside a text field, step through the last 50 changes.
 
 ## Examples
